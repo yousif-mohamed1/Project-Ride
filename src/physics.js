@@ -101,14 +101,15 @@ function stepLean(bike, steer, curvature, cfg, dt) {
 
   // 3. The turn that produces it. To lean right, this first steers LEFT: countersteering.
   const wantedSideways = (GRAVITY * Math.sin(bike.lean) - cfg.rollHeight * wantedRoll) / Math.cos(bike.lean);
-  bike.steerAngle = speed > 0.5
-    ? Math.atan(cfg.wheelbase * clamp(wantedSideways, -maxSideways, maxSideways) / speed ** 2) : 0;
-
   // On the path of the bike we soften that wrong-way push. At full strength it delays every
   // turn, and it fights the straightening assist until the bike weaves down the road.
+  // Slow bikes get none of it: there it would kick the bike the wrong way before every turn.
   const steadySideways = GRAVITY * Math.tan(bike.lean);
-  const sideways = clamp(steadySideways + cfg.countersteer * (wantedSideways - steadySideways),
-    -maxSideways, maxSideways);
+  const countersteer = lookUp(kmh, cfg.slowCountersteer) * (wantedSideways - steadySideways);
+  const limited = (value) => clamp(value, -maxSideways, maxSideways);
+  const sideways = limited(steadySideways + cfg.countersteer * countersteer);
+  bike.steerAngle = speed > 0.5
+    ? Math.atan(cfg.wheelbase * limited(steadySideways + countersteer) / speed ** 2) : 0;
 
   // 4. Balance assist: the rider always manages to hold the lean, so the bike never just
   //    falls over. Grip still limits the turn itself, so going in too fast runs you wide.

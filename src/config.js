@@ -47,8 +47,10 @@ export const bikeConfig = {
   rollHeight: 0.9,        // how hard the bike is to tip over (bigger = lazier)
   // Low-speed gradient: [km/h, limit]. Values in between are blended, and above the
   // last speed these do nothing. For tighter turns in a city, raise the lean numbers.
-  slowLean: [[20, 12], [40, 22], [80, 38], [120, 52]],   // most lean, in degrees
-  slowRollRate: [[20, 60], [120, 102]],                  // fastest roll, in degrees per second
+  slowLean: [[0, 0], [10, 5.5], [20, 12], [40, 22], [80, 38], [120, 52]],   // most lean, in degrees
+  slowRollRate: [[30, 35], [120, 102]],                  // fastest roll, in degrees per second
+  slowCountersteer: [[50, 0], [120, 1]],                 // share of countersteering: 0 = none, 1 = all
+  shownSteering: [[50, 1], [120, 5]],                    // how much larger the bars turn than in reality
   rollRateSlow: 120,      // degrees per second the rider rolls the bike at low speed...
   rollRateFast: 75,       // ...and at 300 km/h, where the spinning wheels resist
   balance: 12,            // how tightly the bike follows the rider (lower = heavier, lazier)

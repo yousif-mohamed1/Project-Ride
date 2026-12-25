@@ -1,12 +1,11 @@
 // The motorcycle you see: simple shapes, but moving like a real machine.
 import * as THREE from 'three';
+import { lookUp } from './physics.js';
 import { createRider } from './rider.js';
 
 const { clamp } = THREE.MathUtils;
 const STEER_AXIS = [0, 0.98, -0.5];
 const TYRE_ROUNDNESS = 0.075;   // radius of the tyre's round profile
-// At speed the real steering angle is under 1 degree, too small to see, so we show it larger.
-const SHOW_STEERING = 5;
 
 export function createBike3D(cfg) {
   const root = new THREE.Group();
@@ -106,7 +105,8 @@ export function createBike3D(cfg) {
     body.position.y = -squash(0.07 * (1 / Math.cos(lean) - 1) + bumps, step);
     body.rotation.x = pitch(clamp(view.acceleration * 0.006, -0.065, 0.06), step);
 
-    const turned = clamp(view.steerAngle * SHOW_STEERING, -0.35, 0.35);
+    // At speed the real steering angle is under 1 degree, too small to see, so we show it larger.
+    const turned = clamp(view.steerAngle * lookUp(view.speed * 3.6, cfg.shownSteering), -0.35, 0.35);
     steering.rotation.y = -turned;
     const spin = -(view.travelled / cfg.wheelRadius) % (2 * Math.PI);
     wheels[0].rotation.set(spin, -turned, 0, 'YXZ');

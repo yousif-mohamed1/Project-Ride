@@ -183,3 +183,27 @@ test('holding the key turns the bike at a similar pace from 20 to 120 km/h', () 
     assert.ok(turning > 17 && turning < 25);
   }
 });
+
+test('at every low speed the first moment of a turn is calm', () => {
+  const rows = [];
+  for (let kmh = 2; kmh <= 120; kmh += 2) {
+    const bike = { ...createBike(), x: 0, speed: kmh / KMH };
+    let steer = 0; let wrong = 0; let peak = 0; let settled = 0;
+    for (let t = 0; t < 2; t += DT) {
+      bike.speed = kmh / KMH;
+      steer = rampSteer(steer, 1, DT);
+      const before = bike.heading;
+      stepBike(bike, { throttle: 0, brake: 0, steer }, wide, DT);
+      settled = (bike.heading - before) / DT * DEG;
+      wrong = Math.min(wrong, settled);
+      peak = Math.max(peak, settled);
+    }
+    if ([2, 4, 10, 20, 30, 40, 50, 80, 120].includes(kmh)) {
+      rows.push(`${kmh}: ${wrong.toFixed(1)} / ${peak.toFixed(1)} / ${settled.toFixed(1)}`);
+    }
+    if (kmh <= 50) assert.ok(wrong > -0.5, `${kmh} km/h kicks the wrong way: ${wrong.toFixed(1)}`);
+    // From 80 to 120 km/h it blends back into the sharper high-speed feel.
+    if (kmh <= 80) assert.ok(peak < settled * 1.35 && peak < 28, `${kmh} km/h turns too hard: ${peak.toFixed(1)}`);
+  }
+  console.log(`km/h: wrong way / peak / settled turn in deg/s\n${rows.join('\n')}`);
+});
