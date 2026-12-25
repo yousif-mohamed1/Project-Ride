@@ -24,7 +24,7 @@ export function createDashboard(cfg) {
 
   // Is there a bend ahead that we cannot reach at a safe speed without braking?
   function tooFast(bike) {
-    for (let ahead = 0; ahead <= 250; ahead += 25) {
+    for (let ahead = 0; ahead <= 500; ahead += 10) {
       const safe = cornerSpeed(roadCurvature(bike.distance + ahead), cfg);
       if (bike.speed ** 2 > safe ** 2 + 2 * 7 * ahead) return true;   // braking at 7 m/s^2
     }

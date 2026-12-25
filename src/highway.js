@@ -4,13 +4,13 @@
 import * as THREE from 'three';
 import { roadHeading } from './road.js';
 
-const GRID = 4;           // metres between road slices
-const BEHIND = 12;        // slices behind and ahead of the bike
-const AHEAD = 125;
+const GRID = 2;           // metres between road slices
+const BEHIND = 24;        // slices behind and ahead of the bike
+const AHEAD = 250;
 const SLICES = BEHIND + AHEAD + 1;
-const DASH_EVERY = 3;     // in slices
-const LAMP_EVERY = 10;
-const SIGN_EVERY = 75;
+const DASH_EVERY = 6;     // in slices
+const LAMP_EVERY = 20;
+const SIGN_EVERY = 150;
 
 export function createHighway(maxAnisotropy) {
   const group = new THREE.Group();
@@ -40,7 +40,7 @@ export function createHighway(maxAnisotropy) {
   // Objects repeated along the road.
   const objects = [
     repeated(new THREE.BoxGeometry(0.15, 0.01, 4), paint, DASH_EVERY, [-3.6, 0, 3.6], 0.015),
-    repeated(new THREE.BoxGeometry(0.12, 0.8, 0.12), metal, 1, [-8.4, 8.4], 0.4),
+    repeated(new THREE.BoxGeometry(0.12, 0.8, 0.12), metal, 2, [-8.4, 8.4], 0.4),
     repeated(new THREE.CylinderGeometry(0.08, 0.13, 9), metal, LAMP_EVERY, [-9], 4.5),
     repeated(new THREE.BoxGeometry(3.6, 0.1, 0.1), metal, LAMP_EVERY, [-7.3], 9),
     repeated(new THREE.BoxGeometry(1, 0.12, 0.35), lampGlow, LAMP_EVERY, [-5.6], 8.92),
@@ -55,7 +55,7 @@ export function createHighway(maxAnisotropy) {
   const reflector = new THREE.MeshBasicMaterial({ color: 0xff5a30 });
   const sign = new THREE.MeshStandardMaterial({ color: 0x0b6b3a, emissive: 0x04351c, roughness: 0.6 });
   objects.push(
-    repeated(new THREE.BoxGeometry(0.06, 0.12, 0.08), reflector, 2, [-8.26, 8.26], 0.95),
+    repeated(new THREE.BoxGeometry(0.06, 0.12, 0.08), reflector, 4, [-8.26, 8.26], 0.95),
     repeated(new THREE.CylinderGeometry(0.16, 0.2, 7), metal, SIGN_EVERY, [-9.2, 9.2], 3.5),
     repeated(new THREE.BoxGeometry(18.6, 0.35, 0.35), metal, SIGN_EVERY, [0], 6.9),
     repeated(new THREE.BoxGeometry(5.5, 2, 0.12), sign, SIGN_EVERY, [-3.6, 3.6], 6.6),
@@ -72,7 +72,7 @@ export function createHighway(maxAnisotropy) {
     const geometry = new THREE.BufferGeometry();
     const uv = []; const normals = []; const index = [];
     for (let i = 0; i < SLICES; i++) {
-      uv.push(0, i, 4, i);
+      uv.push(0, i, 8, i);
       normals.push(...normal, ...normal);
       if (i > 0) { const a = 2 * i - 2; index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
     }

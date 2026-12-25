@@ -46,13 +46,18 @@ export const bikeConfig = {
   maxLeanFast: 46,        // degrees at 300 km/h
   rollHeight: 0.9,        // how hard the bike is to tip over (bigger = lazier)
   // Low-speed gradient: [km/h, limit]. Values in between are blended, and above the
-  // last speed these do nothing. For tighter turns in a city, raise the lean numbers.
-  slowLean: [[0, 0], [10, 5.5], [20, 12], [40, 22], [80, 38], [120, 52]],   // most lean, in degrees
-  slowRollRate: [[30, 35], [120, 102]],                  // fastest roll, in degrees per second
+  // last speed these do nothing. RIDE 5 leans about 50 degrees in a 46 km/h hairpin.
+  slowLean: [[0, 0], [10, 8], [20, 20], [30, 33], [45, 48], [60, 52]],      // most lean, in degrees
+  slowRollRate: [[30, 35], [45, 42], [120, 100]],        // fastest roll, in degrees per second
   slowCountersteer: [[50, 0], [120, 1]],                 // share of countersteering: 0 = none, 1 = all
   shownSteering: [[50, 1], [120, 5]],                    // how much larger the bars turn than in reality
-  rollRateSlow: 120,      // degrees per second the rider rolls the bike at low speed...
-  rollRateFast: 75,       // ...and at 300 km/h, where the spinning wheels resist
+  // How fast the rider rolls the bike, in degrees per second. Measured from RIDE 5.
+  rollStart: 100,         // the first few degrees, so the bike answers at once...
+  rollIn: 42,             // ...then it settles into the corner at this calm speed
+  rollStartUntil: 12,     // degrees of lean where the calm speed is reached
+  rollUp: 70,             // standing up again after a corner
+  rollFlip: 95,           // from one side to the other, holding the opposite key
+  rollFast: 0.75,         // all of these at 300 km/h, where the spinning wheels resist
   balance: 12,            // how tightly the bike follows the rider (lower = heavier, lazier)
   countersteer: 0.25,     // how much countersteering first pushes the bike the wrong way (1 = real)
   anticipation: 0.7,      // 0..1, how much of the following delay is removed

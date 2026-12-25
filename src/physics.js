@@ -72,7 +72,7 @@ function stepLean(bike, steer, curvature, cfg, dt) {
   const maxSideways = Math.min(cfg.tyreGrip * GRAVITY, speed ** 2 * cfg.tightestTurn);
 
   const fast = Math.min(speed / 83, 1);
-  const mix = (slow, quick) => slow + (quick - slow) * fast;
+  const mix = (from, to, share) => from + (to - from) * share;
 
   // 1. The lean the rider aims for. In a steady corner: tan(lean) = v^2 / (radius x g).
   const kmh = speed * 3.6;
@@ -90,7 +90,14 @@ function stepLean(bike, steer, curvature, cfg, dt) {
 
   // 2. The rider moves towards it at a human speed, and the bike follows the rider.
   //    The bike part is a PD controller, like in your control courses.
-  const rollRate = Math.min(mix(cfg.rollRateSlow, cfg.rollRateFast), lookUp(kmh, cfg.slowRollRate));
+  //    Leaning in starts quickly and then settles down; standing up is faster, and
+  //    throwing the bike to the other side is the fastest of all.
+  const leaningIn = bike.riderLean * target >= 0 && Math.abs(target) > Math.abs(bike.riderLean);
+  const settled = clamp(Math.abs(bike.riderLean) / (cfg.rollStartUntil * RAD), 0, 1);
+  const pace = leaningIn
+    ? mix(cfg.rollStart, cfg.rollIn, settled)
+    : mix(cfg.rollUp, cfg.rollFlip, bike.riderLean * steer < 0 ? Math.abs(steer) : 0);
+  const rollRate = Math.min(pace * mix(1, cfg.rollFast, fast), lookUp(kmh, cfg.slowRollRate));
   const rollStep = rollRate * RAD * dt;
   const riderMove = clamp(target - bike.riderLean, -rollStep, rollStep);
   bike.riderLean += riderMove;
