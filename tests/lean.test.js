@@ -52,8 +52,8 @@ test('full lean flips and stands up again at every speed', () => {
 
 test('braking is weaker while leaned over', () => {
   const braking = (steer) => {
-    const bike = { ...createBike(), speed: 22, gear: 2 };
-    for (let t = 0; t < 2; t += DT) { bike.speed = 22; stepBike(bike, { throttle: 0, brake: 0, steer }, wide, DT); }
+    const bike = { ...createBike(), speed: 40, gear: 3 };
+    for (let t = 0; t < 2; t += DT) { bike.speed = 40; stepBike(bike, { throttle: 0, brake: 0, steer }, wide, DT); }
     stepBike(bike, { throttle: 0, brake: 1, steer }, wide, DT);
     return -bike.acceleration;
   };
@@ -172,5 +172,14 @@ test('hands off, the bike never steers by itself, even in a bend', () => {
       stepBike(bike, { throttle: 0, brake: 0 }, cfg, DT, 1 / 527);
       assert.equal(bike.lean, 0);
     }
+  }
+});
+
+test('holding the key turns the bike at a similar pace from 20 to 120 km/h', () => {
+  for (const kmh of [20, 40, 60, 80, 100, 120]) {
+    const { bike, maxLean } = press(kmh, 3, 3, wide);
+    const turning = bike.sideways / bike.speed * DEG;
+    console.log(`${kmh} km/h: lean ${maxLean.toFixed(0)} deg, turning ${turning.toFixed(0)} deg/s, radius ${(bike.speed ** 2 / bike.sideways).toFixed(0)} m`);
+    assert.ok(turning > 17 && turning < 25);
   }
 });

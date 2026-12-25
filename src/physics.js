@@ -28,16 +28,17 @@ export function createBike() {
   };
 }
 
-export function torqueAt(rpm, curve) {
-  if (rpm <= curve[0][0]) return curve[0][1];
-  for (let i = 1; i < curve.length; i++) {
-    const [rpmB, torqueB] = curve[i];
-    if (rpm <= rpmB) {
-      const [rpmA, torqueA] = curve[i - 1];
-      return torqueA + (torqueB - torqueA) * (rpm - rpmA) / (rpmB - rpmA);
+// Read a value from a table of [input, output] points, blending between them.
+export function lookUp(input, table) {
+  if (input <= table[0][0]) return table[0][1];
+  for (let i = 1; i < table.length; i++) {
+    const [inputB, outputB] = table[i];
+    if (input <= inputB) {
+      const [inputA, outputA] = table[i - 1];
+      return outputA + (outputB - outputA) * (input - inputA) / (inputB - inputA);
     }
   }
-  return curve[curve.length - 1][1];
+  return table[table.length - 1][1];
 }
 
 // How many times the engine turns for one turn of the rear wheel.
@@ -74,7 +75,11 @@ function stepLean(bike, steer, curvature, cfg, dt) {
   const mix = (slow, quick) => slow + (quick - slow) * fast;
 
   // 1. The lean the rider aims for. In a steady corner: tan(lean) = v^2 / (radius x g).
-  const topLean = cfg.maxLean + (cfg.maxLeanFast - cfg.maxLean) * clamp((speed - 55) / 28, 0, 1);
+  const kmh = speed * 3.6;
+  const topLean = Math.min(
+    cfg.maxLean + (cfg.maxLeanFast - cfg.maxLean) * clamp((speed - 55) / 28, 0, 1),
+    lookUp(kmh, cfg.slowLean),
+  );
   const leanLimit = Math.min(topLean * RAD, Math.atan(maxSideways / GRAVITY));
   const ridden = Math.sign(steer) * Math.abs(steer) ** cfg.tapSoftness * leanLimit;
   const roadLean = cfg.corneringAssist * Math.atan(speed ** 2 * curvature / GRAVITY);
@@ -85,7 +90,8 @@ function stepLean(bike, steer, curvature, cfg, dt) {
 
   // 2. The rider moves towards it at a human speed, and the bike follows the rider.
   //    The bike part is a PD controller, like in your control courses.
-  const rollStep = mix(cfg.rollRateSlow, cfg.rollRateFast) * RAD * dt;
+  const rollRate = Math.min(mix(cfg.rollRateSlow, cfg.rollRateFast), lookUp(kmh, cfg.slowRollRate));
+  const rollStep = rollRate * RAD * dt;
   const riderMove = clamp(target - bike.riderLean, -rollStep, rollStep);
   bike.riderLean += riderMove;
   // Feedforward: we know how fast the rider is moving, so the bike need not wait for an error.
@@ -165,7 +171,7 @@ export function stepBike(bike, input, cfg, dt, curvature = 0) {
   if (bike.shiftTimer > 0) {
     bike.shiftTimer = Math.max(0, bike.shiftTimer - dt);
   } else {
-    const pull = bike.rpm < cfg.redlineRpm ? throttle * torqueAt(bike.rpm, cfg.torqueCurve) : 0;
+    const pull = bike.rpm < cfg.redlineRpm ? throttle * lookUp(bike.rpm, cfg.torqueCurve) : 0;
     const clutchClosed = wheelRpm > cfg.idleRpm;
     const resistance = clutchClosed
       ? (1 - throttle) * cfg.engineBrakeAtRedline * (bike.rpm / cfg.redlineRpm)

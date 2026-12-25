@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bikeConfig as cfg } from '../src/config.js';
-import { createBike, stepBike, shift, rpmFromSpeed, torqueAt } from '../src/physics.js';
+import { createBike, stepBike, shift, rpmFromSpeed, lookUp } from '../src/physics.js';
 
 const DT = 1 / 240;
 const KMH = 3.6;
@@ -21,7 +21,7 @@ function run({ untilKmh = Infinity, seconds = 120 }) {
 test('peak power is about 200 hp', () => {
   let peak = 0;
   for (let rpm = 1000; rpm <= cfg.redlineRpm; rpm += 50) {
-    peak = Math.max(peak, torqueAt(rpm, cfg.torqueCurve) * rpm * 2 * Math.PI / 60 / 745.7);
+    peak = Math.max(peak, lookUp(rpm, cfg.torqueCurve) * rpm * 2 * Math.PI / 60 / 745.7);
   }
   console.log(`peak power: ${peak.toFixed(0)} hp`);
   assert.ok(peak > 190 && peak < 210);
