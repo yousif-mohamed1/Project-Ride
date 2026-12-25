@@ -1,6 +1,8 @@
-// Makes the sound itself, one sample at a time. No recordings: every engine note is
-// calculated from the rpm, so it follows each rev exactly. Nothing here knows about
-// graphics or the browser, so it can be tested alone.
+// Makes the sound itself, one sample at a time. Wind and tyres are calculated. The engine is a
+// recording of a real one (recording.js); without the recording it is calculated too.
+// Nothing here knows about graphics or the browser, so it can be tested alone.
+
+import { createPlayer } from './recording.js';
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
@@ -34,7 +36,7 @@ function lowPass() {
   return (input, amount) => { value += amount * (input - value); return value; };
 }
 
-export function createSynth(rate, volumes = {}) {
+export function createSynth(rate, volumes = {}, recording = null) {
   const loud = { engine: 1, wind: 1, tyres: 1, ...volumes };
   // What the bike is doing now, and a smoothed copy that glides towards it (no clicks).
   const goal = { rpm: 1300, load: 0, speed: 0, slip: 0, scrape: 0, cut: 0, helmet: 0 };
@@ -49,12 +51,26 @@ export function createSynth(rate, volumes = {}) {
   const squeal = bandPass(rate, 850, 9); const squeal2 = bandPass(rate, 1270, 9);
   const metal = bandPass(rate, 2600, 5); const metal2 = bandPass(rate, 4100, 6);
   const crack = bandPass(rate, 700, 1.2);
+  // Two real engines run side by side, one on full gas and one with the gas closed.
+  const gasOn = recording && createPlayer(recording, ['on', 'light', 'idle'], rate);
+  const gasOff = recording && createPlayer(recording, ['off', 'light', 'idle'], rate);
 
   let turn = 0;          // position in the engine cycle, 0..1 (two crankshaft turns)
   let pop = 0;           // a bang in the exhaust, dying away
   let time = 0;
   let gust = 0;
   const amount = (hz) => 1 - Math.exp(-2 * Math.PI * hz / rate);
+
+  // The engine without a recording.
+  function calculated(burning, noise, gasFlow, width, brightness) {
+    const idling = clamp((3000 - now.rpm) / 1700, 0, 1);   // stands out when nothing else is loud
+    const power = 0.24 + 0.8 * burning + 0.4 * idling;
+    const source = gasFlow - 1.9 * width;        // about zero on average
+    let exhaust = 0;
+    for (const { filter, gain } of pipes) exhaust += gain * filter(source);
+    const deep = rumble(source, amount(420));
+    return Math.tanh(1.6 * power * (deep * 0.62 + bright2(bright(exhaust, brightness), brightness) * (0.55 + 1.25 * burning)));
+  }
 
   // Fill the left and right channels with the next bit of sound.
   function render(left, right) {
@@ -69,6 +85,11 @@ export function createSynth(rate, volumes = {}) {
     const roadCut = amount(90 + 120 * speed);
     const bottomCut = amount(70);
     const windLow = amount(110);
+    // Loudness of the recording: more gas and more revs are louder. Closed is also duller.
+    const onLevel = 1.5 + 1.1 * revs;
+    const offLevel = 0.75 + 0.75 * revs;
+    const offBright = amount(1500 + 2500 * revs);
+    if (recording) { gasOn.prepare(Math.max(now.rpm, 1000)); gasOff.prepare(Math.max(now.rpm, 1000)); }
 
     for (let i = 0; i < left.length; i++) {
       for (const key in glide) now[key] += glide[key] * (goal[key] - now[key]);
@@ -95,15 +116,16 @@ export function createSynth(rate, volumes = {}) {
         && burning < 0.08 && now.rpm > 6000 && Math.random() < 0.018) pop = Math.max(pop, 0.55);
       pop *= 1 - 45 / rate;
 
-      const idling = clamp((3000 - now.rpm) / 1700, 0, 1);   // stands out when nothing else is loud
-      const power = 0.24 + 0.8 * burning + 0.4 * idling;
-      const source = gasFlow - 1.9 * width;        // about zero on average
-      let exhaust = 0;
-      for (const { filter, gain } of pipes) exhaust += gain * filter(source);
-      const deep = rumble(source, amount(420));
-      let engine = Math.tanh(1.6 * power * (deep * 0.62 + bright2(bright(exhaust, brightness), brightness) * (0.55 + 1.25 * burning)));
+      let engine;
+      if (recording) {
+        const open = Math.sin(Math.PI / 2 * clamp(burning, 0, 1) ** 0.6);
+        const closed = Math.sqrt(1 - open * open);
+        const quiet = 1 - 0.45 * now.cut;              // the short gap while changing gear
+        engine = Math.tanh(1.25 * quiet * (onLevel * open * gasOn.next()
+          + offLevel * closed * bright(gasOff.next(), offBright)));
+      } else engine = calculated(burning, noise, gasFlow, width, brightness);
       engine -= bottom(engine, bottomCut);           // small speakers cannot play what is below this
-      engine += 0.7 * crack(noise * pop);
+      engine += (recording ? 0.45 : 0.7) * crack(noise * pop);
 
       // 2. Wind: noise that gets louder and higher with speed, with slow gusts.
       gust += (Math.random() - 0.5) * 0.02 - gust * 0.00004;
@@ -119,7 +141,7 @@ export function createSynth(rate, volumes = {}) {
         const { a, b, low, hiss } = air[side];
         const raw = Math.random() * 2 - 1;
         const rush = b(a(raw, windCut), windCut);
-        const wind = loud.wind * blow * (2.1 * (rush - low(rush, windLow)) + 0.06 * hiss(raw));
+        const wind = loud.wind * blow * (2.1 * (rush - low(rush, windLow)) + 0.03 * hiss(raw));
         (side ? right : left)[i] = Math.tanh(shared + wind);
       }
     }

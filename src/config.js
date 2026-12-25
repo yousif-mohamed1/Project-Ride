@@ -38,6 +38,13 @@ export const bikeConfig = {
   launchRpm: 7500,      // rpm held by slipping the clutch when starting in 1st gear
   engineBrakeAtRedline: 22, // Nm of resistance with the throttle closed
 
+  // Clutch and free revving, measured on the Ninja H2 video
+  revUp: 32000,         // rpm per second on full gas with the clutch in
+  revDown: 0.95,        // how quickly the revs fall back (bigger = faster)
+  limiterDrop: 500,     // rpm lost each time the rev limiter cuts the engine
+  clutchBite: 12000,    // rpm per second the engine and wheel come together
+  engineInertia: 0.02,  // kg m^2 of spinning engine parts
+
   // Gearbox: a bigger ratio = more pull, less speed. Shifting at 14,000 rpm gives the
   // speeds read from the RIDE 5 dashboard: 129, 168, 206, 244 and 279 km/h.
   gears: [2.6, 1.996, 1.628, 1.375, 1.202, 1.06],

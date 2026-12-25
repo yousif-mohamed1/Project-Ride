@@ -74,3 +74,48 @@ test('the bike tells the sound what it is doing', () => {
   assert.ok(soundState({ ...bike, gripLimited: true }, input, cfg).slip > 0);
   assert.ok(soundState({ ...bike, touchingRail: true }, input, cfg).scrape > 0);
 });
+
+// A made-up recording: a buzz that climbs from 2,000 to 13,000 rpm, and an idle.
+function fakeRecording() {
+  const rate = 44100; const step = 0.01; const samples = []; let turn = 0;
+  const clips = [['idle', 2, 1250, 1250], ['on', 6, 2000, 13000], ['off', 3, 13000, 2000]].map(([kind, length, from, to]) => {
+    const start = samples.length / rate; const rpm = [];
+    for (let i = 0; i < length * rate; i++) {
+      const now = from + (to - from) * i / (length * rate);
+      if (i % (rate * step) === 0) rpm.push(now);
+      turn += now / 30 / rate;                    // the firing note
+      samples.push(0.25 * Math.sin(2 * Math.PI * turn));
+    }
+    return { kind, start, length, rpm };
+  });
+  return { rate, step, clips, samples: Float32Array.from(samples) };
+}
+
+test('the recorded engine plays the right note at any rpm, without gaps or clicks', () => {
+  const recording = fakeRecording();
+  for (const load of [1, 0]) {
+    for (const rpm of [1300, 3000, 7000, 11000, 14000]) {
+      const synth = createSynth(RATE, {}, recording);
+      synth.set({ rpm, load, speed: 0 });
+      const sound = [];
+      for (let i = 0; i < 1.5 * RATE; i += 128) {
+        const left = new Float32Array(128);
+        synth.render(left, new Float32Array(128));
+        sound.push(...left);
+      }
+      const steady = sound.slice(RATE / 2);
+      assert.ok(note(steady, rpm / 30) > 5 * note(steady, rpm / 30 * 1.13), `${rpm} rpm, gas ${load}`);
+      // Pieces must join smoothly: no short moment is much quieter than the rest.
+      const parts = [];
+      for (let i = 0; i + 2400 <= steady.length; i += 2400) parts.push(loudness(steady.slice(i, i + 2400)));
+      assert.ok(Math.min(...parts) > 0.5 * Math.max(...parts), `${rpm} rpm, gas ${load}: gap`);
+      assert.ok(steady.every((s) => Number.isFinite(s) && Math.abs(s) < 0.98));
+    }
+  }
+});
+
+test('the rev limiter is heard with the clutch in', () => {
+  const bike = { ...createBike(), clutch: true, rpm: 14400 };
+  assert.equal(soundState({ ...bike, fuelCut: true }, { throttle: 1 }, cfg).cut, 1);
+  assert.equal(soundState(bike, { throttle: 1 }, cfg).cut, 0);
+});

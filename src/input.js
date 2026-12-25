@@ -4,6 +4,7 @@
 
 const RAMP_UP = 4;     // per second
 const RAMP_DOWN = 8;
+const BLIP_UP = 10;    // a quick twist of the wrist while the clutch is in
 const STEER_IN = 6;
 const STEER_OUT = 7;
 
@@ -15,7 +16,7 @@ export function rampSteer(value, target, dt) {
 
 export function createInput({ onShift, onReset, onCamera, onMute }) {
   const held = new Set();
-  const input = { throttle: 0, brake: 0, steer: 0, pull: false };
+  const input = { throttle: 0, brake: 0, steer: 0, pull: false, clutch: false };
 
   addEventListener('keydown', (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -31,8 +32,8 @@ export function createInput({ onShift, onReset, onCamera, onMute }) {
   addEventListener('keyup', (event) => held.delete(event.code));
   addEventListener('blur', () => held.clear());
 
-  const approach = (value, target, dt) => target > value
-    ? Math.min(target, value + RAMP_UP * dt)
+  const approach = (value, target, dt, up = RAMP_UP) => target > value
+    ? Math.min(target, value + up * dt)
     : Math.max(target, value - RAMP_DOWN * dt);
 
   input.update = (dt) => {
@@ -41,7 +42,8 @@ export function createInput({ onShift, onReset, onCamera, onMute }) {
     const throttle = held.has('KeyW') || held.has('ArrowUp') ? full : 0;
     const brake = held.has('KeyS') || held.has('ArrowDown') ? full : 0;
     input.pull = held.has('Space');
-    input.throttle = approach(input.throttle, throttle, dt);
+    input.clutch = held.has('KeyF');
+    input.throttle = approach(input.throttle, throttle, dt, input.clutch ? BLIP_UP : RAMP_UP);
     const right = held.has('KeyD') || held.has('ArrowRight') ? 1 : 0;
     const left = held.has('KeyA') || held.has('ArrowLeft') ? 1 : 0;
     input.steer = rampSteer(input.steer, right - left, dt);

@@ -21,6 +21,9 @@ export function createBike() {
     gear: 1,
     rpm: 0,
     shiftTimer: 0,    // seconds left in the current shift
+    clutch: false,    // true while the rider holds the clutch in
+    clutchSlip: 0,    // rpm the engine still differs from the wheel after letting the clutch out
+    fuelCut: false,   // the rev limiter while the engine spins freely
     wheelie: 0,       // radians the front wheel is in the air
     wheelieRate: 0,   // radians/s
     wheelieLimited: false,
@@ -180,10 +183,19 @@ function stepWheelie(bike, push, pull, brake, cfg, dt) {
   if (bike.wheelie < 0) { bike.wheelie = 0; bike.wheelieRate = 0; }   // back on the road
 }
 
-// input: { throttle: 0..1, brake: 0..1, steer: -1 (left) .. 1 (right), pull: true/false }
+// Clutch held in: nothing connects the engine to the wheel. It races up with the gas and
+// falls back by itself. Both speeds were measured on a real Ninja H2.
+function revFreely(bike, throttle, cfg, dt) {
+  if (bike.rpm >= cfg.redlineRpm) bike.fuelCut = true;
+  else if (bike.rpm < cfg.redlineRpm - cfg.limiterDrop) bike.fuelCut = false;
+  const rise = bike.fuelCut ? 0 : throttle * cfg.revUp;
+  bike.rpm = clamp(bike.rpm + (rise - cfg.revDown * bike.rpm) * dt, cfg.idleRpm, cfg.redlineRpm);
+}
+
+// input: { throttle: 0..1, brake: 0..1, steer: -1 (left) .. 1 (right), pull, clutch: true/false }
 // pull = the rider pulls back on the bars. dt: seconds
 export function stepBike(bike, input, cfg, dt, curvature = 0) {
-  const { throttle, brake, steer = 0, pull = false } = input;
+  const { throttle, brake, steer = 0, pull = false, clutch = false } = input;
   const weight = cfg.mass * GRAVITY;
   const sideways = stepLean(bike, steer, curvature, cfg, dt);
 
@@ -196,19 +208,35 @@ export function stepBike(bike, input, cfg, dt, curvature = 0) {
   const clutchRpm = bike.gear === 1
     ? cfg.idleRpm + throttle * (cfg.launchRpm - cfg.idleRpm)
     : cfg.idleRpm;
-  bike.rpm = Math.max(wheelRpm, clutchRpm);
+  const joined = Math.max(wheelRpm, clutchRpm);      // engine rpm with the clutch out
+  let slipTorque = 0;
+  if (clutch) {
+    revFreely(bike, throttle, cfg, dt);
+  } else {
+    bike.fuelCut = false;
+    if (bike.clutch) bike.clutchSlip = bike.rpm - joined;
+    // Letting the clutch out pulls the two speeds together. A fast engine pushes the bike,
+    // a slow one holds it back, because the engine is a heavy spinning wheel.
+    if (bike.clutchSlip !== 0) {
+      const change = Math.min(Math.abs(bike.clutchSlip), cfg.clutchBite * dt);
+      slipTorque = Math.sign(bike.clutchSlip) * cfg.engineInertia * (change / dt) / RADS_TO_RPM;
+      bike.clutchSlip -= Math.sign(bike.clutchSlip) * change;
+    }
+    bike.rpm = joined + bike.clutchSlip;
+  }
+  bike.clutch = clutch;
 
   // 2. Engine torque: pull from the throttle, minus engine braking.
   let torque = 0;
   if (bike.shiftTimer > 0) {
     bike.shiftTimer = Math.max(0, bike.shiftTimer - dt);
-  } else {
+  } else if (!clutch) {
     const pull = bike.rpm < cfg.redlineRpm ? throttle * lookUp(bike.rpm, cfg.torqueCurve) : 0;
     const clutchClosed = wheelRpm > cfg.idleRpm;
     const resistance = clutchClosed
       ? (1 - throttle) * cfg.engineBrakeAtRedline * (bike.rpm / cfg.redlineRpm)
       : 0;
-    torque = pull - resistance;
+    torque = pull - resistance + slipTorque;
   }
 
   // 3. Torque becomes a push at the rear tyre, up to the point where the front wheel lifts.

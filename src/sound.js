@@ -2,17 +2,29 @@
 
 // Turn the state of the bike into sound settings.
 export function soundState(bike, input, cfg, helmet) {
-  const limiter = bike.rpm >= cfg.redlineRpm * 0.995 && input.throttle > 0.1;
+  const limiter = !bike.clutch && bike.rpm >= cfg.redlineRpm * 0.995 && input.throttle > 0.1;
   return {
     rpm: Math.min(bike.rpm, cfg.redlineRpm),
     load: input.throttle,
     speed: bike.speed,
     // The rev limiter cuts the engine many times a second: brap-brap-brap.
-    cut: bike.shiftTimer > 0 || (limiter && Math.floor(performance.now() / 32) % 2) ? 1 : 0,
+    cut: bike.shiftTimer > 0 || bike.fuelCut || (limiter && Math.floor(performance.now() / 32) % 2) ? 1 : 0,
     slip: bike.speed < 3 ? 0 : bike.gripLimited ? 0.8 : bike.stoppieLimited ? 0.3 : 0,
     scrape: bike.touchingRail ? Math.min(1, bike.speed / 20) : 0,
     helmet: helmet ? 1 : 0,
   };
+}
+
+// The recorded engine. The files are private and not saved in git, so they may be missing.
+async function loadRecording(context) {
+  try {
+    const info = await (await fetch('/sounds/engine.json')).json();
+    const sound = await context.decodeAudioData(await (await fetch('/sounds/engine.wav')).arrayBuffer());
+    return { ...info, rate: sound.sampleRate, samples: sound.getChannelData(0).slice() };
+  } catch {
+    console.info('No engine recording in the sounds folder: using the calculated engine.');
+    return null;
+  }
 }
 
 export function createSound(cfg, settings) {
@@ -24,8 +36,11 @@ export function createSound(cfg, settings) {
   let gear = 1;
   let muted = false;
 
-  context.audioWorklet.addModule(new URL('./soundWorklet.js', import.meta.url)).then(() => {
-    node = new AudioWorkletNode(context, 'bike-sound', { outputChannelCount: [2], processorOptions: settings });
+  Promise.all([
+    loadRecording(context),
+    context.audioWorklet.addModule(new URL('./soundWorklet.js', import.meta.url)),
+  ]).then(([recording]) => {
+    node = new AudioWorkletNode(context, 'bike-sound', { outputChannelCount: [2], processorOptions: { settings, recording } });
     node.connect(volume);
   }).catch((error) => console.error('No sound:', error));
 

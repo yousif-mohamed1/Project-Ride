@@ -12,6 +12,7 @@ Night highway superbike game. Current stage: **bike physics and riding style mat
 | A / D or Left / Right | Lean |
 | Shift (held) | Half throttle or half brake |
 | Space (held) | Pull a wheelie, with the throttle open in a low gear |
+| F (held) | Clutch: rev the engine freely, let go to launch |
 | E / Q | Gear up / down |
 | C | Change camera: chase, low, helmet |
 | M | Sound on / off |
@@ -23,7 +24,8 @@ Night highway superbike game. Current stage: **bike physics and riding style mat
 - `src/physics.js`: engine, gearbox, brakes, leaning, grip
 - `src/road.js`: the shape of the corners
 - `src/input.js`: keyboard
-- `src/synth.js`: calculates the engine, wind and tyre sound
+- `src/synth.js`: makes the engine, wind and tyre sound
+- `src/recording.js`: plays the recorded engine at any rpm
 - `src/sound.js`, `src/soundWorklet.js`: connect the bike to that sound
 - `src/scene.js`: puts the picture together
 - `src/bike.js`: the bike, suspension and wheels
@@ -34,6 +36,12 @@ Night highway superbike game. Current stage: **bike physics and riding style mat
 - `electron/main.js`: the desktop window
 - `src/dashboard.js`: speed, gear, rpm, records
 - `src/main.js`: the game loop
+
+## Engine recording
+`sounds/engine.wav` and `sounds/engine.json` are short clips of a real Ninja H2 from a YouTube video.
+They are for private use only and are not saved in git. Before sharing or selling the game, replace them
+or get permission. Without them the game uses a calculated engine sound.
+`sounds/cut_clips.py` shows how they were made.
 
 ## Ideas
 1. [x] Straight-line speed

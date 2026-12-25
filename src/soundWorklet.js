@@ -4,7 +4,7 @@ import { createSynth } from './synth.js';
 registerProcessor('bike-sound', class extends AudioWorkletProcessor {
   constructor({ processorOptions }) {
     super();
-    const synth = createSynth(sampleRate, processorOptions);
+    const synth = createSynth(sampleRate, processorOptions.settings, processorOptions.recording);
     this.port.onmessage = ({ data }) => {
       if (data.bang) synth.bang(data.bang);
       synth.set(data.state);

@@ -121,3 +121,50 @@ test('wheelies: only when pulled, only with enough power, and never over backwar
   for (let t = 0; t < 1.5; t += DT) stepBike(pulled.bike, { throttle: 0, brake: 0, pull: true }, cfg, DT);
   assert.ok(pulled.bike.wheelie * 57.3 < 0.5);
 });
+
+test('clutch in: the engine revs freely like the real H2, and the bike does not move', () => {
+  const bike = createBike();
+  const go = (seconds, throttle) => {
+    for (let t = 0; t < seconds; t += DT) stepBike(bike, { throttle, brake: 0, clutch: true }, cfg, DT);
+  };
+  const until = (done, throttle) => {
+    let t = 0;
+    while (!done() && t < 5) { go(DT / 2, throttle); t += DT; }
+    return t;
+  };
+  go(0.5, 0);
+  assert.equal(bike.rpm, cfg.idleRpm);
+  until(() => bike.rpm >= 10200, 1);
+  const up = until(() => bike.rpm >= 14200, 1);
+  const down = until(() => bike.rpm <= 10400, 0);
+  const rest = until(() => bike.rpm <= 3100, 0);
+  console.log(`10,200 to 14,200 rpm: ${up.toFixed(2)} s, back to 10,400: ${down.toFixed(2)} s, then to 3,100: ${rest.toFixed(2)} s`);
+  assert.ok(up > 0.12 && up < 0.3 && down > 0.25 && down < 0.45 && rest > 0.9 && rest < 1.5);
+  // Held open, it bounces off the limiter.
+  let low = Infinity; let high = 0;
+  go(1, 1);
+  for (let i = 0; i < 240; i++) { go(DT / 2, 1); low = Math.min(low, bike.rpm); high = Math.max(high, bike.rpm); }
+  assert.ok(high <= cfg.redlineRpm && low > cfg.redlineRpm - 700 && low < cfg.redlineRpm - 300);
+  assert.equal(bike.speed, 0);
+});
+
+test('letting the clutch out launches the bike, and never spins or jerks it', () => {
+  const bike = createBike();
+  for (let i = 0; i < 480; i++) stepBike(bike, { throttle: 1, brake: 0, clutch: true }, cfg, DT);
+  let previous = bike.rpm; let biggest = 0; let t = 0;
+  while (bike.speed * KMH < 100 && t < 5) {
+    stepBike(bike, { throttle: 1, brake: 0 }, cfg, DT);
+    biggest = Math.max(biggest, Math.abs(bike.rpm - previous)); previous = bike.rpm; t += DT;
+  }
+  const normal = run({ untilKmh: 100 }).time;
+  console.log(`0-100 with a clutch launch: ${t.toFixed(2)} s, without: ${normal.toFixed(2)} s`);
+  assert.ok(t <= normal && t > 2.2);
+  assert.ok(biggest < 120);
+
+  // Pulling the clutch on the move lets the bike roll, and the engine settles back afterwards.
+  const coast = { ...createBike(), speed: 40, gear: 4 };
+  for (let i = 0; i < 480; i++) stepBike(coast, { throttle: 0, brake: 0, clutch: true }, cfg, DT);
+  assert.ok(coast.speed > 36);
+  for (let i = 0; i < 480; i++) stepBike(coast, { throttle: 0.3, brake: 0 }, cfg, DT);
+  assert.ok(Math.abs(coast.rpm - rpmFromSpeed(coast.speed, coast.gear, cfg)) < 20);
+});
