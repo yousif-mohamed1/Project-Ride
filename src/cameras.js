@@ -1,0 +1,87 @@
+// The three views, and everything the camera does to make speed feel fast.
+import * as THREE from 'three';
+
+const FAST = 83;            // m/s (300 km/h): effects are at full strength here
+const ROAD_EDGE = 7.8;      // keep the camera inside the guard rails
+
+// back / side / height: position from the bike in metres. look: height it aims at.
+// fov: view angle when [stopped, at 300 km/h]. roll: how much it tips with the bike.
+const CAMERAS = [
+  { name: 'Chase', back: 4.3, side: 0, height: 1.75, look: 1.05, fov: [58, 92], roll: 0.3, shake: 1 },
+  { name: 'Low', back: 2.9, side: 0.75, height: 0.42, look: 0.75, fov: [62, 100], roll: 0.2, shake: 1.3 },
+  { name: 'Helmet', helmet: true, fov: [74, 104], roll: 0.65, shake: 0.6 },
+];
+
+export function createCameras(bike, feel) {
+  const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 700);
+  const target = new THREE.Vector3();
+  let current = 0;
+  let turn = 0;
+  let pull = 0;
+  let lean = 0;
+  let look = 0;
+  let sideways = 1;      // 1 = right of the bike, -1 = left
+  let time = 0;
+
+  function select(index) {
+    current = index;
+    for (const part of bike.hiddenInHelmet) part.visible = !CAMERAS[current].helmet;
+  }
+
+  function update(view, dt) {
+    const cam = CAMERAS[current];
+    const fast = Math.min(view.speed / FAST, 1);
+    time += dt;
+
+    // Follow the bike's direction a little late, and fall back under hard acceleration.
+    turn += (view.heading - turn) * (1 - Math.exp(-11 * dt));
+    pull += (THREE.MathUtils.clamp(view.acceleration * 0.05, -0.5, 0.5) - pull) * (1 - Math.exp(-4 * dt));
+
+    // A cameraman reacts late: he follows the lean, then looks where the road goes.
+    lean += (view.lean - lean) * (1 - Math.exp(-14 * dt));
+    const turnRate = view.speed > 3 ? view.sideways / view.speed : 0;
+    look += (THREE.MathUtils.clamp(turnRate * 0.5, -0.22, 0.22) - look) * (1 - Math.exp(-6 * dt));
+
+    if (cam.helmet) {
+      bike.root.updateMatrixWorld();
+      // Just behind the visor. It moves only half as far sideways, so the bike stays in view.
+      camera.position.copy(bike.head.position);
+      camera.position.x *= 0.4;
+      camera.position.z += 0.17;
+      bike.body.localToWorld(camera.position);
+      const facing = view.heading + 0.12 * lean + look;   // look into the corner
+      target.set(Math.sin(facing) * 10, -3.4, -Math.cos(facing) * 10).add(camera.position);
+    } else {
+      const sin = Math.sin(turn);
+      const cos = Math.cos(turn);
+      const back = cam.back * (1 - 0.2 * fast) + pull;
+      // Glide to the other side of the bike when the right-hand rail gets close.
+      sideways += ((view.x > 4 ? -1 : 1) - sideways) * (1 - Math.exp(-2.5 * dt));
+      const side = cam.side * sideways;
+      // Follow the middle of the bike, not the tyres, or it swings like a pendulum.
+      const shift = 0.55 * Math.sin(lean);
+      camera.position.set(view.x - sin * back + cos * (side + shift), cam.height * (1 - 0.15 * fast), cos * back + sin * (side + shift));
+      camera.position.x = THREE.MathUtils.clamp(camera.position.x, -ROAD_EDGE, ROAD_EDGE);
+      target.set(view.x + cos * shift + Math.sin(turn + look) * 8, cam.look, sin * shift - Math.cos(turn + look) * 8);
+    }
+
+    // Shake: several quick waves mixed together so it never looks regular.
+    const strength = feel.cameraShake * cam.shake * (fast ** 2 + (view.touchingRail ? 1.5 : 0));
+    const wave = (a, b) => Math.sin(time * a) + 0.6 * Math.sin(time * b + 1);
+    camera.position.y += 0.006 * strength * wave(71, 113);
+    camera.lookAt(target);
+    camera.rotateX(0.0016 * strength * wave(83, 47));
+    camera.rotateY(0.0012 * strength * wave(59, 97));
+    camera.rotateZ(-cam.roll * lean + 0.002 * strength * wave(37, 67));
+
+    camera.fov = cam.fov[0] + (cam.fov[1] - cam.fov[0]) * fast;
+    camera.updateProjectionMatrix();
+  }
+
+  // Go to the next view and return its name.
+  function next() {
+    select((current + 1) % CAMERAS.length);
+    return CAMERAS[current].name;
+  }
+  return { camera, update, next };
+}

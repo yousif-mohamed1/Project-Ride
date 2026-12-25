@@ -1,0 +1,47 @@
+// Keyboard -> smooth throttle and brake. A key is on/off, but a real wrist is not,
+// so the values ramp up and down quickly instead of jumping.
+// We use physical key positions (event.code), so it also works on an Arabic layout.
+
+const RAMP_UP = 4;     // per second
+const RAMP_DOWN = 8;
+const STEER_IN = 6;
+const STEER_OUT = 7;
+
+export function rampSteer(value, target, dt) {
+  const leaningIn = target !== 0 && value * target >= 0;
+  const step = (leaningIn ? STEER_IN : STEER_OUT) * dt;
+  return value + Math.max(-step, Math.min(step, target - value));
+}
+
+export function createInput({ onShift, onReset, onCamera }) {
+  const held = new Set();
+  const input = { throttle: 0, brake: 0, steer: 0 };
+
+  addEventListener('keydown', (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.code.startsWith('Arrow')) event.preventDefault();
+    if (event.repeat) return;
+    held.add(event.code);
+    if (event.code === 'KeyE') onShift(1);
+    if (event.code === 'KeyQ') onShift(-1);
+    if (event.code === 'KeyR') onReset();
+    if (event.code === 'KeyC') onCamera();
+  });
+  addEventListener('keyup', (event) => held.delete(event.code));
+  addEventListener('blur', () => held.clear());
+
+  const approach = (value, target, dt) => target > value
+    ? Math.min(target, value + RAMP_UP * dt)
+    : Math.max(target, value - RAMP_DOWN * dt);
+
+  input.update = (dt) => {
+    const throttle = held.has('KeyW') || held.has('ArrowUp') ? 1 : 0;
+    const brake = held.has('KeyS') || held.has('ArrowDown') ? 1 : 0;
+    input.throttle = approach(input.throttle, throttle, dt);
+    const right = held.has('KeyD') || held.has('ArrowRight') ? 1 : 0;
+    const left = held.has('KeyA') || held.has('ArrowLeft') ? 1 : 0;
+    input.steer = rampSteer(input.steer, right - left, dt);
+    input.brake = approach(input.brake, brake, dt);
+  };
+  return input;
+}

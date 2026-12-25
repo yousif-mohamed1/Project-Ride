@@ -1,0 +1,177 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { bikeConfig as cfg } from '../src/config.js';
+import { createBike, stepBike } from '../src/physics.js';
+import { roadCurvature, roadHeading } from '../src/road.js';
+import { rampSteer } from '../src/input.js';
+
+const DT = 1 / 240;
+const KMH = 3.6;
+const DEG = 180 / Math.PI;
+const wide = { ...cfg, railDistance: 1e9, corneringAssist: 0, straightenAssist: 0 };  // open field, no help
+
+test('steady corner obeys tan(lean) = v^2 / (r g)', () => {
+  const bike = { ...createBike(), speed: 100 / KMH };
+  for (let t = 0; t < 3; t += DT) {
+    bike.speed = 100 / KMH;
+    stepBike(bike, { throttle: 0, brake: 0, steer: 0.8 }, wide, DT);
+  }
+  const radius = cfg.wheelbase / Math.tan(bike.steerAngle);
+  const theory = Math.atan((100 / KMH) ** 2 / (radius * 9.81));
+  console.log(`100 km/h, radius ${radius.toFixed(0)} m: lean ${(bike.lean * DEG).toFixed(1)}, theory ${(theory * DEG).toFixed(1)}`);
+  assert.ok(Math.abs(bike.lean - theory) * DEG < 0.5);
+  assert.ok(bike.lean * DEG > 25);
+});
+
+test('leaning right starts by steering left (countersteering)', () => {
+  const bike = { ...createBike(), speed: 30 };
+  const input = { throttle: 0, brake: 0, steer: 0.7 };
+  stepBike(bike, input, wide, DT);
+  assert.ok(bike.steerAngle < 0);
+  for (let t = 0; t < 1.5; t += DT) stepBike(bike, input, wide, DT);
+  assert.ok(bike.steerAngle > 0 && bike.lean > 0);
+});
+
+test('full lean flips and stands up again at every speed', () => {
+  for (const kmh of [10, 30, 60, 100, 200, 300]) {
+    const bike = { ...createBike(), speed: kmh / KMH };
+    let steer = 0; let worst = 0; let upright = 0;
+    for (let t = 0; t < 9; t += DT) {
+      bike.speed = kmh / KMH;
+      const key = t < 3 ? 1 : t < 6 ? -1 : 0;
+      steer = rampSteer(steer, key, DT);
+      stepBike(bike, { throttle: 0, brake: 0, steer }, wide, DT);
+      worst = Math.max(worst, Math.abs(bike.lean * DEG));
+      if (t > 6 && Math.abs(bike.lean * DEG) > 5) upright = t - 6;
+    }
+    console.log(`${kmh} km/h: max lean ${worst.toFixed(0)}, upright in ${upright.toFixed(2)} s`);
+    assert.ok(worst < cfg.maxLean + 3);
+    assert.ok(Math.abs(bike.lean * DEG) < 2 && upright < 2.2);
+  }
+});
+
+test('braking is weaker while leaned over', () => {
+  const braking = (steer) => {
+    const bike = { ...createBike(), speed: 22, gear: 2 };
+    for (let t = 0; t < 2; t += DT) { bike.speed = 22; stepBike(bike, { throttle: 0, brake: 0, steer }, wide, DT); }
+    stepBike(bike, { throttle: 0, brake: 1, steer }, wide, DT);
+    return -bike.acceleration;
+  };
+  console.log(`braking: upright ${braking(0).toFixed(1)}, leaned ${braking(1).toFixed(1)} m/s^2`);
+  assert.ok(braking(1) < 0.8 * braking(0));
+});
+
+test('road heading is the integral of its curvature', () => {
+  for (const d of [100, 700, 1234, 5000]) {
+    const slope = (roadHeading(d + 0.01) - roadHeading(d - 0.01)) / 0.02;
+    assert.ok(Math.abs(slope - roadCurvature(d)) < 1e-7);
+  }
+});
+
+test('the guard rail holds the bike and slows it down', () => {
+  const bike = { ...createBike(), speed: 40 };
+  for (let t = 0; t < 3; t += DT) {
+    stepBike(bike, { throttle: 0, brake: 0, steer: 1 }, cfg, DT);
+    assert.ok(Math.abs(bike.x) <= cfg.railDistance);
+  }
+  assert.ok(bike.speed < 35);
+});
+
+test('a simple on/off keyboard rider can follow the road', () => {
+  for (const kmh of [80, 150, 200, 240]) {
+    const bike = { ...createBike(), speed: kmh / KMH };
+    let steer = 0; let key = 0; let furthest = 0; let nextLook = 0;
+    for (let t = 0; bike.distance < 6000; t += DT) {
+      bike.speed = kmh / KMH;
+      if (t >= nextLook) {              // reacts 10 times a second, like a person
+        nextLook = t + 0.1;
+        const bend = bike.speed ** 2 * roadCurvature(bike.distance + bike.speed * 0.3);
+        const heading = Math.max(-0.06, Math.min(0.06, (1.8 - bike.x) * 0.7 / bike.speed));
+        const wanted = Math.atan((bend + bike.speed * (heading - bike.heading) * 1.2) / 9.81);
+        const error = wanted - bike.riderLean;
+        key = Math.abs(error) < 0.07 ? 0 : Math.sign(error);
+      }
+      steer = rampSteer(steer, key, DT);
+      stepBike(bike, { throttle: 0, brake: 0, steer }, cfg, DT, roadCurvature(bike.distance));
+      furthest = Math.max(furthest, Math.abs(bike.x - 1.8));
+      assert.ok(!bike.touchingRail, `hit the rail at ${kmh} km/h after ${bike.distance.toFixed(0)} m`);
+    }
+    console.log(`keyboard rider at ${kmh} km/h: at most ${furthest.toFixed(1)} m from the middle of the lane`);
+  }
+});
+
+// Hold a key for some time, let go, and record what the bike does.
+function press(kmh, hold, total, settings = cfg) {
+  const bike = { ...createBike(), x: 0, speed: kmh / KMH };
+  let steer = 0;
+  const log = { maxLean: 0, maxRate: 0, maxJump: 0, bike };
+  for (let t = 0; t < total; t += DT) {
+    bike.speed = kmh / KMH;
+    const oldRate = bike.leanRate;
+    steer = rampSteer(steer, t < hold ? 1 : 0, DT);
+    stepBike(bike, { throttle: 0, brake: 0, steer }, settings, DT);
+    log.maxLean = Math.max(log.maxLean, bike.lean * DEG);
+    log.maxRate = Math.max(log.maxRate, Math.abs(bike.leanRate * DEG));
+    log.maxJump = Math.max(log.maxJump, Math.abs(bike.leanRate - oldRate) * DEG);
+  }
+  return log;
+}
+
+test('a tap is a small lean, holding is a big one, and high speed feels heavier', () => {
+  const tap = press(120, 0.12, 2);
+  const hold = press(120, 1.5, 1.5);
+  const fast = press(280, 1.5, 1.5);
+  console.log(`120 km/h: tap ${tap.maxLean.toFixed(1)} deg, hold ${hold.maxLean.toFixed(0)} deg at ${hold.maxRate.toFixed(0)} deg/s; 280 km/h: ${fast.maxRate.toFixed(0)} deg/s`);
+  assert.ok(tap.maxLean > 1 && tap.maxLean < 14);
+  assert.ok(hold.maxLean > 30);
+  assert.ok(fast.maxRate < 0.8 * hold.maxRate);
+  assert.ok(hold.maxJump < 16);   // no sudden jerks from one step to the next
+});
+
+test('letting go lines the bike up with the road again', () => {
+  for (const kmh of [80, 150, 250]) {
+    const { bike } = press(kmh, 0.35, 5);
+    console.log(`${kmh} km/h: moved ${bike.x.toFixed(1)} m sideways, heading ${(bike.heading * DEG).toFixed(2)} deg`);
+    assert.ok(Math.abs(bike.heading * DEG) < 0.5 && Math.abs(bike.lean * DEG) < 1);
+    assert.ok(bike.x > 0.5 && !bike.touchingRail);
+  }
+});
+
+test('the bike answers the key quickly', () => {
+  for (const kmh of [60, 100, 200, 280]) {
+    const bike = { ...createBike(), speed: kmh / KMH };
+    let steer = 0; const at = {};
+    for (let t = 0; t < 1; t += DT) {
+      bike.speed = kmh / KMH;
+      steer = rampSteer(steer, 1, DT);
+      stepBike(bike, { throttle: 0, brake: 0, steer }, cfg, DT);
+      for (const d of [5, 20]) if (bike.lean * DEG >= d) at[d] ??= Math.round((t + DT) * 1000);
+    }
+    console.log(`${kmh} km/h: ms to lean 5/20 deg: ${at[5]} / ${at[20]}`);
+    assert.ok(at[5] < 170);
+  }
+});
+
+test('hitting the rail turns the bike smoothly instead of snapping it', () => {
+  const bike = { ...createBike(), speed: 45, x: 7.5, heading: 0.15 };
+  let biggest = 0;
+  for (let t = 0; t < 1; t += DT) {
+    const before = bike.heading;
+    stepBike(bike, { throttle: 0, brake: 0 }, cfg, DT);
+    biggest = Math.max(biggest, Math.abs(bike.heading - before) * DEG);
+  }
+  assert.ok(biggest < 0.6 && bike.speed > 25);
+});
+
+test('hands off, the bike does not weave', () => {
+  for (const kmh of [80, 150, 250]) {
+    const bike = { ...createBike(), x: 0, speed: kmh / KMH, heading: 0.05 };
+    let swings = 0; let last = 1;
+    for (let t = 0; t < 6; t += DT) {
+      bike.speed = kmh / KMH;
+      stepBike(bike, { throttle: 0, brake: 0 }, cfg, DT);
+      if (Math.abs(bike.heading) > 0.001 && Math.sign(bike.heading) !== last) { swings++; last = -last; }
+    }
+    assert.ok(swings <= 1 && Math.abs(bike.heading) < 0.001, `${kmh} km/h: ${swings} swings`);
+  }
+});

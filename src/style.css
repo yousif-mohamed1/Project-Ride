@@ -1,0 +1,18 @@
+* { box-sizing: border-box; }
+body { margin: 0; overflow: hidden; background: #05070d; color: #f2f4f8; font-family: "Segoe UI", system-ui, sans-serif; }
+#view { display: block; width: 100vw; height: 100vh; }
+#help, #records, #dash { position: fixed; text-shadow: 0 1px 4px #000; font-variant-numeric: tabular-nums; }
+#help { top: 16px; left: 20px; font-size: 14px; }
+#records { top: 16px; right: 20px; text-align: right; font-size: 15px; line-height: 1.6; }
+#records span { display: inline-block; min-width: 80px; font-weight: 600; }
+#dash { bottom: 20px; left: 50%; transform: translateX(-50%); width: min(560px, calc(100vw - 32px)); }
+#hint { height: 24px; text-align: center; font-weight: 700; color: #ffb02e; }
+#rpmBar { height: 12px; background: #ffffff26; border-radius: 6px; overflow: hidden; }
+#rpmFill { height: 100%; background: #38d9a9; transform-origin: left; transform: scaleX(0); }
+#rpmFill.shift { background: #ff4040; }
+#readout { display: grid; grid-template-columns: 1fr 1.6fr 1.2fr 1.5fr; align-items: baseline; text-align: center; margin-top: 6px; }
+#gear { font-size: 48px; font-weight: 800; color: #ffb02e; }
+#speed { font-size: 48px; font-weight: 700; }
+#rpm, #lean { font-size: 26px; }
+small { opacity: .7; }
+@media (max-width: 700px) { #records { top: 48px; } }

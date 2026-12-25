@@ -1,0 +1,39 @@
+# Moto Game
+
+Night highway superbike game. Current stage: **idea 3, cameras and speed**. It runs in its own desktop window.
+
+- Play: double-click `start.bat` (or run `npm start`). Close its window to stop.
+- Test the physics: `npm test`
+
+| Key | Action |
+|---|---|
+| W / Up | Throttle |
+| S / Down | Brake |
+| A / D or Left / Right | Lean |
+| E / Q | Gear up / down |
+| C | Change camera: chase, low, helmet |
+| R | Restart |
+| F11 | Full screen |
+
+## Files
+- `src/config.js`: the numbers to play with (mass, power, gears...)
+- `src/physics.js`: engine, gearbox, brakes, leaning, grip
+- `src/road.js`: the shape of the corners
+- `src/input.js`: keyboard
+- `src/scene.js`: puts the picture together
+- `src/bike.js`: the bike, suspension and wheels
+- `src/rider.js`: the rider's body
+- `src/cameras.js`: the three views and camera shake
+- `src/motionBlur.js`: blur at speed
+- `src/highway.js`: draws the road and lamps
+- `electron/main.js`: the desktop window
+- `src/dashboard.js`: speed, gear, rpm, records
+- `src/main.js`: the game loop
+
+## Ideas
+1. [x] Straight-line speed
+2. [x] Leaning and steering
+3. [x] Road and cameras (low, helmet)
+4. [ ] Traffic
+5. [ ] Sound, music, crashes, near-miss score
+6. [ ] Realistic graphics and Cairo

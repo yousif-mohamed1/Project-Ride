@@ -1,0 +1,62 @@
+// Speed, gear, rpm, and the 0-100 / 0-200 / top speed records.
+import { cornerSpeed } from './physics.js';
+import { roadCurvature } from './road.js';
+
+const $ = (id) => document.getElementById(id);
+
+export function createDashboard(cfg) {
+  const el = Object.fromEntries(
+    ['speed', 'gear', 'rpm', 'rpmFill', 'hint', 'lean', 't100', 't200', 'top'].map((id) => [id, $(id)]),
+  );
+  let timer = 0;
+  let times = {};
+  let top = 0;
+
+  // Called every physics step so the times are accurate.
+  function record(bike, dt) {
+    const kmh = bike.speed * 3.6;
+    if (bike.speed === 0) { timer = 0; times = {}; return; }
+    timer += dt;
+    if (kmh >= 100) times.t100 ??= timer;
+    if (kmh >= 200) times.t200 ??= timer;
+    top = Math.max(top, kmh);
+  }
+
+  // Is there a bend ahead that we cannot reach at a safe speed without braking?
+  function tooFast(bike) {
+    for (let ahead = 0; ahead <= 250; ahead += 25) {
+      const safe = cornerSpeed(roadCurvature(bike.distance + ahead), cfg);
+      if (bike.speed ** 2 > safe ** 2 + 2 * 7 * ahead) return true;   // braking at 7 m/s^2
+    }
+    return false;
+  }
+
+  function hintFor(bike) {
+    if (bike.touchingRail) return 'GUARD RAIL';
+    if (bike.rpm > cfg.redlineRpm * 0.93 && bike.gear < cfg.gears.length) return 'SHIFT UP (E)';
+    if (tooFast(bike)) return 'BRAKE! CORNER';
+    if (bike.gripLimited) return 'TYRE GRIP LIMIT';
+    if (bike.wheelieLimited) return 'FRONT WHEEL LIGHT';
+    if (bike.stoppieLimited) return 'REAR WHEEL LIGHT';
+    return '';
+  }
+
+  function draw(bike) {
+    el.speed.textContent = Math.round(bike.speed * 3.6);
+    el.gear.textContent = bike.gear;
+    el.lean.textContent = Math.round(Math.abs(bike.lean) * 180 / Math.PI);
+    el.rpm.textContent = Math.round(bike.rpm / 100) * 100;
+    el.rpmFill.style.transform = `scaleX(${Math.min(bike.rpm / cfg.redlineRpm, 1)})`;
+    el.rpmFill.classList.toggle('shift', bike.rpm > cfg.redlineRpm * 0.93);
+    el.hint.textContent = hintFor(bike);
+    // Keep the last result on screen after stopping, until the next run beats the mark.
+    for (const id of ['t100', 't200']) if (times[id]) el[id].textContent = `${times[id].toFixed(2)} s`;
+    el.top.textContent = `${Math.round(top)} km/h`;
+  }
+
+  function reset() {
+    timer = 0; times = {}; top = 0;
+    el.t100.textContent = el.t200.textContent = '--';
+  }
+  return { record, draw, reset };
+}
