@@ -14,6 +14,7 @@ Night highway superbike game. Current stage: **bike physics and riding style mat
 | Space (held) | Pull a wheelie, with the throttle open in a low gear |
 | E / Q | Gear up / down |
 | C | Change camera: chase, low, helmet |
+| M | Sound on / off |
 | R | Restart |
 | F11 | Full screen |
 
@@ -22,6 +23,8 @@ Night highway superbike game. Current stage: **bike physics and riding style mat
 - `src/physics.js`: engine, gearbox, brakes, leaning, grip
 - `src/road.js`: the shape of the corners
 - `src/input.js`: keyboard
+- `src/synth.js`: calculates the engine, wind and tyre sound
+- `src/sound.js`, `src/soundWorklet.js`: connect the bike to that sound
 - `src/scene.js`: puts the picture together
 - `src/bike.js`: the bike, suspension and wheels
 - `src/rider.js`: the rider's body
@@ -37,5 +40,5 @@ Night highway superbike game. Current stage: **bike physics and riding style mat
 2. [x] Leaning and steering
 3. [x] Road and cameras (low, helmet)
 4. [ ] Traffic
-5. [ ] Sound, music, crashes, near-miss score
+5. [ ] Sound (done), music, crashes, near-miss score
 6. [ ] Realistic graphics and Cairo

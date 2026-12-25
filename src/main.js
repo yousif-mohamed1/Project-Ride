@@ -1,10 +1,11 @@
 // The game loop: read input -> physics -> draw.
-import { bikeConfig as cfg, feelConfig } from './config.js';
+import { bikeConfig as cfg, feelConfig, soundConfig } from './config.js';
 import { createBike, stepBike, shift } from './physics.js';
 import { roadCurvature } from './road.js';
 import { createInput } from './input.js';
 import { createScene } from './scene.js';
 import { createDashboard } from './dashboard.js';
+import { createSound } from './sound.js';
 
 const STEP = 1 / 240;   // physics always runs at 240 steps per second
 
@@ -12,9 +13,12 @@ let bike = createBike();
 let previous = { ...bike };
 const dashboard = createDashboard(cfg);
 const scene = createScene(document.getElementById('view'), cfg, feelConfig);
+const sound = createSound(cfg, soundConfig);
+const cameraName = document.getElementById('camera');
 const input = createInput({
   onShift: (direction) => shift(bike, direction, cfg),
-  onCamera: () => { document.getElementById('camera').textContent = scene.nextCamera(); },
+  onCamera: () => { cameraName.textContent = scene.nextCamera(); },
+  onMute: () => { document.getElementById('sound').textContent = sound.toggleMute() ? 'off' : 'on'; },
   onReset: () => { bike = createBike(); previous = { ...bike }; dashboard.reset(); },
 });
 
@@ -42,6 +46,7 @@ function frame(now) {
   }
   scene.draw(view, dt);
   dashboard.draw(bike);
+  sound.update(bike, input, cameraName.textContent === 'Helmet');
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
