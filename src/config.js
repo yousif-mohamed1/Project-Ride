@@ -50,11 +50,10 @@ export const bikeConfig = {
   balance: 12,            // how tightly the bike follows the rider (lower = heavier, lazier)
   countersteer: 0.25,     // how much countersteering first pushes the bike the wrong way (1 = real)
   anticipation: 0.7,      // 0..1, how much of the following delay is removed
-  keyLeanFast: 26,        // degrees the A/D keys add above 200 km/h (all of maxLean below 80)
   tapSoftness: 1.5,       // above 1, a short tap of the key gives only a small lean
   tightestTurn: 0.25,     // 1 / smallest turning radius in metres
-  corneringAssist: 0.5,   // part of each corner the bike leans for by itself (0 = none)
-  straightenAssist: 1.2,  // how strongly it lines up with the road when you let go (0 = none)
+  corneringAssist: 0,     // part of each corner the bike leans for by itself (0 = none)
+  straightenAssist: 0,    // how strongly it lines up with the road when you let go (0 = none)
 
   // Guard rails
   railDistance: 7.9,      // from the middle of the road

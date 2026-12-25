@@ -128,12 +128,14 @@ test('a tap is a small lean, holding is a big one, and high speed feels heavier'
   assert.ok(hold.maxJump < 16);   // no sudden jerks from one step to the next
 });
 
-test('letting go lines the bike up with the road again', () => {
+test('letting go stands the bike up, and it keeps going where it points', () => {
   for (const kmh of [80, 150, 250]) {
-    const { bike } = press(kmh, 0.35, 5);
-    console.log(`${kmh} km/h: moved ${bike.x.toFixed(1)} m sideways, heading ${(bike.heading * DEG).toFixed(2)} deg`);
-    assert.ok(Math.abs(bike.heading * DEG) < 0.5 && Math.abs(bike.lean * DEG) < 1);
-    assert.ok(bike.x > 0.5 && !bike.touchingRail);
+    const { bike } = press(kmh, 0.35, 2.5, wide);
+    const heading = bike.heading;
+    for (let t = 0; t < 1; t += DT) stepBike(bike, { throttle: 0, brake: 0 }, wide, DT);
+    console.log(`${kmh} km/h: points ${(heading * DEG).toFixed(1)} deg to the right after a 0.35 s press`);
+    assert.ok(Math.abs(bike.lean * DEG) < 0.5 && heading > 0.01);
+    assert.ok(Math.abs(bike.heading - heading) * DEG < 0.2);
   }
 });
 
@@ -163,15 +165,12 @@ test('hitting the rail turns the bike smoothly instead of snapping it', () => {
   assert.ok(biggest < 0.6 && bike.speed > 25);
 });
 
-test('hands off, the bike does not weave', () => {
+test('hands off, the bike never steers by itself, even in a bend', () => {
   for (const kmh of [80, 150, 250]) {
-    const bike = { ...createBike(), x: 0, speed: kmh / KMH, heading: 0.05 };
-    let swings = 0; let last = 1;
-    for (let t = 0; t < 6; t += DT) {
-      bike.speed = kmh / KMH;
-      stepBike(bike, { throttle: 0, brake: 0 }, cfg, DT);
-      if (Math.abs(bike.heading) > 0.001 && Math.sign(bike.heading) !== last) { swings++; last = -last; }
+    const bike = { ...createBike(), speed: kmh / KMH };
+    for (let t = 0; t < 1; t += DT) {
+      stepBike(bike, { throttle: 0, brake: 0 }, cfg, DT, 1 / 527);
+      assert.equal(bike.lean, 0);
     }
-    assert.ok(swings <= 1 && Math.abs(bike.heading) < 0.001, `${kmh} km/h: ${swings} swings`);
   }
 });

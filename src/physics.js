@@ -76,8 +76,7 @@ function stepLean(bike, steer, curvature, cfg, dt) {
   // 1. The lean the rider aims for. In a steady corner: tan(lean) = v^2 / (radius x g).
   const topLean = cfg.maxLean + (cfg.maxLeanFast - cfg.maxLean) * clamp((speed - 55) / 28, 0, 1);
   const leanLimit = Math.min(topLean * RAD, Math.atan(maxSideways / GRAVITY));
-  const keyLean = cfg.maxLean + (cfg.keyLeanFast - cfg.maxLean) * clamp((speed - 22) / 33, 0, 1);
-  const ridden = Math.sign(steer) * Math.abs(steer) ** cfg.tapSoftness * Math.min(leanLimit, keyLean * RAD);
+  const ridden = Math.sign(steer) * Math.abs(steer) ** cfg.tapSoftness * leanLimit;
   const roadLean = cfg.corneringAssist * Math.atan(speed ** 2 * curvature / GRAVITY);
   const straighten = (1 - Math.abs(steer))
     * clamp(Math.atan(-bike.heading * speed * cfg.straightenAssist / GRAVITY), -25 * RAD, 25 * RAD);
