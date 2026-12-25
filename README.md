@@ -1,6 +1,6 @@
 # Moto Game
 
-Night highway superbike game. Current stage: **idea 3, cameras and speed**. It runs in its own desktop window.
+Night highway superbike game. Current stage: **bike physics and riding style matched to RIDE 5**. It runs in its own desktop window.
 
 - Play: double-click `start.bat` (or run `npm start`). Close its window to stop.
 - Test the physics: `npm test`

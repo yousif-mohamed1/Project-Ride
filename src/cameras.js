@@ -7,9 +7,9 @@ const ROAD_EDGE = 7.8;      // keep the camera inside the guard rails
 // back / side / height: position from the bike in metres. look: height it aims at.
 // fov: view angle when [stopped, at 300 km/h]. roll: how much it tips with the bike.
 const CAMERAS = [
-  { name: 'Chase', back: 4.3, side: 0, height: 1.75, look: 1.05, fov: [58, 92], roll: 0.3, shake: 1 },
+  { name: 'Chase', back: 4.3, side: 0, height: 1.75, look: 1.05, fov: [58, 92], roll: 0.05, shake: 1 },
   { name: 'Low', back: 2.9, side: 0.75, height: 0.42, look: 0.75, fov: [62, 100], roll: 0.2, shake: 1.3 },
-  { name: 'Helmet', helmet: true, fov: [74, 104], roll: 0.65, shake: 0.6 },
+  { name: 'Helmet', helmet: true, fov: [74, 104], roll: 0.12, shake: 0.6 },
 ];
 
 export function createCameras(bike, feel) {
@@ -20,6 +20,7 @@ export function createCameras(bike, feel) {
   let pull = 0;
   let lean = 0;
   let look = 0;
+  let sit = 0;           // helmet view: 1 = head up under braking, -1 = tucked in
   let sideways = 1;      // 1 = right of the bike, -1 = left
   let time = 0;
 
@@ -48,9 +49,13 @@ export function createCameras(bike, feel) {
       camera.position.copy(bike.head.position);
       camera.position.x *= 0.4;
       camera.position.z += 0.17;
+      // Braking lifts the head, so the bike sinks out of view and you see more road.
+      sit += ((view.braking ? view.brake : -0.5 * view.throttle) - sit) * (1 - Math.exp(-5 * dt));
+      camera.position.y += 0.09 * sit;
+      camera.position.z += 0.05 * sit;
       bike.body.localToWorld(camera.position);
       const facing = view.heading + 0.12 * lean + look;   // look into the corner
-      target.set(Math.sin(facing) * 10, -3.4, -Math.cos(facing) * 10).add(camera.position);
+      target.set(Math.sin(facing) * 10, -3.4 + 1.3 * sit, -Math.cos(facing) * 10).add(camera.position);
     } else {
       const sin = Math.sin(turn);
       const cos = Math.cos(turn);

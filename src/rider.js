@@ -5,6 +5,8 @@
 import * as THREE from 'three';
 
 const UP = new THREE.Vector3(0, 1, 0);
+const LEG_OUT = new THREE.Vector3(-0.44, 0.42, 0.36);
+const ON_GROUND = new THREE.Vector3(0.36, 0.1, 0.2);
 const { clamp, lerp } = THREE.MathUtils;
 
 // A limb that can be stretched between two points.
@@ -81,16 +83,24 @@ export function createRider(parent, handPosition) {
   const knuckle = new THREE.Vector3();
   let hang = 0;      // -1..1: how far the body hangs off to the inside
   let crouch = 0;    // -1 sitting up to brake, 0 normal, 1 tucked behind the screen
+  let legOut = 0;    // 0..1: left leg off the peg under hard braking
+  let footDown = 0;  // 0..1: right foot on the ground when stopped
 
   function update(view, dt) {
     // The rider moves first and the bike follows, so we use riderLean here, not lean.
     const ease = (speed) => 1 - Math.exp(-speed * dt);
     hang += (clamp(view.riderLean / 0.8, -1, 1) - hang) * ease(14);
-    const tuck = view.braking ? -1 : clamp((view.speed - 35) / 25, 0, 1) * view.throttle;
+    const tuck = view.braking ? -Math.min(1, 1.5 * view.brake) : clamp((view.speed - 15) / 30, 0, 1) * view.throttle;
     crouch += (tuck - crouch) * ease(view.braking ? 7 : 3);
 
+    // Hard braking in a straight line: the leg swings out, then returns to lean in.
+    const swinging = view.brake > 0.6 && view.speed > 14 && Math.abs(view.riderLean) < 0.3;
+    legOut += ((swinging ? 1 : 0) - legOut) * ease(swinging ? 4 : 8);
+    const stopped = view.speed < 1.5 && view.throttle < 0.05;
+    footDown += ((stopped ? 1 : 0) - footDown) * ease(6);
+
     const angle = crouch > 0 ? lerp(0.87, 1.17, crouch) : lerp(0.87, 0.74, -crouch);
-    hips.set(0.15 * hang, 1.03 - 0.03 * Math.abs(hang), 0.36 + 0.05 * Math.max(0, crouch));
+    hips.set(0.15 * hang + 0.08 * footDown, 1.03 - 0.03 * Math.abs(hang) - 0.07 * footDown, 0.36 + 0.05 * Math.max(0, crouch));
     spine.set(0.24 * hang, Math.cos(angle), -Math.sin(angle)).normalize();
     chest.copy(hips).addScaledVector(spine, 0.46);
     torso.between(hips, chest);
@@ -118,12 +128,14 @@ export function createRider(parent, handPosition) {
 
       s.hip.set(hips.x + side * 0.1, hips.y - 0.03, hips.z - 0.02);
       s.foot.set(side * 0.19, 0.53, 0.44);
+      if (side < 0) s.foot.lerp(LEG_OUT, legOut);
+      else s.foot.lerp(ON_GROUND, footDown);
       pole.set(side * (0.2 + 1.5 * inside), 0.15, -1);   // the inside knee opens out
       findJoint(s.knee, s.hip, s.foot, 0.42, 0.42, pole);
       s.thigh.between(s.hip, s.knee);
       s.shin.between(s.knee, s.foot);
       s.boot.position.set(s.foot.x, s.foot.y - 0.05, s.foot.z - 0.07);
-      s.boot.rotation.set(-0.35, -side * 0.5 * inside, 0);
+      s.boot.rotation.set(-0.35 * (side > 0 ? 1 - footDown : 1), -side * 0.5 * inside, 0);
     }
   }
   return { update, head, hiddenInHelmet: [torso, hump, head] };
