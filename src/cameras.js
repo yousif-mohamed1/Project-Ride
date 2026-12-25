@@ -1,5 +1,6 @@
 // The three views, and everything the camera does to make speed feel fast.
 import * as THREE from 'three';
+import { roadHeight, roadSlope } from './road.js';
 
 const FAST = 83;            // m/s (300 km/h): effects are at full strength here
 const ROAD_EDGE = 7.8;      // keep the camera inside the guard rails
@@ -23,6 +24,8 @@ export function createCameras(bike, feel) {
   let sit = 0;           // helmet view: 1 = head up under braking, -1 = tucked in
   let sideways = 1;      // 1 = right of the bike, -1 = left
   let time = 0;
+  let hill = 0;          // slope of the road ahead, followed a little late
+  let lift = 0;          // how high the bike is above the road
 
   function select(index) {
     current = index;
@@ -43,6 +46,11 @@ export function createCameras(bike, feel) {
     const turnRate = view.speed > 3 ? view.sideways / view.speed : 0;
     look += (THREE.MathUtils.clamp(turnRate * 0.5, -0.22, 0.22) - look) * (1 - Math.exp(-6 * dt));
 
+    // Look along the road, uphill and downhill.
+    hill += (roadSlope(view.distance + 6 + 0.25 * view.speed) - hill) * (1 - Math.exp(-7 * dt));
+    const here = roadHeight(view.distance);
+    lift += ((view.bodyFront + view.bodyRear) / 2 - here - lift) * (1 - Math.exp(-12 * dt));
+
     if (cam.helmet) {
       bike.root.updateMatrixWorld();
       // Just behind the visor. It moves only half as far sideways, so the bike stays in view.
@@ -55,7 +63,7 @@ export function createCameras(bike, feel) {
       camera.position.z += 0.05 * sit;
       bike.body.localToWorld(camera.position);
       const facing = view.heading + 0.12 * lean + look;   // look into the corner
-      target.set(Math.sin(facing) * 10, -3.4 + 1.3 * sit, -Math.cos(facing) * 10).add(camera.position);
+      target.set(Math.sin(facing) * 10, -3.4 + 1.3 * sit + 10 * hill, -Math.cos(facing) * 10).add(camera.position);
     } else {
       const sin = Math.sin(turn);
       const cos = Math.cos(turn);
@@ -67,7 +75,8 @@ export function createCameras(bike, feel) {
       const shift = 0.55 * Math.sin(lean);
       camera.position.set(view.x - sin * back + cos * (side + shift), cam.height * (1 - 0.15 * fast), cos * back + sin * (side + shift));
       camera.position.x = THREE.MathUtils.clamp(camera.position.x, -ROAD_EDGE, ROAD_EDGE);
-      target.set(view.x + cos * shift + Math.sin(turn + look) * 8, cam.look, sin * shift - Math.cos(turn + look) * 8);
+      camera.position.y += roadHeight(view.distance - back) - here + 0.6 * lift;
+      target.set(view.x + cos * shift + Math.sin(turn + look) * 8, cam.look + 8 * hill + 0.6 * lift, sin * shift - Math.cos(turn + look) * 8);
     }
 
     // Shake: several quick waves mixed together so it never looks regular.

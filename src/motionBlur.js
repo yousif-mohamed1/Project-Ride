@@ -60,7 +60,7 @@ export function createMotionBlur(renderer, strength) {
   }
 
   // Draws the world into a picture, then smears it onto the screen.
-  function render(scene, camera, speed, heading) {
+  function render(scene, camera, speed, heading, slope) {
     renderer.setRenderTarget(target);
     renderer.render(scene, camera);
     renderer.setRenderTarget(null);
@@ -69,7 +69,7 @@ export function createMotionBlur(renderer, strength) {
     uniforms.projection.value.copy(camera.projectionMatrix);
     uniforms.inverseProjection.value.copy(camera.projectionMatrixInverse);
     uniforms.movement.value
-      .set(Math.sin(heading), 0, -Math.cos(heading))
+      .set(Math.sin(heading), slope, -Math.cos(heading))
       .transformDirection(camera.matrixWorldInverse)
       .multiplyScalar(speed * SHUTTER * strength);
     renderer.render(screenScene, screenCamera);

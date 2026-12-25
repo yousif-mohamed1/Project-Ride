@@ -24,6 +24,13 @@ export function createBike() {
     clutch: false,    // true while the rider holds the clutch in
     clutchSlip: 0,    // rpm the engine still differs from the wheel after letting the clutch out
     fuelCut: false,   // the rev limiter while the engine spins freely
+    // Suspension. All heights are in metres, measured from the start line.
+    roadFront: 0, roadRear: 0,     // road under each wheel
+    bodyFront: 0, bodyRear: 0,     // the bike above each wheel
+    bodyFrontRate: 0, bodyRearRate: 0,
+    wheelFront: 0, wheelRear: 0,   // the wheels: on the road, or hanging in the air
+    load: 1,          // how hard the tyres press on the road: 1 = normal, 0 = in the air
+    airborne: false,
     wheelie: 0,       // radians the front wheel is in the air
     wheelieRate: 0,   // radians/s
     wheelieLimited: false,
@@ -74,6 +81,8 @@ const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 // Returns the sideways acceleration in m/s^2 (positive = right).
 function stepLean(bike, steer, curvature, cfg, dt) {
   const speed = bike.speed;
+  // Over a crest the bike gets light, so a lean turns it less. In a dip it turns more.
+  const pressed = GRAVITY * bike.load;
   const maxSideways = Math.min(cfg.tyreGrip * GRAVITY, speed ** 2 * cfg.tightestTurn);
 
   const fast = Math.min(speed / 83, 1);
@@ -121,7 +130,7 @@ function stepLean(bike, steer, curvature, cfg, dt) {
   const steadySideways = GRAVITY * Math.tan(bike.lean);
   const countersteer = lookUp(kmh, cfg.slowCountersteer) * (wantedSideways - steadySideways);
   const limited = (value) => clamp(value, -maxSideways, maxSideways);
-  const sideways = limited(steadySideways + cfg.countersteer * countersteer);
+  const sideways = limited(steadySideways + cfg.countersteer * countersteer) * pressed / GRAVITY;
   bike.steerAngle = speed > 0.5
     ? Math.atan(cfg.wheelbase * limited(steadySideways + countersteer) / speed ** 2) : 0;
 
@@ -174,7 +183,8 @@ function stepWheelie(bike, push, pull, brake, cfg, dt) {
     const moving = clamp((bike.speed * 3.6 - 20) / 30, 0, 1);
     target = pull
       ? cfg.maxWheelie * moving * clamp((push - 0.6) / 0.3, 0, 1)
-      : cfg.frontLift * clamp((push - 1) / 0.3, 0, 1);
+      // Over a fast crest the front floats higher.
+      : cfg.frontLift * clamp((push - 1) / 0.3, 0, 1) * (1 + 2 * clamp(1 - bike.load, 0, 1));
     target *= upright * RAD;
   }
   const k = cfg.wheelieSpeed;
@@ -192,16 +202,56 @@ function revFreely(bike, throttle, cfg, dt) {
   bike.rpm = clamp(bike.rpm + (rise - cfg.revDown * bike.rpm) * dt, cfg.idleRpm, cfg.redlineRpm);
 }
 
+// The suspension. Each wheel follows the road and pushes its end of the bike up through a
+// spring and a damper. Over a crest the road falls away, the springs relax and the tyres
+// press less; when they stop pressing, the bike flies.
+// ground: road height under each wheel. push: acceleration, which lifts the front end.
+function stepSuspension(bike, ground, push, cfg, dt) {
+  const { front, rear } = ground;
+  const frontShare = cfg.cgToRear / cfg.wheelbase;       // part of the weight on the front wheel
+  // Weight moving to the back, or to the front under braking. It can never take all of it.
+  const most = 0.85 * GRAVITY * Math.min(bike.load, 1);
+  const shift = clamp(push * cfg.cgHeight / cfg.wheelbase, -most * (1 - frontShare), most * frontShare);
+  const end = (height, rate, road, oldRoad) => {
+    const squeeze = road - height;
+    const stop = Math.max(0, squeeze - cfg.springTravel) * 6;            // almost out of travel
+    const closing = (road - oldRoad) / dt - rate;                        // the damper is softer when squeezed
+    const damper = 2 * cfg.springDamping * (closing > 0 ? 0.6 : 1) * cfg.springRate * closing;
+    // A tyre can push on the road but never pull.
+    return Math.max(0, GRAVITY + cfg.springRate ** 2 * (squeeze + stop) + damper);
+  };
+  const pushFront = end(bike.bodyFront, bike.bodyFrontRate, front, bike.roadFront);
+  const pushRear = end(bike.bodyRear, bike.bodyRearRate, rear, bike.roadRear);
+  bike.bodyFrontRate += (pushFront - GRAVITY + shift / frontShare) * dt;
+  bike.bodyRearRate += (pushRear - GRAVITY - shift / (1 - frontShare)) * dt;
+  bike.bodyFront += bike.bodyFrontRate * dt;
+  bike.bodyRear += bike.bodyRearRate * dt;
+  bike.wheelFront = Math.max(front, bike.bodyFront - cfg.wheelDrop);
+  bike.wheelRear = Math.max(rear, bike.bodyRear - cfg.wheelDrop);
+  bike.roadFront = front;
+  bike.roadRear = rear;
+
+  // Rubber needs a moment to grip again, so tiny ripples do not shake the tyres loose.
+  const pressing = (frontShare * pushFront + (1 - frontShare) * pushRear) / GRAVITY;
+  bike.load += (Math.min(pressing, 2) - bike.load) * (1 - Math.exp(-dt / 0.03));
+  bike.airborne = pressing === 0;
+}
+
+const FLAT = { front: 0, rear: 0, slope: 0 };
+
 // input: { throttle: 0..1, brake: 0..1, steer: -1 (left) .. 1 (right), pull, clutch: true/false }
 // pull = the rider pulls back on the bars. dt: seconds
-export function stepBike(bike, input, cfg, dt, curvature = 0) {
+// ground: { front, rear: road height under each wheel, slope: how steep it is }
+export function stepBike(bike, input, cfg, dt, curvature = 0, ground = FLAT) {
   const { throttle, brake, steer = 0, pull = false, clutch = false } = input;
   const weight = cfg.mass * GRAVITY;
   const sideways = stepLean(bike, steer, curvature, cfg, dt);
 
   // Grip is shared: whatever cornering uses is not available for power or brakes.
-  const cornering = weight * Math.tan(Math.abs(bike.lean));
-  const gripLeft = Math.sqrt(Math.max(0, (cfg.tyreGrip * weight) ** 2 - cornering ** 2));
+  // Everything the tyres can do scales with how hard they press on the road.
+  const pressing = weight * bike.load;
+  const cornering = pressing * Math.tan(Math.abs(bike.lean));
+  const gripLeft = Math.sqrt(Math.max(0, (cfg.tyreGrip * pressing) ** 2 - cornering ** 2));
 
   // 1. Engine speed. In 1st gear the clutch slips so we can pull away.
   const wheelRpm = rpmFromSpeed(bike.speed, bike.gear, cfg);
@@ -240,14 +290,14 @@ export function stepBike(bike, input, cfg, dt, curvature = 0) {
   }
 
   // 3. Torque becomes a push at the rear tyre, up to the point where the front wheel lifts.
-  const wheelieForce = weight * cfg.cgToRear / cfg.cgHeight;
+  const wheelieForce = pressing * cfg.cgToRear / cfg.cgHeight;
   const engineForce = torque * totalRatio(bike.gear, cfg) * cfg.drivetrainEfficiency / cfg.wheelRadius;
-  const driveForce = Math.min(engineForce, wheelieForce, gripLeft);
+  const driveForce = Math.max(Math.min(engineForce, wheelieForce, gripLeft), -gripLeft);
   bike.wheelieLimited = driveForce === wheelieForce;
-  stepWheelie(bike, engineForce / wheelieForce, pull, brake, cfg, dt);
+  stepWheelie(bike, engineForce / Math.max(wheelieForce, 1), pull, brake, cfg, dt);
 
   // 4. Brakes, up to the point where the rear wheel lifts.
-  const stoppieForce = weight * (cfg.wheelbase - cfg.cgToRear) / cfg.cgHeight;
+  const stoppieForce = pressing * (cfg.wheelbase - cfg.cgToRear) / cfg.cgHeight;
   const wantedBrake = brake * cfg.maxBrakeForce;
   const brakeForce = Math.min(wantedBrake, stoppieForce, gripLeft);
   bike.stoppieLimited = bike.speed > 0 && brakeForce === stoppieForce;
@@ -256,14 +306,16 @@ export function stepBike(bike, input, cfg, dt, curvature = 0) {
 
   // 5. Air drag grows with speed squared.
   const drag = 0.5 * cfg.airDensity * cfg.dragArea * bike.speed ** 2;
-  const rolling = weight * cfg.rollingResistance;
+  const rolling = pressing * cfg.rollingResistance;
+  const hill = weight * ground.slope;            // gravity pulls back uphill, and helps downhill
 
   // 6. acceleration = total force / mass, and never roll backwards.
   const oldSpeed = bike.speed;
-  const force = driveForce - brakeForce - drag - rolling;
+  const force = driveForce - brakeForce - drag - rolling - hill;
   bike.speed = Math.max(0, oldSpeed + (force / cfg.mass) * dt);
   bike.acceleration = (bike.speed - oldSpeed) / dt;
 
   // 7. Move.
   stepPosition(bike, sideways, curvature, cfg, dt);
+  stepSuspension(bike, ground, bike.acceleration, cfg, dt);
 }

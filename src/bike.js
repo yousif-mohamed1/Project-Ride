@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { lookUp } from './physics.js';
 import { createRider } from './rider.js';
+import { roadHeight } from './road.js';
 
 const { clamp } = THREE.MathUtils;
 const STEER_AXIS = [0, 0.98, -0.5];
@@ -75,19 +76,6 @@ export function createBike3D(cfg) {
   const rider = createRider(body, (side, out) => out
     .set(side * 0.31, 0.02, 0.03).applyEuler(steering.rotation).add(steering.position));
 
-  // A spring that overshoots a little, like real suspension.
-  const spring = (stiffness, damping) => {
-    let value = 0;
-    let velocity = 0;
-    return (target, dt) => {
-      velocity += (stiffness ** 2 * (target - value) - 2 * damping * stiffness * velocity) * dt;
-      value += velocity * dt;
-      return value;
-    };
-  };
-  const squash = spring(20, 0.45);
-  const pitch = spring(13, 0.5);
-
   function update(view, dt) {
     const step = Math.min(dt, 1 / 30);
     const { lean, heading } = view;
@@ -96,10 +84,10 @@ export function createBike3D(cfg) {
     const slide = -TYRE_ROUNDNESS * Math.sin(lean);
     root.position.set(
       view.x + slide * Math.cos(heading),
-      TYRE_ROUNDNESS * (1 - Math.cos(lean)),
+      TYRE_ROUNDNESS * (1 - Math.cos(lean)) + (view.wheelFront + view.wheelRear) / 2 - roadHeight(view.distance),
       slide * Math.sin(heading),
     );
-    root.rotation.set(0, -heading, -lean, 'YXZ');
+    root.rotation.set(Math.atan2(view.wheelFront - view.wheelRear, cfg.wheelbase), -heading, -lean, 'YXZ');
 
     // Wheelie: turn everything around the middle of the back wheel.
     const rear = cfg.wheelbase / 2;
@@ -108,11 +96,11 @@ export function createBike3D(cfg) {
     frame.rotation.x = view.wheelie;
     frame.position.set(0, cfg.wheelRadius * (1 - cos) + rear * sin, rear * (1 - cos) - cfg.wheelRadius * sin);
 
-    // Cornering squeezes the suspension; the road surface shakes it.
-    const bumps = 0.006 * Math.min(view.speed / 40, 1)
-      * (Math.sin(view.travelled * 0.9) + Math.sin(view.travelled * 2.3 + 1));
-    body.position.y = -squash(0.07 * (1 / Math.cos(lean) - 1) + bumps, step);
-    body.rotation.x = pitch(clamp(view.acceleration * 0.006, -0.065, 0.06), step);
+    // The body moves on its springs, as worked out in physics.js. Cornering squeezes them too.
+    const front = clamp(view.bodyFront - view.wheelFront, -0.075, 0.05);
+    const back = clamp(view.bodyRear - view.wheelRear, -0.075, 0.05);
+    body.position.y = (front + back) / 2 - 0.07 * (1 / Math.cos(lean) - 1);
+    body.rotation.x = Math.atan2(front - back, cfg.wheelbase);
 
     // At speed the real steering angle is under 1 degree, too small to see, so we show it larger.
     const turned = clamp(view.steerAngle * lookUp(view.speed * 3.6, cfg.shownSteering), -0.35, 0.35);

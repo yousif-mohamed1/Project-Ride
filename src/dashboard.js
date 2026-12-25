@@ -35,6 +35,7 @@ export function createDashboard(cfg) {
     if (bike.touchingRail) return 'GUARD RAIL';
     if (bike.clutch) return tooFast(bike) ? 'BRAKE! CORNER' : 'CLUTCH IN';
     if (bike.rpm > cfg.redlineRpm * 0.93 && bike.gear < cfg.gears.length) return 'SHIFT UP (E)';
+    if (bike.airborne && bike.speed > 10) return 'IN THE AIR';
     if (tooFast(bike)) return 'BRAKE! CORNER';
     if (bike.gripLimited) return 'TYRE GRIP LIMIT';
     if (bike.wheelie > 0.12) return 'WHEELIE';

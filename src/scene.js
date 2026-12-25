@@ -5,6 +5,7 @@ import { createBike3D } from './bike.js';
 import { createHighway } from './highway.js';
 import { createCameras } from './cameras.js';
 import { createMotionBlur } from './motionBlur.js';
+import { roadSlope } from './road.js';
 
 const SKY = 0x1a2030;       // city glow at the horizon, also the fog colour
 
@@ -54,7 +55,7 @@ export function createScene(canvas, cfg, feel) {
     cameras.update(view, dt);
     sky.position.copy(camera.position);
     camera.layers.set(0);
-    blur.render(scene, camera, view.speed, view.heading);
+    blur.render(scene, camera, view.speed, view.heading, roadSlope(view.distance));
 
     camera.layers.set(BIKE_LAYER);
     renderer.autoClear = false;

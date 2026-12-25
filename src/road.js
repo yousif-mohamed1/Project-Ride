@@ -73,3 +73,62 @@ export function roadHeading(distance) {
   if (fromEnd <= ramp) return corner.facingAfter - curvature * bent(fromEnd);
   return corner.facing + curvature * (ramp / 2 + into - ramp);
 }
+
+// Hills: [where it starts (m), how long it is (m), how much it climbs (m, minus = down)].
+// The climbs add up to 0, so the lap joins up. Short hills at high speed are the wild ones:
+// the crest near the end of the lap throws the bike into the air above about 260 km/h.
+export const HILLS = [
+  [430, 360, 9], [830, 140, -2.5], [1000, 340, -7], [1380, 180, 6], [1800, 110, -3.5],
+  [2160, 240, 10], [2420, 380, -12], [2830, 130, 4], [3080, 90, -2], [3345, 250, 9],
+  [3680, 110, -4], [3880, 150, -5], [4200, 160, 3], [4380, 180, 7], [4580, 400, -12],
+  [5560, 110, 3.5], [5670, 110, -3.5], [5800, 90, -1.6], [5890, 90, 1.6],
+];
+
+// Single bumps, like the joints of a bridge: [where (m), height (m), length (m)].
+export const BUMPS = [
+  [600, 0.02, 3.5], [1120, 0.012, 3], [1450, 0.025, 4], [2300, 0.02, 3.5], [3500, 0.02, 3.5],
+  [4100, 0.012, 3], [4720, 0.015, 3.5], [5480, 0.025, 4], [6050, 0.02, 3.5],
+];
+
+// No road is perfectly flat: long waves and short ripples. [length (m), height (m)]
+const WAVES = [[37, 0.008], [23, 0.005], [11, 0.003], [6.3, 0.0015], [2.9, 0.001]]
+  .map(([length, height]) => [2 * Math.PI * Math.round(LAP / length) / LAP, height]);
+
+const onLap = (distance) => ((distance % LAP) + LAP) % LAP;
+
+// Height of the hills alone.
+function hillHeight(distance) {
+  const d = onLap(distance);
+  let height = 0;
+  for (const [start, length, climb] of HILLS) {
+    if (start > d) break;
+    const part = Math.min((d - start) / length, 1);
+    height += climb * (part - Math.sin(2 * Math.PI * part) / (2 * Math.PI));   // starts and ends gently
+  }
+  return height;
+}
+
+// How steep the road is: 0.05 climbs 5 m every 100 m.
+export function roadSlope(distance) {
+  return (hillHeight(distance + 0.5) - hillHeight(distance - 0.5));
+}
+
+// Height of the road surface in metres, with every hill, wave and bump.
+export function roadHeight(distance) {
+  const d = onLap(distance);
+  let height = hillHeight(d);
+  for (const [rate, size] of WAVES) height += size * Math.sin(rate * d);
+  for (const [start, size, length] of BUMPS) {
+    if (d > start && d < start + length) height += size * 0.5 * (1 - Math.cos(2 * Math.PI * (d - start) / length));
+  }
+  return height;
+}
+
+// What the physics needs to know about the road under the bike.
+export function groundUnder(distance, wheelbase) {
+  return {
+    front: roadHeight(distance + wheelbase / 2),
+    rear: roadHeight(distance - wheelbase / 2),
+    slope: roadSlope(distance),
+  };
+}

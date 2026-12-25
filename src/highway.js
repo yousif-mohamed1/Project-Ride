@@ -2,7 +2,7 @@
 // so it never ends. x = right, z = backwards, and the origin is the middle of the
 // road next to the bike.
 import * as THREE from 'three';
-import { roadHeading } from './road.js';
+import { roadHeading, roadHeight } from './road.js';
 
 const GRID = 2;           // metres between road slices
 const BEHIND = 24;        // slices behind and ahead of the bike
@@ -24,7 +24,6 @@ export function createHighway(maxAnisotropy) {
     new THREE.PlaneGeometry(1400, 1400).rotateX(-Math.PI / 2),
     new THREE.MeshStandardMaterial({ color: 0x11151a, roughness: 1 }),
   );
-  ground.position.y = -0.05;
   group.add(ground);
 
   // Long strips that follow the road: from (x, y) to (x, y), with the way they face.
@@ -36,6 +35,19 @@ export function createHighway(maxAnisotropy) {
     strip([-8.3, 0.85], [-8.3, 0.52], [1, 0, 0], metal),
     strip([8.3, 0.52], [8.3, 0.85], [-1, 0, 0], metal),
   ];
+  // Earth banks from the road down to the ground, so hills are not floating in the air.
+  const banks = [-1, 1].map((side) => {
+    const bank = strip([side * 8, -0.02], [side * 9, 0], up, ground.material);
+    bank.side = side;
+    return bank;
+  });
+  // Pools of light under the lamps, painted on the road (real lights are expensive).
+  const pools = glowTexture();
+  pools.wrapT = THREE.RepeatWrapping;
+  strips.push(strip([-8, 0.03], [7, 0.03], up, new THREE.MeshBasicMaterial({
+    map: pools, color: 0xffa550, transparent: true, opacity: 0.22,
+    blending: THREE.AdditiveBlending, depthWrite: false,
+  }), [0.25, 1], LAMP_EVERY));
 
   // Objects repeated along the road.
   const objects = [
@@ -44,11 +56,6 @@ export function createHighway(maxAnisotropy) {
     repeated(new THREE.CylinderGeometry(0.08, 0.13, 9), metal, LAMP_EVERY, [-9], 4.5),
     repeated(new THREE.BoxGeometry(3.6, 0.1, 0.1), metal, LAMP_EVERY, [-7.3], 9),
     repeated(new THREE.BoxGeometry(1, 0.12, 0.35), lampGlow, LAMP_EVERY, [-5.6], 8.92),
-    // A fake pool of light under each lamp (real lights are expensive).
-    repeated(new THREE.PlaneGeometry(20, 30).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({
-      map: glowTexture(), color: 0xffa550, transparent: true, opacity: 0.22,
-      blending: THREE.AdditiveBlending, depthWrite: false,
-    }), LAMP_EVERY, [-3], 0.04),
   ];
 
   // Red reflectors on the rails, and big road signs that fly over your head.
@@ -68,11 +75,11 @@ export function createHighway(maxAnisotropy) {
     return light;
   });
 
-  function strip(from, to, normal, material) {
+  function strip(from, to, normal, material, across = [0, 8], every = 1) {
     const geometry = new THREE.BufferGeometry();
     const uv = []; const normals = []; const index = [];
     for (let i = 0; i < SLICES; i++) {
-      uv.push(0, i, 8, i);
+      uv.push(across[0], i / every, across[1], i / every);
       normals.push(...normal, ...normal);
       if (i > 0) { const a = 2 * i - 2; index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
     }
@@ -95,7 +102,7 @@ export function createHighway(maxAnisotropy) {
     return { mesh, every, xs, y };
   }
 
-  const slices = Array.from({ length: SLICES }, () => ({ number: 0, x: 0, z: 0, angle: 0, cos: 1, sin: 0 }));
+  const slices = Array.from({ length: SLICES }, () => ({ number: 0, x: 0, y: 0, z: 0, angle: 0, tilt: 0, cos: 1, sin: 0 }));
 
   // Walk along the road in small steps to find where each slice is.
   function layOut(distance) {
@@ -116,16 +123,38 @@ export function createHighway(maxAnisotropy) {
     };
     walk(BEHIND, -1, -1);
     walk(BEHIND + 1, SLICES, 1);
+
+    const here = roadHeight(distance);
+    for (const s of slices) s.y = roadHeight(s.number * GRID) - here;
+    slices.forEach((s, i) => {
+      const a = slices[Math.max(i - 1, 0)]; const b = slices[Math.min(i + 1, SLICES - 1)];
+      s.tilt = Math.atan2(b.y - a.y, (b.number - a.number) * GRID);
+    });
   }
 
   const matrix = new THREE.Matrix4();
+  const turned = new THREE.Euler();
   function update(distance) {
     layOut(distance);
+    pools.offset.y = (slices[0].number % LAMP_EVERY) / LAMP_EVERY + 0.5;
+
+    // The ground lies below the lowest piece of road in sight.
+    ground.position.y = Math.min(...slices.map((s) => s.y)) - 0.3;
+    for (const { side, position } of banks) {
+      slices.forEach((s, i) => {
+        const edge = side * 8; const foot = side * (8.5 + Math.min(11, 1.3 * (s.y - ground.position.y)));
+        const [left, right] = side < 0 ? [foot, edge] : [edge, foot];
+        const leftY = side < 0 ? ground.position.y : s.y - 0.02; const rightY = side < 0 ? s.y - 0.02 : ground.position.y;
+        position.setXYZ(2 * i, s.x + left * s.cos, leftY, s.z + left * s.sin);
+        position.setXYZ(2 * i + 1, s.x + right * s.cos, rightY, s.z + right * s.sin);
+      });
+      position.needsUpdate = true;
+    }
 
     for (const { from, to, position } of strips) {
       slices.forEach((s, i) => {
-        position.setXYZ(2 * i, s.x + from[0] * s.cos, from[1], s.z + from[0] * s.sin);
-        position.setXYZ(2 * i + 1, s.x + to[0] * s.cos, to[1], s.z + to[0] * s.sin);
+        position.setXYZ(2 * i, s.x + from[0] * s.cos, s.y + from[1], s.z + from[0] * s.sin);
+        position.setXYZ(2 * i + 1, s.x + to[0] * s.cos, s.y + to[1], s.z + to[0] * s.sin);
       });
       position.needsUpdate = true;
     }
@@ -135,7 +164,7 @@ export function createHighway(maxAnisotropy) {
       for (const s of slices) {
         if (s.number % every !== 0) continue;
         for (const x of xs) {
-          matrix.makeRotationY(-s.angle).setPosition(s.x + x * s.cos, y, s.z + x * s.sin);
+          matrix.makeRotationFromEuler(turned.set(s.tilt, -s.angle, 0, 'YXZ')).setPosition(s.x + x * s.cos, s.y + y, s.z + x * s.sin);
           mesh.setMatrixAt(count++, matrix);
         }
       }
@@ -146,7 +175,7 @@ export function createHighway(maxAnisotropy) {
     const lamps = slices.filter((s) => s.number % LAMP_EVERY === 0);
     lights.forEach((light, i) => {
       const s = lamps[i];
-      light.position.set(s.x - 5.5 * s.cos, 8.5, s.z - 5.5 * s.sin);
+      light.position.set(s.x - 5.5 * s.cos, s.y + 8.5, s.z - 5.5 * s.sin);
     });
   }
   return { group, update };
@@ -173,7 +202,7 @@ function glowTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 128;
   const ctx = canvas.getContext('2d');
-  const gradient = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  const gradient = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);     // darkness at the ends joins one pool to the next
   gradient.addColorStop(0, '#fff');
   gradient.addColorStop(1, '#000');
   ctx.fillStyle = gradient;

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bikeConfig as cfg } from '../src/config.js';
 import { createBike, stepBike, cornerSpeed } from '../src/physics.js';
-import { roadCurvature, roadHeading, LAP } from '../src/road.js';
+import { roadCurvature, roadHeading, groundUnder, LAP } from '../src/road.js';
 import { rampSteer } from '../src/input.js';
 
 const DT = 1 / 240;
@@ -108,7 +108,7 @@ test('a simple on/off keyboard rider can ride the whole lap, hairpin included', 
       }
       steer = rampSteer(steer, key, DT);
       const speed = bike.speed;
-      stepBike(bike, { throttle: 0, brake: 0, steer }, cfg, DT, roadCurvature(bike.distance));
+      stepBike(bike, { throttle: 0, brake: 0, steer }, cfg, DT, roadCurvature(bike.distance), groundUnder(bike.distance, cfg.wheelbase));
       bike.speed = speed;
       furthest = Math.max(furthest, Math.abs(bike.x - 1.8));
       deepest = Math.max(deepest, Math.abs(bike.lean * DEG));

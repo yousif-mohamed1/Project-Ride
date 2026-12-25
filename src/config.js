@@ -56,6 +56,12 @@ export const bikeConfig = {
   // Brakes
   maxBrakeForce: 3200,
 
+  // Suspension
+  springRate: 17,       // how quickly the springs push back (bigger = harder)
+  springDamping: 0.5,   // 0 = bounces forever, 1 = no bounce at all
+  wheelDrop: 0.04,      // m each wheel can hang down when the bike is in the air
+  springTravel: 0.06,   // m of squeeze before it gets much harder
+
   // Wheelies
   frontLift: 3,         // degrees the front rises by itself under hard acceleration
   maxWheelie: 24,       // degrees when the rider pulls back

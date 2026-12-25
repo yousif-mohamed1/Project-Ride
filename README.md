@@ -21,8 +21,8 @@ Night highway superbike game. Current stage: **bike physics and riding style mat
 
 ## Files
 - `src/config.js`: the numbers to play with (mass, power, gears...)
-- `src/physics.js`: engine, gearbox, brakes, leaning, grip
-- `src/road.js`: the shape of the corners
+- `src/physics.js`: engine, gearbox, brakes, leaning, grip, suspension
+- `src/road.js`: the shape of the corners, the hills and the bumps
 - `src/input.js`: keyboard
 - `src/synth.js`: makes the engine, wind and tyre sound
 - `src/recording.js`: plays the recorded engine at any rpm
