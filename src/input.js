@@ -15,11 +15,11 @@ export function rampSteer(value, target, dt) {
 
 export function createInput({ onShift, onReset, onCamera }) {
   const held = new Set();
-  const input = { throttle: 0, brake: 0, steer: 0 };
+  const input = { throttle: 0, brake: 0, steer: 0, pull: false };
 
   addEventListener('keydown', (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
-    if (event.code.startsWith('Arrow')) event.preventDefault();
+    if (event.code.startsWith('Arrow') || event.code === 'Space') event.preventDefault();
     if (event.repeat) return;
     held.add(event.code);
     if (event.code === 'KeyE') onShift(1);
@@ -35,8 +35,11 @@ export function createInput({ onShift, onReset, onCamera }) {
     : Math.max(target, value - RAMP_DOWN * dt);
 
   input.update = (dt) => {
-    const throttle = held.has('KeyW') || held.has('ArrowUp') ? 1 : 0;
-    const brake = held.has('KeyS') || held.has('ArrowDown') ? 1 : 0;
+    // Holding Shift gives half throttle or half brake, for the middle of a corner.
+    const full = held.has('ShiftLeft') || held.has('ShiftRight') ? 0.5 : 1;
+    const throttle = held.has('KeyW') || held.has('ArrowUp') ? full : 0;
+    const brake = held.has('KeyS') || held.has('ArrowDown') ? full : 0;
+    input.pull = held.has('Space');
     input.throttle = approach(input.throttle, throttle, dt);
     const right = held.has('KeyD') || held.has('ArrowRight') ? 1 : 0;
     const left = held.has('KeyA') || held.has('ArrowLeft') ? 1 : 0;

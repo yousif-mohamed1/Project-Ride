@@ -36,6 +36,7 @@ export function createDashboard(cfg) {
     if (bike.rpm > cfg.redlineRpm * 0.93 && bike.gear < cfg.gears.length) return 'SHIFT UP (E)';
     if (tooFast(bike)) return 'BRAKE! CORNER';
     if (bike.gripLimited) return 'TYRE GRIP LIMIT';
+    if (bike.wheelie > 0.12) return 'WHEELIE';
     if (bike.wheelieLimited) return 'FRONT WHEEL LIGHT';
     if (bike.stoppieLimited) return 'REAR WHEEL LIGHT';
     return '';

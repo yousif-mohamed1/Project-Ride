@@ -21,6 +21,8 @@ export function createBike() {
     gear: 1,
     rpm: 0,
     shiftTimer: 0,    // seconds left in the current shift
+    wheelie: 0,       // radians the front wheel is in the air
+    wheelieRate: 0,   // radians/s
     wheelieLimited: false,
     stoppieLimited: false,
     gripLimited: false,
@@ -97,7 +99,9 @@ function stepLean(bike, steer, curvature, cfg, dt) {
   const pace = leaningIn
     ? mix(cfg.rollStart, cfg.rollIn, settled)
     : mix(cfg.rollUp, cfg.rollFlip, bike.riderLean * steer < 0 ? Math.abs(steer) : 0);
-  const rollRate = Math.min(pace * mix(1, cfg.rollFast, fast), lookUp(kmh, cfg.slowRollRate));
+  const inTheAir = clamp(bike.wheelie / (15 * RAD), 0, 1);   // hard to steer on one wheel
+  const rollRate = Math.min(pace * mix(1, cfg.rollFast, fast), lookUp(kmh, cfg.slowRollRate))
+    * (1 - 0.6 * inTheAir);
   const rollStep = rollRate * RAD * dt;
   const riderMove = clamp(target - bike.riderLean, -rollStep, rollStep);
   bike.riderLean += riderMove;
@@ -157,9 +161,29 @@ export function cornerSpeed(curvature, cfg) {
   return Math.sqrt(0.95 * GRAVITY * Math.tan(lean) / Math.abs(curvature));
 }
 
-// input: { throttle: 0..1, brake: 0..1, steer: -1 (left) .. 1 (right) }, dt: seconds
+// The front wheel. Hard acceleration takes all the weight off it. Pulling back lifts it,
+// if the engine is strong enough in this gear, and the rider holds it at that angle.
+// push: engine force compared with the force that makes the front wheel weightless.
+function stepWheelie(bike, push, pull, brake, cfg, dt) {
+  let target = 0;
+  if (brake < 0.05) {
+    const upright = clamp(1 - Math.abs(bike.lean) / (35 * RAD), 0, 1);
+    const moving = clamp((bike.speed * 3.6 - 20) / 30, 0, 1);
+    target = pull
+      ? cfg.maxWheelie * moving * clamp((push - 0.6) / 0.3, 0, 1)
+      : cfg.frontLift * clamp((push - 1) / 0.3, 0, 1);
+    target *= upright * RAD;
+  }
+  const k = cfg.wheelieSpeed;
+  bike.wheelieRate += (k ** 2 * (target - bike.wheelie) - 2 * k * bike.wheelieRate) * dt;
+  bike.wheelie += bike.wheelieRate * dt;
+  if (bike.wheelie < 0) { bike.wheelie = 0; bike.wheelieRate = 0; }   // back on the road
+}
+
+// input: { throttle: 0..1, brake: 0..1, steer: -1 (left) .. 1 (right), pull: true/false }
+// pull = the rider pulls back on the bars. dt: seconds
 export function stepBike(bike, input, cfg, dt, curvature = 0) {
-  const { throttle, brake, steer = 0 } = input;
+  const { throttle, brake, steer = 0, pull = false } = input;
   const weight = cfg.mass * GRAVITY;
   const sideways = stepLean(bike, steer, curvature, cfg, dt);
 
@@ -192,6 +216,7 @@ export function stepBike(bike, input, cfg, dt, curvature = 0) {
   const engineForce = torque * totalRatio(bike.gear, cfg) * cfg.drivetrainEfficiency / cfg.wheelRadius;
   const driveForce = Math.min(engineForce, wheelieForce, gripLeft);
   bike.wheelieLimited = driveForce === wheelieForce;
+  stepWheelie(bike, engineForce / wheelieForce, pull, brake, cfg, dt);
 
   // 4. Brakes, up to the point where the rear wheel lifts.
   const stoppieForce = weight * (cfg.wheelbase - cfg.cgToRear) / cfg.cgHeight;

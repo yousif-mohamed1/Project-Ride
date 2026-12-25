@@ -11,7 +11,7 @@ export const bikeConfig = {
   // Body
   mass: 275,            // bike + rider
   wheelbase: 1.42,      // distance between the two wheel contact points
-  cgHeight: 0.68,       // height of the centre of gravity (higher = wheelies more)
+  cgHeight: 0.62,       // height of the centre of gravity (higher = wheelies more)
   cgToRear: 0.68,       // centre of gravity to rear wheel (smaller = wheelies more)
   wheelRadius: 0.325,
 
@@ -22,23 +22,29 @@ export const bikeConfig = {
 
   // Engine: [rpm, torque at full throttle]. Values in between are interpolated.
   torqueCurve: [
-    [1000, 45], [2000, 60], [4000, 78], [6000, 90], [8000, 101],
-    [10000, 111], [11000, 113], [12000, 111], [13000, 108], [13500, 106], [14500, 94],
+    [1000, 50], [2000, 66], [4000, 86], [6000, 99], [8000, 111],
+    [10000, 122], [11000, 124], [12000, 122], [13000, 119], [13500, 117], [14500, 103],
   ],
   idleRpm: 1300,
   redlineRpm: 14500,
   launchRpm: 7500,      // rpm held by slipping the clutch when starting in 1st gear
   engineBrakeAtRedline: 22, // Nm of resistance with the throttle closed
 
-  // Gearbox: a bigger ratio = more pull, less speed
-  gears: [2.6, 2.176, 1.842, 1.579, 1.381, 1.25],
+  // Gearbox: a bigger ratio = more pull, less speed. Shifting at 14,000 rpm gives the
+  // speeds read from the RIDE 5 dashboard: 129, 168, 206, 244 and 279 km/h.
+  gears: [2.6, 1.996, 1.628, 1.375, 1.202, 1.06],
   primaryRatio: 1.634,
-  finalRatio: 2.5625,
+  finalRatio: 3.128,
   drivetrainEfficiency: 0.92,
   shiftTime: 0.08,      // engine cut during a shift
 
   // Brakes
   maxBrakeForce: 3200,
+
+  // Wheelies
+  frontLift: 3,         // degrees the front rises by itself under hard acceleration
+  maxWheelie: 24,       // degrees when the rider pulls back
+  wheelieSpeed: 5,      // how quickly the front wheel rises and drops
 
   // Leaning
   tyreGrip: 1.45,         // total grip, shared between cornering, braking and power

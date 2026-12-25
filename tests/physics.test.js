@@ -18,25 +18,27 @@ function run({ untilKmh = Infinity, seconds = 120 }) {
   return { bike, time };
 }
 
-test('peak power is about 200 hp', () => {
+test('peak power is about 220 hp', () => {
   let peak = 0;
   for (let rpm = 1000; rpm <= cfg.redlineRpm; rpm += 50) {
     peak = Math.max(peak, lookUp(rpm, cfg.torqueCurve) * rpm * 2 * Math.PI / 60 / 745.7);
   }
   console.log(`peak power: ${peak.toFixed(0)} hp`);
-  assert.ok(peak > 190 && peak < 210);
+  assert.ok(peak > 210 && peak < 230);
 });
 
-test('0-100 km/h takes about 3 seconds', () => {
+test('acceleration matches the RIDE 5 dashboard', () => {
   const { time } = run({ untilKmh: 100 });
-  console.log(`0-100: ${time.toFixed(2)} s, 0-200: ${run({ untilKmh: 200 }).time.toFixed(2)} s`);
-  assert.ok(time > 2.7 && time < 3.3);
+  const to200 = run({ untilKmh: 200 }).time - time;
+  console.log(`0-100: ${time.toFixed(2)} s, 100-200: ${to200.toFixed(2)} s`);
+  assert.ok(time > 2.4 && time < 2.9);
+  assert.ok(to200 > 2.8 && to200 < 3.4);   // about 3 s in the video
 });
 
-test('top speed is about 300 km/h', () => {
+test('top speed is about 311 km/h', () => {
   const { bike } = run({ seconds: 120 });
   console.log(`top speed: ${(bike.speed * KMH).toFixed(0)} km/h in gear ${bike.gear}`);
-  assert.ok(bike.speed * KMH > 290 && bike.speed * KMH < 310);
+  assert.ok(bike.speed * KMH > 303 && bike.speed * KMH < 319);
 });
 
 test('2nd gear pulls much harder than 6th at 100 km/h', () => {
@@ -54,7 +56,7 @@ test('brakes stop the bike from 100 km/h in a realistic distance, and it stays s
   for (let t = 0; t < 6; t += DT) stepBike(bike, { throttle: 0, brake: 1 }, cfg, DT);
   console.log(`100-0: ${bike.distance.toFixed(1)} m`);
   assert.equal(bike.speed, 0);
-  assert.ok(bike.distance > 33 && bike.distance < 45);
+  assert.ok(bike.distance > 30 && bike.distance < 45);
 });
 
 test('releasing the throttle slows more in a low gear', () => {
@@ -87,4 +89,35 @@ test('gearbox shifts up and down when the speed allows it', () => {
   for (let t = 0; t < 0.1; t += DT) stepBike(bike, { throttle: 1, brake: 0 }, cfg, DT);
   assert.equal(shift(bike, 1, cfg), true);
   assert.equal(bike.gear, 3);
+});
+
+test('each gear ends at the speed read from the RIDE 5 dashboard', () => {
+  [129, 168, 206, 244, 279].forEach((kmh, i) => {
+    assert.ok(Math.abs(rpmFromSpeed(kmh / KMH, i + 1, cfg) - 14000) < 250, `gear ${i + 1}`);
+  });
+});
+
+test('wheelies: only when pulled, only with enough power, and never over backwards', () => {
+  const ride = (kmh, gear, input, seconds = 2) => {
+    const bike = { ...createBike(), speed: kmh / KMH, gear };
+    let highest = 0; let sharpest = 0;
+    for (let t = 0; t < seconds; t += DT) {
+      bike.speed = kmh / KMH;
+      const before = bike.wheelie;
+      stepBike(bike, { throttle: 1, brake: 0, ...input }, cfg, DT);
+      highest = Math.max(highest, bike.wheelie * 57.3);
+      sharpest = Math.max(sharpest, Math.abs(bike.wheelie - before) * 57.3);
+    }
+    assert.ok(highest <= cfg.maxWheelie + 1 && sharpest < 0.4);
+    return { highest, end: bike.wheelie * 57.3, bike };
+  };
+  const pulled = ride(100, 2, { pull: true });
+  console.log(`wheelie at 100 km/h: by itself ${ride(100, 2, {}).highest.toFixed(1)} deg, pulled ${pulled.highest.toFixed(1)}, in 6th ${ride(200, 6, { pull: true }).highest.toFixed(1)}`);
+  assert.ok(pulled.highest > 18);
+  assert.ok(ride(100, 2, {}).highest <= cfg.frontLift);
+  assert.ok(ride(200, 6, { pull: true }).highest < 2);
+  assert.equal(ride(100, 2, { pull: true, throttle: 0 }).highest, 0);
+  // Closing the throttle puts the wheel back down.
+  for (let t = 0; t < 1.5; t += DT) stepBike(pulled.bike, { throttle: 0, brake: 0, pull: true }, cfg, DT);
+  assert.ok(pulled.bike.wheelie * 57.3 < 0.5);
 });

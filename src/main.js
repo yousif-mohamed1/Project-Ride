@@ -36,8 +36,8 @@ function frame(now) {
 
   // Blend between the last two steps so motion looks smooth on any monitor.
   const blend = waiting / STEP;
-  const view = { ...bike, throttle: input.throttle, braking: input.brake > 0.05 };
-  for (const key of ['distance', 'travelled', 'x', 'heading', 'lean', 'riderLean', 'steerAngle']) {
+  const view = { ...bike, throttle: input.throttle, brake: input.brake, braking: input.brake > 0.05 };
+  for (const key of ['distance', 'travelled', 'x', 'heading', 'lean', 'riderLean', 'steerAngle', 'wheelie']) {
     view[key] = previous[key] + (bike[key] - previous[key]) * blend;
   }
   scene.draw(view, dt);

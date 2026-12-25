@@ -12,7 +12,9 @@ export function createBike3D(cfg) {
   const body = new THREE.Group();       // rides on the suspension; the wheels stay on the road
   const steering = new THREE.Group();   // bars and fork
   steering.position.set(...STEER_AXIS);
-  root.add(body);
+  const frame = new THREE.Group();      // everything that tips up in a wheelie
+  root.add(frame);
+  frame.add(body);
   body.add(steering);
 
   const paint = new THREE.MeshStandardMaterial({ color: 0xc4161c, roughness: 0.28, metalness: 0.35 });
@@ -66,7 +68,7 @@ export function createBike3D(cfg) {
       box(wheel, metal, [0.03, (cfg.wheelRadius - width) * 2, 0.035], [0, 0, 0], i * Math.PI / 3);
     }
     wheel.position.set(0, cfg.wheelRadius, z);
-    root.add(wheel);
+    frame.add(wheel);
     wheels.push(wheel);
   }
 
@@ -98,6 +100,13 @@ export function createBike3D(cfg) {
       slide * Math.sin(heading),
     );
     root.rotation.set(0, -heading, -lean, 'YXZ');
+
+    // Wheelie: turn everything around the middle of the back wheel.
+    const rear = cfg.wheelbase / 2;
+    const sin = Math.sin(view.wheelie);
+    const cos = Math.cos(view.wheelie);
+    frame.rotation.x = view.wheelie;
+    frame.position.set(0, cfg.wheelRadius * (1 - cos) + rear * sin, rear * (1 - cos) - cfg.wheelRadius * sin);
 
     // Cornering squeezes the suspension; the road surface shakes it.
     const bumps = 0.006 * Math.min(view.speed / 40, 1)

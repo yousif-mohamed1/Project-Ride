@@ -10,6 +10,8 @@ Night highway superbike game. Current stage: **idea 3, cameras and speed**. It r
 | W / Up | Throttle |
 | S / Down | Brake |
 | A / D or Left / Right | Lean |
+| Shift (held) | Half throttle or half brake |
+| Space (held) | Pull a wheelie, with the throttle open in a low gear |
 | E / Q | Gear up / down |
 | C | Change camera: chase, low, helmet |
 | R | Restart |
