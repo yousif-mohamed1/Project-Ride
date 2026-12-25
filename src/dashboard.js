@@ -4,7 +4,7 @@ import { roadCurvature } from './road.js';
 
 const $ = (id) => document.getElementById(id);
 
-export function createDashboard(cfg) {
+export function createDashboard() {
   const el = Object.fromEntries(
     ['speed', 'gear', 'rpm', 'rpmFill', 'hint', 'lean', 't100', 't200', 'top'].map((id) => [id, $(id)]),
   );
@@ -23,7 +23,7 @@ export function createDashboard(cfg) {
   }
 
   // Is there a bend ahead that we cannot reach at a safe speed without braking?
-  function tooFast(bike) {
+  function tooFast(bike, cfg) {
     for (let ahead = 0; ahead <= 500; ahead += 10) {
       const safe = cornerSpeed(roadCurvature(bike.distance + ahead), cfg);
       if (bike.speed ** 2 > safe ** 2 + 2 * 7 * ahead) return true;   // braking at 7 m/s^2
@@ -31,12 +31,13 @@ export function createDashboard(cfg) {
     return false;
   }
 
-  function hintFor(bike) {
+  function hintFor(bike, cfg) {
     if (bike.touchingRail) return 'GUARD RAIL';
-    if (bike.clutch) return tooFast(bike) ? 'BRAKE! CORNER' : 'CLUTCH IN';
+    if (bike.clutch) return tooFast(bike, cfg) ? 'BRAKE! CORNER' : 'CLUTCH IN';
     if (bike.rpm > cfg.redlineRpm * 0.93 && bike.gear < cfg.gears.length) return 'SHIFT UP (E)';
     if (bike.airborne && bike.speed > 10) return 'IN THE AIR';
-    if (tooFast(bike)) return 'BRAKE! CORNER';
+    if (tooFast(bike, cfg)) return 'BRAKE! CORNER';
+    if (Math.abs(bike.slide) > 0.07) return 'SLIDING';
     if (bike.gripLimited) return 'TYRE GRIP LIMIT';
     if (bike.wheelie > 0.12) return 'WHEELIE';
     if (bike.wheelieLimited) return 'FRONT WHEEL LIGHT';
@@ -44,14 +45,14 @@ export function createDashboard(cfg) {
     return '';
   }
 
-  function draw(bike) {
+  function draw(bike, cfg) {
     el.speed.textContent = Math.round(bike.speed * 3.6);
     el.gear.textContent = bike.gear;
     el.lean.textContent = Math.round(Math.abs(bike.lean) * 180 / Math.PI);
     el.rpm.textContent = Math.round(bike.rpm / 100) * 100;
     el.rpmFill.style.transform = `scaleX(${Math.min(bike.rpm / cfg.redlineRpm, 1)})`;
     el.rpmFill.classList.toggle('shift', bike.rpm > cfg.redlineRpm * 0.93);
-    el.hint.textContent = hintFor(bike);
+    el.hint.textContent = hintFor(bike, cfg);
     // Keep the last result on screen after stopping, until the next run beats the mark.
     for (const id of ['t100', 't200']) if (times[id]) el[id].textContent = `${times[id].toFixed(2)} s`;
     el.top.textContent = `${Math.round(top)} km/h`;

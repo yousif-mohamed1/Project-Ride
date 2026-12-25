@@ -63,7 +63,7 @@ export function createScene(canvas, cfg, feel) {
     renderer.render(scene, camera);
     renderer.autoClear = true;
   }
-  return { draw, nextCamera: cameras.next };
+  return { draw, nextCamera: cameras.next, setWet: highway.setWet };
 }
 
 // A dome around the camera: the fog colour at the horizon, darker overhead.

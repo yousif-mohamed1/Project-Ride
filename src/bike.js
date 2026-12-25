@@ -82,12 +82,15 @@ export function createBike3D(cfg) {
 
     // Roll over the round edge of the tyre instead of spinning around a point on the road.
     const slide = -TYRE_ROUNDNESS * Math.sin(lean);
+    // In a slide the bike swings around its front wheel, and the back steps out.
+    const half = cfg.wheelbase / 2;
+    const nose = heading + view.slide;
     root.position.set(
-      view.x + slide * Math.cos(heading),
+      view.x + slide * Math.cos(heading) + half * (Math.sin(heading) - Math.sin(nose)),
       TYRE_ROUNDNESS * (1 - Math.cos(lean)) + (view.wheelFront + view.wheelRear) / 2 - roadHeight(view.distance),
-      slide * Math.sin(heading),
+      slide * Math.sin(heading) - half * (Math.cos(heading) - Math.cos(nose)),
     );
-    root.rotation.set(Math.atan2(view.wheelFront - view.wheelRear, cfg.wheelbase), -heading, -lean, 'YXZ');
+    root.rotation.set(Math.atan2(view.wheelFront - view.wheelRear, cfg.wheelbase), -nose, -lean, 'YXZ');
 
     // Wheelie: turn everything around the middle of the back wheel.
     const rear = cfg.wheelbase / 2;
@@ -103,7 +106,8 @@ export function createBike3D(cfg) {
     body.rotation.x = Math.atan2(front - back, cfg.wheelbase);
 
     // At speed the real steering angle is under 1 degree, too small to see, so we show it larger.
-    const turned = clamp(view.steerAngle * lookUp(view.speed * 3.6, cfg.shownSteering), -0.35, 0.35);
+    // In a slide the front wheel keeps pointing where the bike is going.
+    const turned = clamp(view.steerAngle * lookUp(view.speed * 3.6, cfg.shownSteering) - view.slide, -0.45, 0.45);
     steering.rotation.y = -turned;
     const spin = -(view.travelled / cfg.wheelRadius) % (2 * Math.PI);
     wheels[0].rotation.set(spin, -turned, 0, 'YXZ');

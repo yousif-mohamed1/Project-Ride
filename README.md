@@ -4,6 +4,7 @@ Night highway superbike game. Current stage: **bike physics and riding style mat
 
 - Play: double-click `start.bat` (or run `npm start`). Close its window to stop.
 - Test the physics: `npm test`
+- On a wet road there is less grip: use half gas (Shift) in corners, or the back slides out
 
 | Key | Action |
 |---|---|
@@ -15,6 +16,7 @@ Night highway superbike game. Current stage: **bike physics and riding style mat
 | F (held) | Clutch: rev the engine freely, let go to launch |
 | E / Q | Gear up / down |
 | C | Change camera: chase, low, helmet |
+| T | Road wet / dry |
 | M | Sound on / off |
 | R | Restart |
 | F11 | Full screen |

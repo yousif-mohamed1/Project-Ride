@@ -93,7 +93,27 @@ export const bikeConfig = {
   corneringAssist: 0,     // part of each corner the bike leans for by itself (0 = none)
   straightenAssist: 0,    // how strongly it lines up with the road when you let go (0 = none)
 
+  // Slides: asking the tyres for more than they can give pushes the back wheel out sideways
+  slidePush: 14,          // how hard the back steps out (0 = never slides)
+  slideReturn: 6.5,       // how quickly it comes back when you ease off
+  slideDamping: 0.45,     // below 1 it wobbles a little as the tyre grips again
+  maxSlide: 9,            // degrees: on a dry road the bike's electronics hold it here
+  spinRevs: 0.12,         // how far the revs jump when the back wheel spins
+
   // Guard rails
   railDistance: 7.9,      // from the middle of the road
   railFriction: 8,        // m/s^2 lost while scraping
+};
+
+// The same bike on a wet road. Only what is different is written here.
+export const wetConfig = {
+  ...bikeConfig,
+  tyreGrip: 0.95,         // about two thirds of a dry road
+  maxLean: 40,
+  maxLeanFast: 36,
+  rollIn: 36,             // a rider is gentler in the rain
+  rollFlip: 75,
+  slidePush: 20,
+  maxSlide: 24,
+  spinRevs: 0.3,
 };

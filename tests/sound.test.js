@@ -69,7 +69,7 @@ test('the bike tells the sound what it is doing', () => {
   const input = { throttle: 1, brake: 0 };
   const bike = { ...createBike(), speed: 30, rpm: 9000 };
   assert.deepEqual(soundState(bike, input, cfg, false),
-    { rpm: 9000, load: 1, speed: 30, cut: 0, slip: 0, scrape: 0, helmet: 0 });
+    { rpm: 9000, load: 1, speed: 30, cut: 0, slip: 0, scrape: 0, helmet: 0, wet: 0 });
   assert.equal(soundState({ ...bike, shiftTimer: 0.05 }, input, cfg).cut, 1);
   assert.ok(soundState({ ...bike, gripLimited: true }, input, cfg).slip > 0);
   assert.ok(soundState({ ...bike, touchingRail: true }, input, cfg).scrape > 0);

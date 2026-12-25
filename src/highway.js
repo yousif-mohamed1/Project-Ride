@@ -28,8 +28,9 @@ export function createHighway(maxAnisotropy) {
 
   // Long strips that follow the road: from (x, y) to (x, y), with the way they face.
   const up = [0, 1, 0];
+  const tarmac = new THREE.MeshStandardMaterial({ map: asphalt, roughness: 0.85 });
   const strips = [
-    strip([-8, 0], [8, 0], up, new THREE.MeshStandardMaterial({ map: asphalt, roughness: 0.85 })),
+    strip([-8, 0], [8, 0], up, tarmac),
     strip([-7.4, 0.02], [-7.2, 0.02], up, paint),
     strip([7.2, 0.02], [7.4, 0.02], up, paint),
     strip([-8.3, 0.85], [-8.3, 0.52], [1, 0, 0], metal),
@@ -178,7 +179,12 @@ export function createHighway(maxAnisotropy) {
       light.position.set(s.x - 5.5 * s.cos, s.y + 8.5, s.z - 5.5 * s.sin);
     });
   }
-  return { group, update };
+  // Water makes the road darker and shiny.
+  function setWet(wet) {
+    tarmac.roughness = wet ? 0.28 : 0.85;
+    tarmac.color.setScalar(wet ? 0.45 : 1);
+  }
+  return { group, update, setWet };
 }
 
 function asphaltTexture() {

@@ -14,7 +14,7 @@ export function rampSteer(value, target, dt) {
   return value + Math.max(-step, Math.min(step, target - value));
 }
 
-export function createInput({ onShift, onReset, onCamera, onMute }) {
+export function createInput({ onShift, onReset, onCamera, onMute, onWeather }) {
   const held = new Set();
   const input = { throttle: 0, brake: 0, steer: 0, pull: false, clutch: false };
 
@@ -28,6 +28,7 @@ export function createInput({ onShift, onReset, onCamera, onMute }) {
     if (event.code === 'KeyR') onReset();
     if (event.code === 'KeyC') onCamera();
     if (event.code === 'KeyM') onMute();
+    if (event.code === 'KeyT') onWeather();
   });
   addEventListener('keyup', (event) => held.delete(event.code));
   addEventListener('blur', () => held.clear());

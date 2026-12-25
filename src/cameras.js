@@ -62,7 +62,7 @@ export function createCameras(bike, feel) {
       camera.position.y += 0.09 * sit;
       camera.position.z += 0.05 * sit;
       bike.body.localToWorld(camera.position);
-      const facing = view.heading + 0.12 * lean + look;   // look into the corner
+      const facing = view.heading + 0.12 * lean + look + 0.65 * view.slide;   // look into the corner
       target.set(Math.sin(facing) * 10, -3.4 + 1.3 * sit + 10 * hill, -Math.cos(facing) * 10).add(camera.position);
     } else {
       const sin = Math.sin(turn);

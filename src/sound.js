@@ -1,7 +1,7 @@
 // Connects the bike to its sound: what the engine, wind and tyres are doing right now.
 
 // Turn the state of the bike into sound settings.
-export function soundState(bike, input, cfg, helmet) {
+export function soundState(bike, input, cfg, helmet, wet) {
   const limiter = !bike.clutch && bike.rpm >= cfg.redlineRpm * 0.995 && input.throttle > 0.1;
   return {
     rpm: Math.min(bike.rpm, cfg.redlineRpm),
@@ -9,9 +9,11 @@ export function soundState(bike, input, cfg, helmet) {
     speed: bike.speed,
     // The rev limiter cuts the engine many times a second: brap-brap-brap.
     cut: bike.shiftTimer > 0 || bike.fuelCut || (limiter && Math.floor(performance.now() / 32) % 2) ? 1 : 0,
-    slip: bike.speed < 3 ? 0 : bike.gripLimited ? 0.8 : bike.stoppieLimited ? 0.3 : 0,
+    // A wet tyre slides quietly.
+    slip: bike.speed < 3 ? 0 : (wet ? 0.25 : 1) * Math.max(Math.min(1, Math.abs(bike.slide) * 5), bike.gripLimited ? 0.8 : bike.stoppieLimited ? 0.3 : 0),
     scrape: bike.touchingRail ? Math.min(1, bike.speed / 20) : 0,
     helmet: helmet ? 1 : 0,
+    wet: wet ? 1 : 0,
   };
 }
 
@@ -53,9 +55,9 @@ export function createSound(cfg, settings) {
   return {
     context,
     volume,
-    update(bike, input, helmet) {
+    update(bike, input, helmet, wet) {
       if (!node) return;
-      const state = soundState(bike, input, cfg, helmet);
+      const state = soundState(bike, input, cfg, helmet, wet);
       let bang = 0;
       if (bike.gear !== gear && bike.speed > 0) bang = bike.gear > gear ? 1 : 0.6;
       gear = bike.gear;

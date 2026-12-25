@@ -39,14 +39,15 @@ function lowPass() {
 export function createSynth(rate, volumes = {}, recording = null) {
   const loud = { engine: 1, wind: 1, tyres: 1, ...volumes };
   // What the bike is doing now, and a smoothed copy that glides towards it (no clicks).
-  const goal = { rpm: 1300, load: 0, speed: 0, slip: 0, scrape: 0, cut: 0, helmet: 0 };
+  const goal = { rpm: 1300, load: 0, speed: 0, slip: 0, scrape: 0, cut: 0, helmet: 0, wet: 0 };
   const now = { ...goal };
-  const glide = { rpm: 0.018, load: 0.025, speed: 0.1, slip: 0.04, scrape: 0.03, cut: 0.006, helmet: 0.1 };
+  const glide = { rpm: 0.018, load: 0.025, speed: 0.1, slip: 0.04, scrape: 0.03, cut: 0.006, helmet: 0.1, wet: 0.2 };
   for (const key in glide) glide[key] = 1 - Math.exp(-1 / (glide[key] * rate));
 
   const pipes = PIPES.map(([hz, sharpness, gain]) => ({ filter: bandPass(rate, hz, sharpness), gain }));
   const bright = lowPass(); const bright2 = lowPass(); const rumble = lowPass(); const bottom = lowPass();
   const air = [0, 1].map(() => ({ a: lowPass(), b: lowPass(), low: lowPass(), hiss: bandPass(rate, 1300, 0.6) }));
+  const splash = [0, 1].map(() => bandPass(rate, 3200, 0.7));
   const road = lowPass(); const road2 = lowPass();
   const squeal = bandPass(rate, 850, 9); const squeal2 = bandPass(rate, 1270, 9);
   const metal = bandPass(rate, 2600, 5); const metal2 = bandPass(rate, 4100, 6);
@@ -141,7 +142,8 @@ export function createSynth(rate, volumes = {}, recording = null) {
         const { a, b, low, hiss } = air[side];
         const raw = Math.random() * 2 - 1;
         const rush = b(a(raw, windCut), windCut);
-        const wind = loud.wind * blow * (2.1 * (rush - low(rush, windLow)) + 0.03 * hiss(raw));
+        const wind = loud.wind * blow * (2.1 * (rush - low(rush, windLow)) + 0.03 * hiss(raw))
+          + loud.tyres * 0.09 * now.wet * Math.min(1, speed * 2) * splash[side](raw);   // water off the tyres
         (side ? right : left)[i] = Math.tanh(shared + wind);
       }
     }
