@@ -97,5 +97,6 @@ export function createCameras(bike, feel) {
     select((current + 1) % CAMERAS.length);
     return CAMERAS[current].name;
   }
-  return { camera, update, next };
+  function choose(name) { select(Math.max(0, CAMERAS.findIndex((cam) => cam.name === name))); }
+  return { camera, update, next, choose };
 }

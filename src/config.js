@@ -7,9 +7,8 @@ export const feelConfig = {
   motionBlur: 1,
 };
 
-// How it sounds. 0 is silent, 1 is normal.
+// How it sounds. 0 is silent, 1 is normal. The overall volume is in the menu.
 export const soundConfig = {
-  volume: 0.8,
   engine: 1,
   wind: 1,
   tyres: 1,

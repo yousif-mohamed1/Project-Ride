@@ -143,7 +143,7 @@ export function createSynth(rate, volumes = {}, recording = null) {
         const raw = Math.random() * 2 - 1;
         const rush = b(a(raw, windCut), windCut);
         const wind = loud.wind * blow * (2.1 * (rush - low(rush, windLow)) + 0.03 * hiss(raw))
-          + loud.tyres * 0.09 * now.wet * Math.min(1, speed * 2) * splash[side](raw);   // water off the tyres
+          + loud.tyres * 0.09 * now.wet * (0.12 + Math.min(1, speed * 2)) * splash[side](raw);   // rain, and water off the tyres
         (side ? right : left)[i] = Math.tanh(shared + wind);
       }
     }

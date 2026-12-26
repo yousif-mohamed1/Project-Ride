@@ -9,7 +9,45 @@
 </head>
 <body>
   <canvas id="view"></canvas>
-  <div id="help"><b>W</b> throttle &nbsp; <b>S</b> brake &nbsp; <b>A</b>/<b>D</b> lean &nbsp; <b>E</b> gear up &nbsp; <b>Q</b> gear down &nbsp; <b>C</b> camera: <span id="camera">Chase</span> &nbsp; <b>Shift</b> half gas/brake &nbsp; <b>Space</b> wheelie &nbsp; <b>F</b> clutch &nbsp; <b>M</b> sound: <span id="sound">on</span> &nbsp; <b>T</b> road: <span id="road">dry</span> &nbsp; <b>R</b> restart &nbsp; <b>F11</b> full screen</div>
+  <div id="loading">
+    <h1>Moto Game</h1>
+    <div id="loadingBar"><div id="loadingFill"></div></div>
+    <p id="loadingText">Loading...</p>
+  </div>
+  <div id="menu" hidden>
+    <form id="options">
+      <h1>Moto Game</h1>
+      <fieldset>
+        <legend>Road</legend>
+        <label><input type="radio" name="road" value="dry"><span>Dry</span></label>
+        <label><input type="radio" name="road" value="wet"><span>Wet, raining</span></label>
+      </fieldset>
+      <fieldset>
+        <legend>Camera</legend>
+        <label><input type="radio" name="camera" value="Chase"><span>Chase</span></label>
+        <label><input type="radio" name="camera" value="Low"><span>Low</span></label>
+        <label><input type="radio" name="camera" value="Helmet"><span>Helmet</span></label>
+      </fieldset>
+      <fieldset>
+        <legend>Camera shake</legend>
+        <label><input type="radio" name="shake" value="on"><span>On</span></label>
+        <label><input type="radio" name="shake" value="off"><span>Off</span></label>
+      </fieldset>
+      <fieldset>
+        <legend>Sound volume</legend>
+        <input type="range" name="volume" min="0" max="100" step="5" aria-label="Sound volume">
+        <span id="volumeText"></span>
+      </fieldset>
+      <div id="buttons">
+        <button type="submit" id="play">Play</button>
+        <button type="button" id="restart" hidden>Restart</button>
+      </div>
+      <p id="keys"><b>W</b> gas &nbsp; <b>S</b> brake &nbsp; <b>A</b>/<b>D</b> lean &nbsp; <b>E</b>/<b>Q</b> gears &nbsp; <b>Shift</b> half gas/brake<br>
+        <b>F</b> clutch &nbsp; <b>Space</b> wheelie &nbsp; <b>R</b> restart &nbsp; <b>C</b> camera &nbsp; <b>T</b> road<br>
+        <b>M</b> sound &nbsp; <b>F11</b> full screen &nbsp; <b>Esc</b> this menu</p>
+    </form>
+  </div>
+  <div id="help"><b>Esc</b> menu and keys &nbsp; <b>C</b> camera: <span id="camera">Chase</span> &nbsp; <b>T</b> road: <span id="road">dry</span> &nbsp; <b>M</b> sound: <span id="sound">on</span></div>
   <div id="records">
     <div>0-100 <span id="t100">--</span></div>
     <div>0-200 <span id="t200">--</span></div>

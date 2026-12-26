@@ -16,6 +16,7 @@ Night highway superbike game. Current stage: **bike physics and riding style mat
 | F (held) | Clutch: rev the engine freely, let go to launch |
 | E / Q | Gear up / down |
 | C | Change camera: chase, low, helmet |
+| Esc | Menu: pause, road, camera, sound |
 | T | Road wet / dry |
 | M | Sound on / off |
 | R | Restart |
@@ -25,6 +26,8 @@ Night highway superbike game. Current stage: **bike physics and riding style mat
 - `src/config.js`: the numbers to play with (mass, power, gears...)
 - `src/physics.js`: engine, gearbox, brakes, leaning, grip, suspension
 - `src/road.js`: the shape of the corners, the hills and the bumps
+- `src/menu.js`: loading screen, menu and options
+- `src/rain.js`: the rain
 - `src/input.js`: keyboard
 - `src/synth.js`: makes the engine, wind and tyre sound
 - `src/recording.js`: plays the recorded engine at any rpm

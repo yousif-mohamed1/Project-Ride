@@ -5,6 +5,7 @@ import { createBike3D } from './bike.js';
 import { createHighway } from './highway.js';
 import { createCameras } from './cameras.js';
 import { createMotionBlur } from './motionBlur.js';
+import { createRain } from './rain.js';
 import { roadSlope } from './road.js';
 
 const SKY = 0x1a2030;       // city glow at the horizon, also the fog colour
@@ -36,6 +37,11 @@ export function createScene(canvas, cfg, feel) {
   bike.root.traverse((part) => part.layers.set(BIKE_LAYER));
   scene.traverse((part) => { if (part.isLight) part.layers.enableAll(); });
 
+  // Rain is drawn with the bike, so it falls in front of it and stays sharp.
+  const rain = createRain();
+  rain.lines.layers.set(BIKE_LAYER);
+  scene.add(rain.lines);
+
   const cameras = createCameras(bike, feel);
   const { camera } = cameras;
   const blur = createMotionBlur(renderer, feel.motionBlur);
@@ -53,6 +59,7 @@ export function createScene(canvas, cfg, feel) {
     highway.update(view.distance);
     bike.update(view, dt);
     cameras.update(view, dt);
+    rain.update(view, camera, dt);
     sky.position.copy(camera.position);
     camera.layers.set(0);
     blur.render(scene, camera, view.speed, view.heading, roadSlope(view.distance));
@@ -63,7 +70,11 @@ export function createScene(canvas, cfg, feel) {
     renderer.render(scene, camera);
     renderer.autoClear = true;
   }
-  return { draw, nextCamera: cameras.next, setWet: highway.setWet };
+  function setWet(wet) {
+    highway.setWet(wet);
+    rain.lines.visible = wet;
+  }
+  return { draw, nextCamera: cameras.next, chooseCamera: cameras.choose, setWet };
 }
 
 // A dome around the camera: the fog colour at the horizon, darker overhead.

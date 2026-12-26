@@ -18,7 +18,10 @@ export function createInput({ onShift, onReset, onCamera, onMute, onWeather }) {
   const held = new Set();
   const input = { throttle: 0, brake: 0, steer: 0, pull: false, clutch: false };
 
+  let on = false;      // keys do nothing while the menu is open
+
   addEventListener('keydown', (event) => {
+    if (!on) return;
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.code.startsWith('Arrow') || event.code === 'Space') event.preventDefault();
     if (event.repeat) return;
@@ -36,6 +39,8 @@ export function createInput({ onShift, onReset, onCamera, onMute, onWeather }) {
   const approach = (value, target, dt, up = RAMP_UP) => target > value
     ? Math.min(target, value + up * dt)
     : Math.max(target, value - RAMP_DOWN * dt);
+
+  input.enable = (value) => { on = value; held.clear(); };
 
   input.update = (dt) => {
     // Holding Shift gives half throttle or half brake, for the middle of a corner.

@@ -32,13 +32,16 @@ async function loadRecording(context) {
 export function createSound(cfg, settings) {
   const context = new AudioContext({ latencyHint: 'interactive' });
   const volume = context.createGain();
-  volume.gain.value = settings.volume;
+  volume.gain.value = 0;
   volume.connect(context.destination);
   let node = null;
   let gear = 1;
   let muted = false;
+  let paused = true;     // silent until Play is pressed
+  let level = 0;
+  const setLevel = () => volume.gain.setTargetAtTime(muted ? 0 : level, context.currentTime, 0.02);
 
-  Promise.all([
+  const ready = Promise.all([
     loadRecording(context),
     context.audioWorklet.addModule(new URL('./soundWorklet.js', import.meta.url)),
   ]).then(([recording]) => {
@@ -47,14 +50,20 @@ export function createSound(cfg, settings) {
   }).catch((error) => console.error('No sound:', error));
 
   // Browsers only allow sound after the first key press, and it should stop when minimised.
-  const wake = () => { if (!document.hidden && context.state !== 'running') context.resume(); };
+  const wake = () => { if (!paused && !document.hidden && context.state !== 'running') context.resume(); };
   addEventListener('keydown', wake);
   addEventListener('pointerdown', wake);
-  document.addEventListener('visibilitychange', () => (document.hidden ? context.suspend() : context.resume()));
+  document.addEventListener('visibilitychange', () => (document.hidden ? context.suspend() : wake()));
+  context.suspend();
 
   return {
-    context,
-    volume,
+    ready,               // resolves when the engine recording is loaded
+    // value: 0..1
+    setVolume(value) { level = value; setLevel(); },
+    pause(value) {
+      paused = value;
+      if (paused) context.suspend(); else wake();
+    },
     update(bike, input, helmet, wet) {
       if (!node) return;
       const state = soundState(bike, input, cfg, helmet, wet);
@@ -65,7 +74,7 @@ export function createSound(cfg, settings) {
     },
     toggleMute() {
       muted = !muted;
-      volume.gain.setTargetAtTime(muted ? 0 : settings.volume, context.currentTime, 0.02);
+      setLevel();
       return muted;
     },
   };
