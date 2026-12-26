@@ -33,7 +33,7 @@ test('uphill slows the bike and downhill speeds it up, by exactly gravity', () =
 test('the bike gets light over a crest, heavy in a dip, and flies if it is fast enough', () => {
   const crest = (kmh) => {
     const bike = { ...createBike(), speed: kmh / KMH, gear: 6, distance: 5450 };
-    Object.assign(bike, { bodyFront: roadHeight(5450), bodyRear: roadHeight(5450), roadFront: ground(bike).front, roadRear: ground(bike).rear });
+    Object.assign(bike, { bodyFront: roadHeight(5450), bodyRear: roadHeight(5450), wheelFront: ground(bike).front, wheelRear: ground(bike).rear, roadFront: ground(bike).front, roadRear: ground(bike).rear });
     let light = 9; let heavy = 0; let air = 0;
     while (bike.distance < 5790) {
       bike.speed = kmh / KMH;
@@ -47,21 +47,35 @@ test('the bike gets light over a crest, heavy in a dip, and flies if it is fast 
   const slow = crest(80); const fast = crest(180); const flying = crest(250);
   assert.ok(slow.light > 0.7 && slow.air === 0);
   assert.ok(fast.light < 0.6 && fast.heavy > 1.3);
-  assert.ok(flying.air > 0.05 && flying.air < 0.8);
+  assert.ok(flying.air > 0.05 && flying.air < 1);
 });
 
 test('the fork dives under braking, and both wheels settle back on the road', () => {
   const bike = { ...createBike(), speed: 50, gear: 4 };
   for (let i = 0; i < 200; i++) stepBike(bike, { throttle: 0, brake: 1 }, cfg, DT);
   console.log(`braking: front ${(bike.bodyFront * 1000).toFixed(0)} mm, rear ${(bike.bodyRear * 1000).toFixed(0)} mm`);
-  assert.ok(bike.bodyFront < -0.015 && bike.bodyFront > -0.07 && bike.bodyRear > 0.01 && bike.bodyRear < 0.06);
+  assert.ok(bike.bodyFront < -0.015 && bike.bodyFront > -0.09 && bike.bodyRear > 0.01 && bike.bodyRear < 0.06);
   for (let i = 0; i < 1500; i++) stepBike(bike, { throttle: 0, brake: 1 }, cfg, DT);
   assert.equal(bike.speed, 0);
   assert.ok(Math.abs(bike.bodyFront) < 0.002 && Math.abs(bike.bodyRear) < 0.002 && Math.abs(bike.load - 1) < 0.01);
 });
 
+test('a wheel hops over a sharp bump while the bike above it stays calm', () => {
+  const bike = { ...createBike(), speed: 25, gear: 4 };
+  const bump = (d) => (d > 5 && d < 5.4 ? 0.02 * Math.sin(Math.PI * (d - 5) / 0.4) ** 2 : 0);
+  let wheel = 0; let body = 0; let last = 0;
+  for (let i = 0; i < 480; i++) {
+    bike.speed = 25;
+    stepBike(bike, { throttle: 0.1, brake: 0 }, cfg, DT, 0, { front: bump(bike.distance + 0.71), rear: bump(bike.distance - 0.71), slope: 0 });
+    wheel = Math.max(wheel, bike.wheelFront); body = Math.max(body, bike.bodyFront);
+    if (i > 440) last = Math.max(last, Math.abs(bike.wheelFront));
+  }
+  console.log(`2 cm bump: wheel up ${(wheel * 1000).toFixed(0)} mm, bike up ${(body * 1000).toFixed(0)} mm`);
+  assert.ok(wheel > 0.008 && wheel < 0.04 && body < 0.4 * wheel && last < 0.003);
+});
+
 test('in the air nothing grips: no power, no brakes, no turning', () => {
-  const start = { ...createBike(), speed: 60, gear: 3, lean: 0.4, riderLean: 0.4, bodyFront: 1, bodyRear: 1, load: 0 };
+  const start = { ...createBike(), speed: 60, gear: 3, lean: 0.4, riderLean: 0.4, bodyFront: 1, bodyRear: 1, wheelFront: 1, wheelRear: 1, load: 0 };
   for (const input of [{ throttle: 1, brake: 0 }, { throttle: 0, brake: 1 }]) {
     const bike = { ...start };
     stepBike(bike, { ...input, steer: 0.5 }, cfg, DT);

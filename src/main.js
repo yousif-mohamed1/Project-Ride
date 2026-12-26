@@ -54,7 +54,8 @@ function getUp() {
   bike = createBike();
   const x = Math.max(-5.4, Math.min(5.4, riderX));
   const { front, rear } = groundUnder(distance, cfg.wheelbase, x);
-  Object.assign(bike, { distance, x, roadFront: front, roadRear: rear, bodyFront: front, bodyRear: rear, wheelFront: front, wheelRear: rear });
+  Object.assign(bike, { distance, x, roadFront: front, roadRear: rear, bodyFront: front, bodyRear: rear, wheelFront: front, wheelRear: rear,
+    bodyFrontRate: 0, bodyRearRate: 0, wheelFrontRate: 0, wheelRearRate: 0 });
   previous = { ...bike };
   crash = null;
 }
@@ -129,7 +130,7 @@ function frame(now) {
   const blend = waiting / STEP;
   const view = { ...bike, throttle: input.throttle, brake: input.brake, braking: input.brake > 0.05, cars: traffic.cars, behind: (1 - blend) * STEP };
   for (const key of ['distance', 'travelled', 'x', 'heading', 'lean', 'riderLean', 'steerAngle', 'wobble', 'wheelie', 'slide',
-    'bodyFront', 'bodyRear', 'wheelFront', 'wheelRear']) {
+    'bodyFront', 'bodyRear', 'wheelFront', 'wheelRear', 'wheelFrontRate', 'wheelRearRate']) {
     view[key] = previous[key] + (bike[key] - previous[key]) * blend;
   }
   if (crash) {

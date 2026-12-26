@@ -6,6 +6,8 @@ import { roadHeight } from './road.js';
 
 const { clamp } = THREE.MathUtils;
 const STEER_AXIS = [0, 0.98, -0.5];
+const FORK_ANGLE = 0.36;        // radians the fork leans back
+const SWINGARM_FRONT = 0.13;    // where the swingarm turns, behind the middle of the bike
 const TYRE_ROUNDNESS = 0.075;   // radius of the tyre's round profile
 
 export function createBike3D(cfg) {
@@ -17,9 +19,15 @@ export function createBike3D(cfg) {
   root.add(frame);
   frame.add(body);
   body.add(steering);
+  const lowerFork = new THREE.Group();  // slides with the front wheel
+  steering.add(lowerFork);
+  const swingarm = new THREE.Group();   // holds the back wheel
+  swingarm.position.set(0, 0.43, SWINGARM_FRONT);
+  body.add(swingarm);
 
   const paint = new THREE.MeshStandardMaterial({ color: 0xc4161c, roughness: 0.28, metalness: 0.35 });
   const dark = new THREE.MeshStandardMaterial({ color: 0x16181c, roughness: 0.6 });
+  const gold = new THREE.MeshStandardMaterial({ color: 0xb08a3c, roughness: 0.35, metalness: 0.7 });
   const metal = new THREE.MeshStandardMaterial({ color: 0x777e88, roughness: 0.35, metalness: 0.7 });
   const glass = new THREE.MeshStandardMaterial({ color: 0x223044, roughness: 0.1, transparent: true, opacity: 0.4 });
   const lamp = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xeaf2ff).multiplyScalar(8) });
@@ -51,11 +59,12 @@ export function createBike3D(cfg) {
   box(body, dark, [0.27, 0.3, 0.45], [0, 0.5, 0.05]);                  // engine
   box(body, metal, [0.1, 0.11, 0.42], [0.19, 0.5, 0.6], -0.25);        // exhaust
   for (const side of [-1, 1]) {
-    box(body, metal, [0.03, 0.07, 0.6], [side * 0.12, 0.4, 0.42], -0.12);  // swingarm
+    box(swingarm, metal, [0.03, 0.07, 0.6], [side * 0.12, -0.03, 0.3], 0);  // turns up and down with the back wheel
     box(body, dark, [0.12, 0.02, 0.05], [side * 0.19, 0.49, 0.42]);        // foot peg
     box(body, lamp, [0.09, 0.03, 0.02], [side * 0.08, 0.9, -0.8], 0.4);    // headlights
     box(steering, dark, [0.2, 0.035, 0.035], [side * 0.24, 0, 0.03]);      // bars
-    box(steering, metal, [0.045, 0.72, 0.05], [side * 0.1, -0.33, -0.12], 0.36); // fork
+    box(steering, gold, [0.05, 0.46, 0.055], [side * 0.1, -0.21, -0.075], FORK_ANGLE); // outer tubes of the fork
+    box(lowerFork, metal, [0.036, 0.46, 0.04], [side * 0.1, -0.44, -0.16], FORK_ANGLE); // inner tubes, which slide into them
   }
   box(body, tailMaterial, [0.15, 0.04, 0.03], [0, 1.05, 0.94]);
 
@@ -100,10 +109,12 @@ export function createBike3D(cfg) {
     frame.position.set(0, cfg.wheelRadius * (1 - cos) + rear * sin, rear * (1 - cos) - cfg.wheelRadius * sin);
 
     // The body moves on its springs, as worked out in physics.js. Cornering squeezes them too.
-    const front = clamp(view.bodyFront - view.wheelFront, -0.075, 0.05);
-    const back = clamp(view.bodyRear - view.wheelRear, -0.075, 0.05);
-    body.position.y = (front + back) / 2 - 0.07 * (1 / Math.cos(lean) - 1);
+    const front = clamp(view.bodyFront - view.wheelFront, -0.12, 0.06);
+    const back = clamp(view.bodyRear - view.wheelRear, -0.12, 0.06);
+    body.position.y = (front + back) / 2;
     body.rotation.x = Math.atan2(front - back, cfg.wheelbase);
+    lowerFork.position.set(0, -front, front * Math.tan(FORK_ANGLE));
+    swingarm.rotation.x = Math.atan2(0.105 + back, cfg.wheelbase / 2 - SWINGARM_FRONT) - body.rotation.x;
 
     // At speed the real steering angle is under 1 degree, too small to see, so we show it larger.
     // In a slide the front wheel keeps pointing where the bike is going.

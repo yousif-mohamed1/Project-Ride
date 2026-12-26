@@ -225,39 +225,58 @@ static void stepSuspension(Bike& bike, const Ground& ground, double push, double
   // Weight moving to the back, or to the front under braking. It can never take all of it.
   const double limit = 0.85 * GRAVITY * least(bike.load, 1);
   const double shift = clamp(push * cfg.cgHeight / cfg.wheelbase, -limit * (1 - frontShare), limit * frontShare);
-  const auto end = [&](double height, double rate, double road, double oldRoad) {
-    const double squeeze = road - height;
-    const double stop = most(0, squeeze - cfg.springTravel) * 6;            // almost out of travel
-    const double closing = (road - oldRoad) / dt - rate;                        // the damper is softer when squeezed
-    const double damper = 2 * cfg.springDamping * (closing > 0 ? 0.6 : 1) * cfg.springRate * closing;
-    // A tyre can push on the road but never pull.
-    return most(0, GRAVITY + square(cfg.springRate) * (squeeze + stop) + damper);
-  };
-  const double pushFront = end(bike.bodyFront, bike.bodyFrontRate, front, bike.roadFront);
-  const double pushRear = end(bike.bodyRear, bike.bodyRearRate, rear, bike.roadRear);
   // On the gas the chain pulls the back wheel down and holds the back up, against the weight that
   // moves there. squat above 1: the back sinks. Below 1: it rises. It changes as the spring moves.
-  const double squat = cfg.squatRatio + 3.2 * clamp(rear - bike.bodyRear, -0.05, 0.05);
+  const double squat = cfg.squatRatio + 3.2 * clamp(bike.wheelRear - bike.bodyRear, -0.05, 0.05);
   const double toRear = shift / (1 - frontShare);
   const double chain = most(drive, 0) * cfg.cgHeight / cfg.wheelbase / (1 - frontShare) / squat;
   // In a corner the springs carry more than the weight, so the whole bike sits lower.
   const double heavier = 1 / cos(least(std::abs(bike.lean), 60 * RAD));
   const double down = GRAVITY * (1 + (heavier - 1) * least(bike.load, 1));
   const double lifted = lift / frontShare;
-  bike.bodyFrontRate += (pushFront - down + shift / frontShare + lifted) * dt;
-  bike.bodyRearRate += (pushRear - down - toRear + chain) * dt;
-  bike.bodyFront += bike.bodyFrontRate * dt;
-  bike.bodyRear += bike.bodyRearRate * dt;
-  bike.wheelFront = most(front, bike.bodyFront - cfg.wheelDrop);
-  bike.wheelRear = most(rear, bike.bodyRear - cfg.wheelDrop);
+  // Each end is a body on a spring, and a wheel with its own weight between that spring and the
+  // springy tyre. So a wheel can hop over a bump while the body stays calm. Heights are measured
+  // from standing still, where every spring already carries its weight.
+  const double share = cfg.wheelWeight;            // the wheel's weight, compared with the body above it
+  const double stiff = square(cfg.springRate);
+  const auto end = [&](double& body, double& bodyRate, double& wheel, double& wheelRate,
+                       double road, double oldRoad, double extra, double pull) {
+    const int parts = 2;                           // the tyre is stiff, so take smaller steps
+    const double step = dt / parts;
+    double tyre = 0;
+    for (int i = 1; i <= parts; i++) {
+      const double under = oldRoad + (road - oldRoad) * i / parts;
+      const double squeeze = wheel - body;
+      const double closing = wheelRate - bodyRate;
+      double spring = most(0, GRAVITY + stiff * squeeze);
+      spring += 6 * stiff * most(0, squeeze - cfg.springTravel);       // almost out of travel
+      spring -= 10 * stiff * most(0, -squeeze - cfg.wheelDrop);        // fully stretched: it lifts the wheel
+      // The damper is softer when squeezed, and much harder just before the end of the stretch, so
+      // the fork stops there without a knock.
+      const double ending = clamp((-squeeze - 0.5 * cfg.wheelDrop) / (0.5 * cfg.wheelDrop), 0, 1);
+      spring += 2 * cfg.springDamping * (closing > 0 ? 0.6 : 1 + cfg.endDamping * ending) * cfg.springRate * closing;
+      // A tyre can push on the road but never pull. Rubber has a little damping of its own.
+      tyre = most(0, (1 + share) * GRAVITY + square(cfg.tyreSpring) * (under - wheel)
+        + 0.1 * cfg.tyreSpring * ((road - oldRoad) / dt - wheelRate));
+      bodyRate += (spring - down + extra + pull) * step;
+      wheelRate += (tyre - spring - pull - share * down) / share * step;
+      body += bodyRate * step;
+      wheel += wheelRate * step;
+    }
+    return tyre;
+  };
+  const double tyreFront = end(bike.bodyFront, bike.bodyFrontRate, bike.wheelFront, bike.wheelFrontRate,
+    front, bike.roadFront, shift / frontShare + lifted, 0);
+  const double tyreRear = end(bike.bodyRear, bike.bodyRearRate, bike.wheelRear, bike.wheelRearRate,
+    rear, bike.roadRear, -toRear, chain);
   bike.roadFront = front;
   bike.roadRear = rear;
 
   // Rubber needs a moment to grip again, so tiny ripples do not shake the tyres loose.
-  const double pressing = (frontShare * (pushFront + (pushFront > 0 ? lifted : 0))
-    + (1 - frontShare) * (pushRear + (pushRear > 0 ? chain : 0))) / down;
+  const double pressing = (frontShare * (tyreFront + (tyreFront > 0 ? lifted : 0))
+    + (1 - frontShare) * tyreRear) / (down * (1 + share));
   bike.load += (least(pressing, 2) - bike.load) * (1 - exp(-dt / 0.03));
-  bike.airborne = pushFront == 0 && pushRear == 0;
+  bike.airborne = tyreFront == 0 && tyreRear == 0;
 }
 
 // The back tyre. It drives the bike and holds the back in the corner, both with the same

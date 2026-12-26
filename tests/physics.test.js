@@ -44,8 +44,9 @@ test('top speed is about 311 km/h', () => {
 test('2nd gear pulls much harder than 6th at 100 km/h', () => {
   const accelerationIn = (gear) => {
     const bike = { ...createBike(), speed: 100 / KMH, gear };
-    for (let t = 0; t < 0.3; t += DT) stepBike(bike, { throttle: 1, brake: 0 }, cfg, DT);   // let the tyre bite
-    return bike.acceleration;
+    // The front rises and settles again in the first moments, so take the average.
+    for (let t = 0; t < 0.6; t += DT) stepBike(bike, { throttle: 1, brake: 0 }, cfg, DT);
+    return (bike.speed - 100 / KMH) / 0.6;
   };
   console.log(`at 100 km/h: 2nd ${accelerationIn(2).toFixed(1)}, 6th ${accelerationIn(6).toFixed(1)} m/s^2`);
   assert.ok(accelerationIn(2) > 1.8 * accelerationIn(6));

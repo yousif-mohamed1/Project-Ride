@@ -26,6 +26,8 @@ export function createCameras(bike, feel) {
   let time = 0;
   let hill = 0;          // slope of the road ahead, followed a little late
   let lift = 0;          // how high the bike is above the road
+  let bump = 0;          // m/s, how fast the road throws the wheels up and down
+  let tip = 0;           // the same, but the front against the back
 
   const hide = (hidden) => { for (const part of bike.hiddenInHelmet) part.visible = !hidden; };
   let fallen = false;
@@ -84,12 +86,21 @@ export function createCameras(bike, feel) {
       target.set(view.x + cos * shift + Math.sin(turn + look) * 8, cam.look + 8 * hill + 0.6 * lift, sin * shift - Math.cos(turn + look) * 8);
     }
 
-    // Shake: several quick waves mixed together so it never looks regular.
-    const strength = feel.cameraShake * cam.shake * (fast ** 2 + (view.touchingRail ? 1.5 : 0));
+    // The camera shakes because the road shakes the wheels: every bump and ripple, harder when
+    // you go faster. A slope moves the wheels too, but it is not a bump.
+    const climb = view.speed * roadSlope(view.distance);
+    const riding = view.crash ? 0 : feel.cameraShake * cam.shake;
+    const soft = 1 - Math.exp(-dt / 0.012);
+    bump += (riding * ((view.wheelFrontRate + view.wheelRearRate) / 2 - climb) - bump) * soft;
+    tip += (riding * (view.wheelFrontRate - view.wheelRearRate) - tip) * soft;
+    const limit = THREE.MathUtils.clamp;
+    camera.position.y += limit(0.02 * bump, -0.03, 0.03);
+    // Scraping the rail: several quick waves mixed together so it never looks regular.
+    const strength = feel.cameraShake * cam.shake * (view.touchingRail ? 1.5 : 0);
     const wave = (a, b) => Math.sin(time * a) + 0.6 * Math.sin(time * b + 1);
     camera.position.y += 0.006 * strength * wave(71, 113);
     camera.lookAt(target);
-    camera.rotateX(0.0016 * strength * wave(83, 47));
+    camera.rotateX(limit(0.004 * tip, -0.012, 0.012) + 0.0016 * strength * wave(83, 47));
     camera.rotateY(0.0012 * strength * wave(59, 97));
     camera.rotateZ(-cam.roll * lean + 0.002 * strength * wave(37, 67));
 

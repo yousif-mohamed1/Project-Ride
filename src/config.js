@@ -60,11 +60,14 @@ export const bikeConfig = {
   maxBrakeForce: 3200,
 
   // Suspension
-  springRate: 17,       // how quickly the springs push back (bigger = harder)
-  springDamping: 0.5,   // 0 = bounces forever, 1 = no bounce at all
+  springRate: 12.5,     // how quickly the springs push back (bigger = harder)
+  springDamping: 0.55,  // 0 = bounces forever, 1 = no bounce at all
   wheelDrop: 0.04,      // m each wheel can hang down when the bike is in the air
   squatRatio: 0.95,     // how the chain works against the squat: 1 = the back stays level
-  springTravel: 0.06,   // m of squeeze before it gets much harder
+  springTravel: 0.075,  // m of squeeze before it gets much harder
+  wheelWeight: 0.13,    // weight of a wheel compared with the body above it (lighter = calmer over bumps)
+  endDamping: 2,        // extra damping when a spring is almost fully stretched, so it stops softly
+  tyreSpring: 39,       // the tyre is a spring too, but much harder (bigger = harder)
 
   // Wheelies
   frontLift: 3,         // degrees the front rises by itself under hard acceleration
