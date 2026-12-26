@@ -24,7 +24,8 @@ struct Config {
          tyrePeakSlip = 0, tyreShape = 0, rearTyreRound = 0, camberGrip = 0, rollSize = 0,
          tractionSlip = 0, leanSlip = 0, engineBrakeSlip = 0, wheelInertia = 0,
          frontWheelInertia = 0, tyreRound = 0, catchSlide = 0, maxSlide = 0, waterCleared = 0,
-         railDistance = 0, railFriction = 0;
+         railDistance = 0, railFriction = 0, leanGripLoss = 0, crashes = 0, absLeanError = 0,
+         fallSlide = 0, highSideKick = 0, hitCrash = 0;
   Table torqueCurve, slowLean, slowRollRate, slowCountersteer, tyreBend, puddleGrip;
   double gearCount = 0;
   double gears[8] = {};
@@ -69,6 +70,9 @@ struct Bike {
   double stoppieLimited = 0;
   double gripLimited = 0;
   double touchingRail = 0;
+  double frontSlide = 0;                      // radians the front tyre has washed out (always positive)
+  double kick = 0;                            // m/s^2, how hard a tyre that grips again throws the bike up
+  double fallen = 0;                          // 0 = riding, 1 = low side, 2 = high side, 3 = hit something
 };
 
 struct Input {
@@ -108,11 +112,12 @@ void stepBike(Bike& bike, const Input& input, const Config& cfg, double dt, doub
   X(anticipation) X(tapSoftness) X(tightestTurn) X(corneringAssist) X(straightenAssist) \
   X(tyrePeakSlip) X(tyreShape) X(rearTyreRound) X(camberGrip) X(rollSize) X(tractionSlip) \
   X(leanSlip) X(engineBrakeSlip) X(wheelInertia) X(frontWheelInertia) X(tyreRound) X(catchSlide) \
-  X(maxSlide) X(waterCleared) X(railDistance) X(railFriction)
+  X(maxSlide) X(waterCleared) X(railDistance) X(railFriction) X(leanGripLoss) X(crashes) \
+  X(absLeanError) X(fallSlide) X(highSideKick) X(hitCrash)
 #define BIKE_VALUES(X) \
   X(distance) X(travelled) X(x) X(heading) X(lean) X(leanRate) X(riderLean) X(sideways) \
   X(steerAngle) X(speed) X(acceleration) X(gear) X(rpm) X(shiftTimer) X(clutch) X(clutchSlip) \
   X(fuelCut) X(roadFront) X(roadRear) X(bodyFront) X(bodyRear) X(bodyFrontRate) X(bodyRearRate) \
   X(wheelFront) X(wheelRear) X(load) X(airborne) X(slide) X(slideRate) X(wobble) X(wobbleRate) \
   X(slip) X(bend) X(traction) X(push) X(wheelie) X(wheelieRate) X(wheelieLimited) \
-  X(stoppieLimited) X(gripLimited) X(touchingRail)
+  X(stoppieLimited) X(gripLimited) X(touchingRail) X(frontSlide) X(kick) X(fallen)

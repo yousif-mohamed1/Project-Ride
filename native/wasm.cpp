@@ -1,6 +1,7 @@
 // The door between the C++ and the game window. The window shares this memory: it writes the
 // settings, the bike and the keys here, calls a function, and reads the bike back.
 
+#include "crash.hpp"
 #include "physics.hpp"
 #include "road.hpp"
 #include "tyre.hpp"
@@ -12,10 +13,12 @@ static Bike bike;
 static Input input;
 static Ground ground;
 static Table table;
+static Crash crash;
 
 #define NAME(value) #value " "
 EXPORT(configNames) const char* configNames() { return CONFIG_NUMBERS(NAME); }
 EXPORT(bikeNames) const char* bikeNames() { return BIKE_VALUES(NAME); }
+EXPORT(crashNames) const char* crashNames() { return CRASH_VALUES(NAME); }
 
 EXPORT(configAt) void* configAt() { return &config; }
 EXPORT(tablesAt) void* tablesAt() { return &config.torqueCurve; }
@@ -24,10 +27,13 @@ EXPORT(bikeAt) void* bikeAt() { return &bike; }
 EXPORT(inputAt) void* inputAt() { return &input; }
 EXPORT(groundAt) void* groundAt() { return &ground; }
 EXPORT(tableAt) void* tableAt() { return &table; }
+EXPORT(crashAt) void* crashAt() { return &crash; }
 
 EXPORT(newBike) void newBike() { bike = Bike{}; }
 EXPORT(step) void step(double dt, double curvature) { stepBike(bike, input, config, dt, curvature, ground); }
 EXPORT(shift) int shiftGear(int direction) { return shift(bike, direction, config); }
+EXPORT(startCrash) void fallOff(double kind, double speedLeft) { crash = startCrash(bike, kind, speedLeft); }
+EXPORT(stepCrash) void fallOn(double dt) { stepCrash(crash, config, dt); }
 EXPORT(lookUp) double readTable(double value) { return lookUp(value, table); }
 EXPORT(rpmFromSpeed) double rpm(double speed, double gear, double lean) { return rpmFromSpeed(speed, gear, config, lean); }
 EXPORT(turnFor) double turn(double lean) { return turnFor(lean, config); }

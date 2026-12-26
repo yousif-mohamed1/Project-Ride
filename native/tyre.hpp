@@ -16,6 +16,12 @@ inline double tyreGrip(double slip, const Config& cfg) {
   return cfg.tyreGrip * sin(cfg.tyreShape * atan(tyreSteepness(cfg) * slip));
 }
 
+// A leaned tyre stands on a smaller, more bent piece of rubber, so it holds a little less
+// (Pacejka, motorcycle tyres). 1 = upright.
+inline double leanedGrip(double lean, const Config& cfg) {
+  return 1 / (1 + cfg.leanGripLoss * lean * lean);
+}
+
 // The other way round: how much slip gives this share (0..1) of the best grip.
 inline double slipFor(double share, const Config& cfg) {
   return tan(asin(share < 0.985 ? share : 0.985) / cfg.tyreShape) / tyreSteepness(cfg);

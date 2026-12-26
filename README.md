@@ -28,6 +28,7 @@ Night highway superbike game. Current stage: **bike physics and riding style mat
 - `native/physics.cpp`: C++. Engine, gearbox, brakes, leaning, grip, suspension
 - `native/physics.hpp`: C++. Every value of the bike and what it means
 - `native/tyre.hpp`: C++. How a tyre grips and lets go
+- `native/crash.cpp`: C++. How the bike and the rider fall, slide and stop
 - `native/road.cpp`: C++. The corners, hills, bumps and puddles
 - `native/wasm.cpp`, `src/native.js`: connect the C++ to the game window
 - `native/check.cpp`: the same physics as a normal Windows program, to prove it does not need the window
@@ -35,6 +36,7 @@ Night highway superbike game. Current stage: **bike physics and riding style mat
 - `src/physics.js`, `src/road.js`: pass numbers to the C++
 - `src/menu.js`: loading screen, menu and options
 - `src/rain.js`: the rain
+- `src/sparks.js`: sparks from scraping metal
 - `src/input.js`: keyboard
 - `src/synth.js`: makes the engine, wind and tyre sound
 - `src/recording.js`: plays the recorded engine at any rpm

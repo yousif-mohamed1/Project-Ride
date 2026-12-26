@@ -1,5 +1,5 @@
 // The physics itself is C++, in native/physics.cpp. These functions only pass the numbers on.
-import { native, useConfig, useTable, writeBike, readBike, writeInput, writeGround } from './native.js';
+import { native, useConfig, useTable, writeBike, readBike, writeInput, writeGround, writeCrash, readCrash } from './native.js';
 
 const FLAT = { front: 0, rear: 0, slope: 0 };
 
@@ -29,6 +29,21 @@ export function shift(bike, direction, cfg) {
   const changed = native.shift(direction) === 1;
   readBike(bike);
   return changed;
+}
+
+// After a fall the bike and the rider move apart. See native/crash.hpp for the values.
+// speedLeft: how fast the bike still goes after hitting something (m/s).
+export function startCrash(bike, speedLeft = 0) {
+  writeBike(bike);
+  native.startCrash(bike.fallen, speedLeft);
+  return readCrash({});
+}
+
+export function stepCrash(crash, cfg, dt) {
+  useConfig(cfg);
+  writeCrash(crash);
+  native.stepCrash(dt);
+  readCrash(crash);
 }
 
 // Read a value from a table of [input, output] points, blending between them.

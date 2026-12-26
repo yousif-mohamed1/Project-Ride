@@ -116,5 +116,18 @@ export function createBike3D(cfg) {
     tailMaterial.emissiveIntensity = view.braking ? 6 : 1.5;
     rider.update(view, step);
   }
-  return { root, body, update, head: rider.head, hiddenInHelmet: rider.hiddenInHelmet };
+  // Lying on its side, or tumbling. The origin is where the tyres touch the road, so a bike that is
+  // not upright has to be lifted until nothing is below the road.
+  function fall(yaw, roll, up, spin) {
+    const lift = 0.2 * Math.abs(Math.sin(roll)) + Math.max(0, -1.1 * Math.cos(roll));
+    root.position.y += up + lift;
+    root.rotation.set(0, root.rotation.y - yaw, -roll, 'YXZ');
+    frame.rotation.x = 0;
+    frame.position.set(0, 0, 0);
+    body.position.y = body.rotation.x = 0;
+    steering.rotation.y = -0.4;
+    for (const wheel of wheels) wheel.rotation.x -= spin;
+    tailMaterial.emissiveIntensity = 1.5;
+  }
+  return { root, body, update, fall, fallenRider: rider.fall, head: rider.head, hiddenInHelmet: rider.hiddenInHelmet };
 }

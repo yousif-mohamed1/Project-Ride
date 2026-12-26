@@ -143,6 +143,20 @@ export function createHighway(maxAnisotropy) {
     });
   }
 
+  // Put something on the road at this distance, x metres right of the middle. Returns false if
+  // that piece of road is not drawn now.
+  function place(object, distance, x, up = 0) {
+    const along = distance / GRID - slices[0].number;
+    const i = Math.floor(along);
+    if (i < 0 || i >= SLICES - 1) return false;
+    const a = slices[i]; const b = slices[i + 1];
+    const mix = (from, to) => from + (to - from) * (along - i);
+    const angle = mix(a.angle, b.angle);
+    object.position.set(mix(a.x, b.x) + x * Math.cos(angle), mix(a.y, b.y) + up, mix(a.z, b.z) + x * Math.sin(angle));
+    object.rotation.set(mix(a.tilt, b.tilt), -angle, 0, 'YXZ');
+    return true;
+  }
+
   const matrix = new THREE.Matrix4();
   const turned = new THREE.Euler();
   function update(distance) {
@@ -202,7 +216,7 @@ export function createHighway(maxAnisotropy) {
     tarmac.needsUpdate = true;
     for (const mirror of mirrors) mirror.mesh.visible = wet;
   }
-  return { group, update, setWet };
+  return { group, update, setWet, place };
 }
 
 function asphaltTexture() {

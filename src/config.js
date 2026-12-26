@@ -106,6 +106,7 @@ export const bikeConfig = {
 
   // Tyres (see native/tyre.hpp). tyreGrip above is the most grip they have. The dry numbers follow the
   // curves for sport tyres in Bartolozzi 2021 and Sharp 2004.
+  leanGripLoss: 0.15,     // grip lost with lean: 11% at 52 degrees (Pacejka, motorcycle tyres)
   tyrePeakSlip: 0.13,     // slip where the grip is best
   tyreShape: 1.6,         // how quickly it fades after that (1 = never, 1.8 = suddenly)
   tyreBend: [[20, 0.12], [250, 0.45]],   // [km/h, metres the tyre rolls before a slide is felt] (Cossalter)
@@ -122,6 +123,13 @@ export const bikeConfig = {
   maxSlide: 16,           // degrees: a rider never lets it go further
   puddleGrip: [[0, 1]],   // [km/h, grip left in a puddle]
   waterCleared: 0.4,      // part of the water the front tyre clears for the back one
+
+  // Falling. Only when crashes are on in the menu.
+  crashes: 0,
+  absLeanError: 0.35,     // how much too late ABS lets go in a deep lean (0 = never too late)
+  fallSlide: 24,          // degrees the back can step out before the bike goes down
+  highSideKick: 1.2,      // sudden grip (m/s^2) x slide (radians) that throws the rider off, above 10 degrees
+  hitCrash: 5,            // m/s into a rail or a car that ends in a crash
 
   // Guard rails
   railDistance: 7.9,      // from the middle of the road

@@ -31,7 +31,11 @@ export function createDashboard() {
     return false;
   }
 
+  const FALLS = ['', 'LOW SIDE', 'HIGH SIDE', 'CRASH'];
+
   function hintFor(bike, cfg) {
+    if (bike.fallen) return `${FALLS[bike.fallen]}   (R: get up)`;
+    if (bike.frontSlide > 0.03) return 'FRONT SLIDING! LET GO OF THE BRAKE';
     if (bike.touchingRail) return 'GUARD RAIL';
     if (bike.clutch) return tooFast(bike, cfg) ? 'BRAKE! CORNER' : 'CLUTCH IN';
     if (bike.rpm > cfg.redlineRpm * 0.93 && bike.gear < cfg.gears.length) return 'SHIFT UP (E)';

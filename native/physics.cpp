@@ -90,7 +90,7 @@ static double stepLean(Bike& bike, double steer, double curvature, const Config&
   const double speed = bike.speed;
   // Over a crest the bike gets light, so a lean turns it less. In a dip it turns more.
   const double pressed = GRAVITY * bike.load;
-  const double maxSideways = least(cfg.tyreGrip * GRAVITY, square(speed) * cfg.tightestTurn);
+  const double maxSideways = least(cfg.tyreGrip * leanedGrip(bike.lean, cfg) * GRAVITY, square(speed) * cfg.tightestTurn);
 
   const auto mix = [](double from, double to, double share) { return from + (to - from) * share; };
 
@@ -164,6 +164,8 @@ static void stepPosition(Bike& bike, double sideways, double curvature, const Co
   // Guard rail: slide along it and lose speed. Real crashes come in a later idea.
   bike.touchingRail = std::abs(bike.x) >= cfg.railDistance;
   if (bike.touchingRail) {
+    // How fast it goes into the rail. A gentle touch only scrapes.
+    if (cfg.crashes != 0 && bike.speed * sin(bike.heading) * sign(bike.x) > cfg.hitCrash) bike.fallen = 3;
     bike.x = sign(bike.x) * cfg.railDistance;
     // Turn along the rail over a few moments. A steeper hit costs more speed.
     if (bike.heading * bike.x > 0) {
@@ -267,7 +269,8 @@ static TyreForce stepBackTyre(Bike& bike, double throttle, double engineForce, d
                               double load, double wet, double spinning, const Config& cfg, double dt) {
   const double speed = most(bike.speed, 3);
   const double turning = turnFor(bike.lean, cfg);            // sideways force needed, compared with the load
-  const double share = least(std::abs(turning) / cfg.tyreGrip, 0.985);
+  const double leaned = leanedGrip(bike.lean, cfg);
+  const double share = least(std::abs(turning) / (cfg.tyreGrip * leaned), 0.985);
 
   // 1. Traction control and slipper clutch: electronics that ease off when it slips too much.
   //    Leaning changes how much is allowed. Half gas allows less than full gas.
@@ -286,7 +289,7 @@ static TyreForce stepBackTyre(Bike& bike, double throttle, double engineForce, d
   bike.bend += (stepped - bike.bend) * (1 - exp(-speed * dt / lookUp(speed * 3.6, cfg.tyreBend)));
   const double across = leaning + bike.bend;
   const double total = sqrt(square(forwards) + square(across) + 1e-8);
-  const double force = load * wet * tyreGrip(total, cfg) / total;          // newtons for each unit of slip
+  const double force = load * wet * leaned * tyreGrip(total, cfg) / total;          // newtons for each unit of slip
 
   // 3. The wheel speeds up when the engine asks for more than the tyre can give.
   bike.slip = (bike.slip + asked * dt / spinning) / (1 + force / speed * dt / spinning);
@@ -299,15 +302,23 @@ static TyreForce stepBackTyre(Bike& bike, double throttle, double engineForce, d
   bike.slideRate += (GRAVITY * missing / cfg.wheelbase - cfg.catchSlide * bike.slide - 3 * bike.slideRate) * dt;
   // Rolling a bike with spinning wheels also twists it a little towards that side.
   const double twist = (cfg.frontWheelInertia + cfg.wheelInertia) * bike.speed / cfg.wheelRadius * bike.leanRate;
-  bike.slideRate += twist * GRAVITY / (load * square(cfg.wheelbase)) * dt;
+  // A light back tyre does not make the bike itself any lighter, so this has a limit.
+  const double half = 0.5 * cfg.mass * GRAVITY;
+  bike.slideRate += twist * GRAVITY / (most(load, 0.7 * half) * square(cfg.wheelbase)) * dt;
   // The tyre pushes at the road, far below the weight. If it grips again in the middle of a
   // slide it pushes too hard and throws the bike upright: the start of a "high side".
   // Only a real slide does this. The tiny ripples of the road never lean the bike.
   const double sliding = clamp((std::abs(bike.slide) - 0.5 * RAD) / (1.5 * RAD), 0, 1);
   const double lever = cfg.cgHeight / (square(cfg.cgHeight) + square(cfg.rollSize));
   bike.leanRate += sliding * GRAVITY * missing * (1 - cfg.cgToRear / cfg.wheelbase) * lever * dt;
+  // The sudden part of that push. A big one is more than any rider can hold.
+  bike.kick = -sliding * missing * sign(bike.lean) * GRAVITY * least(load / half, 1);
+  if (cfg.crashes != 0) {
+    if (std::abs(bike.slide) > 10 * RAD && bike.kick * std::abs(bike.slide) > cfg.highSideKick) bike.fallen = 2;
+    if (std::abs(bike.slide) > cfg.fallSlide * RAD) bike.fallen = 1;
+  }
   const double beyond = std::abs(bike.slide) - cfg.maxSlide * RAD;
-  if (beyond > 0) bike.slideRate -= (sign(bike.slide) * beyond * 300 + 12 * bike.slideRate) * dt;
+  if (beyond > 0 && cfg.crashes == 0) bike.slideRate -= (sign(bike.slide) * beyond * 300 + 12 * bike.slideRate) * dt;
   bike.slide += bike.slideRate * dt;
   return {drive, sideways};
 }
@@ -355,7 +366,8 @@ void stepBike(Bike& bike, const Input& input, const Config& cfg, double dt, doub
   // Water: the faster you hit a puddle, the less time it has to get out of the way, until the
   // tyre floats on it. The front tyre clears part of the water for the back one.
   const auto puddle = [&](double water) { return 1 - (1 - lookUp(bike.speed * 3.6, cfg.puddleGrip)) * water; };
-  const double frontGrip = cfg.tyreGrip * puddle(ground.waterFront);
+  const double leaned = leanedGrip(bike.lean, cfg);
+  const double frontGrip = cfg.tyreGrip * leaned * puddle(ground.waterFront);
 
   // 1. Engine speed. In 1st gear the clutch slips so we can pull away.
   const double wheelRpm = rpmFromSpeed(bike.speed, bike.gear, cfg, bike.lean);
@@ -407,9 +419,21 @@ void stepBike(Bike& bike, const Input& input, const Config& cfg, double dt, doub
   const double turning = std::abs(turnFor(bike.lean, cfg));
   const double wantedBrake = least(brake * cfg.maxBrakeForce, stoppieForce);
   const double rearBrake = bike.speed > 0.5 ? least(0.8 * wantedBrake * rearLoad / pressing,
-    0.8 * rearLoad * sqrt(most(0, square(cfg.tyreGrip) - square(turning)))) : 0;
+    0.8 * rearLoad * sqrt(most(0, square(cfg.tyreGrip * leaned) - square(turning)))) : 0;
   const double frontLimit = frontLoad * sqrt(most(0, square(frontGrip) - square(turning)));
-  const double frontBrake = least(wantedBrake - rearBrake, frontLimit);
+  // ABS is perfect in a straight line. In a deep lean it lets go too late, so a hard squeeze there
+  // asks the front tyre for more than it has, and it washes out. Half a squeeze is safe.
+  const double late = cfg.crashes * cfg.absLeanError * clamp(2 * brake - 1, 0, 1) * clamp(std::abs(bike.lean) / (45 * RAD), 0, 1);
+  const double squeezed = least(wantedBrake - rearBrake,
+    frontLoad * sqrt(most(0, square(frontGrip * (1 + late)) - square(turning))));
+  const double asked = sqrt(square(turning) + square(squeezed / most(frontLoad, 1))) / frontGrip;
+  const double tooMuch = frontLoad > 0.05 * weight ? clamp(asked - 1, 0, 0.6) : 0;
+  const double frontBrake = squeezed / most(asked, 1);
+  if (cfg.crashes != 0 && bike.speed > 4) {
+    // Only letting go of the brake, or less lean, brings the front back.
+    bike.frontSlide += (tooMuch > 0 ? 2 * tooMuch : -6 * bike.frontSlide) * dt;
+    if (bike.frontSlide > 0.3) bike.fallen = 1;
+  } else bike.frontSlide = 0;
 
   // 4. The engine turns the back wheel, and only the back wheel pushes the bike. More push than
   //    the weight can hold down lifts the front, and the rider does not let it go over.
@@ -428,13 +452,14 @@ void stepBike(Bike& bike, const Input& input, const Config& cfg, double dt, doub
   bike.wheelieLimited = engineForce > wheelieForce && bike.traction > 0.9;
   bike.stoppieLimited = bike.speed > 0 && brake > 0 && wantedBrake == stoppieForce;
   bike.gripLimited = bike.speed > 0
-    && (bike.traction < 0.7 || (brake > 0 && frontBrake == frontLimit && frontLimit < stoppieForce));
+    && (bike.traction < 0.7 || (brake > 0 && wantedBrake - rearBrake >= frontLimit && frontLimit < stoppieForce));
 
   // The path of the bike: each end turns as much as its own tyre holds. A front that slides
   // runs wide, and so does a back that has stepped out.
   double held = 1;
   if (turning > 0.05) {
-    const double front = sqrt(most(0, square(frontGrip) - square(frontBrake / most(frontLoad, 1)))) / turning;
+    const double front = sqrt(most(0, square(frontGrip) - square(frontBrake / most(frontLoad, 1)))) / turning
+      * (1 - bike.frontSlide);
     const double rear = std::abs(back.sideways) / (rearLoad * turning);
     held = frontShare * least(front, 1) + (1 - frontShare) * least(rear, 1);
   }

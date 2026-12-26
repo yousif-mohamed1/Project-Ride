@@ -7,11 +7,12 @@ export function soundState(bike, input, cfg, helmet, wet) {
     rpm: Math.min(bike.rpm, cfg.redlineRpm),
     load: input.throttle,
     speed: bike.speed,
+    off: bike.fallen ? 1 : 0,          // the engine dies when the bike lies on its side
     // The rev limiter cuts the engine many times a second: brap-brap-brap.
     cut: bike.shiftTimer > 0 || bike.fuelCut || (limiter && Math.floor(performance.now() / 32) % 2) ? 1 : 0,
     // A wet tyre slides quietly.
-    slip: bike.speed < 3 ? 0 : (wet ? 0.25 : 1) * Math.max(Math.min(1, Math.abs(bike.slide) * 5), bike.gripLimited ? 0.8 : bike.stoppieLimited ? 0.3 : 0),
-    scrape: bike.touchingRail ? Math.min(1, bike.speed / 20) : 0,
+    slip: bike.speed < 3 ? 0 : (wet ? 0.25 : 1) * Math.max(Math.min(1, (Math.abs(bike.slide) + bike.frontSlide) * 5), bike.gripLimited ? 0.8 : bike.stoppieLimited ? 0.3 : 0),
+    scrape: bike.touchingRail || bike.fallen ? Math.min(1, bike.speed / 20) : 0,
     helmet: helmet ? 1 : 0,
     wet: wet ? 1 : 0,
   };
@@ -36,6 +37,7 @@ export function createSound(cfg, settings) {
   volume.connect(context.destination);
   let node = null;
   let gear = 1;
+  let down = false;
   let muted = false;
   let paused = true;     // silent until Play is pressed
   let level = 0;
@@ -69,6 +71,8 @@ export function createSound(cfg, settings) {
       const state = soundState(bike, input, cfg, helmet, wet);
       let bang = 0;
       if (bike.gear !== gear && bike.speed > 0) bang = bike.gear > gear ? 1 : 0.6;
+      if (bike.fallen && !down) bang = 1;
+      down = bike.fallen > 0;
       gear = bike.gear;
       node.port.postMessage({ state, bang });
     },

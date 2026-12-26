@@ -1,6 +1,6 @@
 // The game loop: read input -> physics -> draw.
 import { bikeConfig, wetConfig, feelConfig, soundConfig } from './config.js';
-import { createBike, stepBike, shift } from './physics.js';
+import { createBike, stepBike, shift, startCrash, stepCrash } from './physics.js';
 import { roadCurvature, groundUnder } from './road.js';
 import { createInput } from './input.js';
 import { createScene } from './scene.js';
@@ -15,6 +15,8 @@ const feel = { ...feelConfig };
 let cfg = bikeConfig;     // changes when the road gets wet
 let bike = createBike();
 let previous = { ...bike };
+let crash = null;         // where the bike and the rider are after a fall
+let crashBefore = null;
 const dashboard = createDashboard();
 const scene = createScene(document.getElementById('view'), cfg, feel);
 const sound = createSound(cfg, soundConfig);
@@ -23,7 +25,8 @@ const label = (id, text) => { document.getElementById(id).textContent = text; };
 // Use the choices from the menu.
 function applyOptions() {
   const wet = options.road === 'wet';
-  cfg = wet ? wetConfig : bikeConfig;
+  cfg = { ...(wet ? wetConfig : bikeConfig), crashes: options.crashes === 'off' ? 0 : 1 };
+  if (options.crashes === 'hard') cfg.tractionSlip = 1;       // 1 = traction control switched off
   scene.setWet(wet);
   scene.chooseCamera(options.camera);
   feel.cameraShake = options.shake === 'on' ? feelConfig.cameraShake : 0;
@@ -32,7 +35,30 @@ function applyOptions() {
   label('camera', options.camera);
 }
 
+// Back on the bike where the rider stopped, or right away with R.
+function getUp() {
+  const { riderDistance: distance, riderX } = crash;
+  bike = createBike();
+  const x = Math.max(-5.4, Math.min(5.4, riderX));
+  const { front, rear } = groundUnder(distance, cfg.wheelbase, x);
+  Object.assign(bike, { distance, x, roadFront: front, roadRear: rear, bodyFront: front, bodyRear: rear, wheelFront: front, wheelRear: rear });
+  previous = { ...bike };
+  crash = null;
+}
+
+function fallStep() {
+  crashBefore = { ...crash };
+  stepCrash(crash, cfg, STEP);
+  // The dashboard and the sound still belong to the bike.
+  bike.speed = Math.hypot(crash.bikeAlong, crash.bikeAcross);
+  bike.lean = 0;
+  bike.rpm *= 1 - 2 * STEP;
+  const stopped = Math.hypot(crash.riderAlong, crash.riderAcross) < 0.3 && crash.riderUp === 0;
+  if ((stopped && crash.time > 3) || crash.time > 9) getUp();
+}
+
 function restart() {
+  crash = null;
   bike = createBike();
   previous = { ...bike };
   dashboard.reset();
@@ -47,11 +73,11 @@ const menu = createMenu(options, {
 // The keys change the same choices, so the menu always shows the truth.
 const choose = (key, value) => { options[key] = value; menu.save(); applyOptions(); };
 const input = createInput({
-  onShift: (direction) => shift(bike, direction, cfg),
+  onShift: (direction) => { if (!crash) shift(bike, direction, cfg); },
   onCamera: () => choose('camera', scene.nextCamera()),
   onMute: () => label('sound', sound.toggleMute() ? 'off' : 'on'),
   onWeather: () => choose('road', options.road === 'wet' ? 'dry' : 'wet'),
-  onReset: restart,
+  onReset: () => (crash ? getUp() : restart()),
 });
 applyOptions();
 
@@ -65,10 +91,12 @@ function frame(now) {
 
   while (waiting >= STEP) {
     input.update(STEP);
+    waiting -= STEP;
+    if (crash) { fallStep(); continue; }
     previous = { ...bike };
     stepBike(bike, input, cfg, STEP, roadCurvature(bike.distance), groundUnder(bike.distance, cfg.wheelbase, bike.x));
     dashboard.record(bike, STEP);
-    waiting -= STEP;
+    if (bike.fallen) { crash = startCrash(bike, bike.speed * 0.6); crashBefore = { ...crash }; }
   }
 
   // Blend between the last two steps so motion looks smooth on any monitor.
@@ -77,6 +105,17 @@ function frame(now) {
   for (const key of ['distance', 'travelled', 'x', 'heading', 'lean', 'riderLean', 'steerAngle', 'wobble', 'wheelie', 'slide',
     'bodyFront', 'bodyRear', 'wheelFront', 'wheelRear']) {
     view[key] = previous[key] + (bike[key] - previous[key]) * blend;
+  }
+  if (crash) {
+    // The camera follows the rider.
+    const now = {};
+    for (const key in crash) now[key] = crashBefore[key] + (crash[key] - crashBefore[key]) * blend;
+    Object.assign(view, {
+      crash: now, distance: now.riderDistance, x: now.riderX, speed: Math.hypot(now.riderAlong, now.riderAcross),
+      heading: Math.atan2(now.riderAcross, Math.max(now.riderAlong, 1)), lean: 0, riderLean: 0, sideways: 0, acceleration: 0,
+      braking: false, touchingRail: false,
+    });
+    view.bodyFront = view.bodyRear = groundUnder(now.riderDistance, 0, 0).front;
   }
   scene.draw(view, menu.open && bike.speed > 0 ? 0 : dt);     // paused: hold the picture still
   dashboard.draw(bike, cfg);

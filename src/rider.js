@@ -44,7 +44,9 @@ function findJoint(out, from, to, upper, lower, pole) {
   return out.copy(from).addScaledVector(line, along).addScaledVector(bend, out2);
 }
 
-export function createRider(parent, handPosition) {
+export function createRider(bikeBody, handPosition) {
+  const parent = new THREE.Group();      // the whole person: part of the bike, until a crash
+  bikeBody.add(parent);
   const suit = new THREE.MeshStandardMaterial({ color: 0x2b303b, roughness: 0.55 });
   const panel = new THREE.MeshStandardMaterial({ color: 0xa8161b, roughness: 0.5 });
   const black = new THREE.MeshStandardMaterial({ color: 0x101216, roughness: 0.5 });
@@ -86,7 +88,44 @@ export function createRider(parent, handPosition) {
   let legOut = 0;    // 0..1: left leg off the peg under hard braking
   let footDown = 0;  // 0..1: right foot on the ground when stopped
 
+  // After a crash: limp, arms and legs loose. The hips are the centre and the spine points up;
+  // the scene lays the whole person down. loose: 0 = lying still, 1 = tumbling.
+  function fall(time, loose) {
+    if (parent.parent !== null) parent.removeFromParent();
+    const swing = (speed, shift) => loose * Math.sin(time * speed + shift);
+    hips.set(0, 0, 0);
+    chest.set(0.05 * swing(5, 0), 0.46, 0.06 * swing(4, 1));
+    torso.between(hips, chest);
+    hump.position.set(chest.x, chest.y + 0.05, chest.z + 0.13);
+    hump.rotation.set(0, 0, 0);
+    head.position.set(chest.x, chest.y + 0.26, chest.z - 0.03);
+    head.rotation.set(0.25 * swing(6, 2), 0.3 * swing(5, 3), 0);
+    for (const s of sides) {
+      const { side } = s;
+      s.shoulder.set(chest.x + side * 0.17, chest.y, chest.z);
+      s.hand.set(side * (0.52 + 0.12 * swing(9, side)), chest.y + 0.12 + 0.3 * swing(7, 2 * side), 0.05 + 0.2 * swing(8, side));
+      findJoint(s.elbow, s.shoulder, s.hand, 0.31, 0.3, pole.set(side * 0.3, -1, 0.2));
+      s.upperArm.between(s.shoulder, s.elbow);
+      s.foreArm.between(s.elbow, s.hand);
+      s.glove.between(s.hand, knuckle.copy(s.hand).setX(s.hand.x + side * 0.05));
+      s.hip.set(side * 0.1, -0.03, 0);
+      s.foot.set(side * (0.24 + 0.1 * swing(6, side)), -0.74 + 0.08 * swing(7, side), 0.02 + 0.22 * swing(8, 3 * side));
+      findJoint(s.knee, s.hip, s.foot, 0.42, 0.42, pole.set(side * 0.5, 0.1, -1));
+      s.thigh.between(s.hip, s.knee);
+      s.shin.between(s.knee, s.foot);
+      s.boot.position.set(s.foot.x, s.foot.y - 0.04, s.foot.z - 0.07);
+      s.boot.rotation.set(0.5, 0, 0);
+    }
+    return parent;
+  }
+
   function update(view, dt) {
+    if (parent.parent !== bikeBody) {                 // back on the bike
+      bikeBody.add(parent);
+      parent.position.set(0, 0, 0);
+      parent.rotation.set(0, 0, 0);
+      hang = crouch = legOut = footDown = 0;
+    }
     // The rider moves first and the bike follows, so we use riderLean here, not lean.
     const ease = (speed) => 1 - Math.exp(-speed * dt);
     hang += (clamp(view.riderLean / 0.8, -1, 1) - hang) * ease(14);
@@ -138,5 +177,5 @@ export function createRider(parent, handPosition) {
       s.boot.rotation.set(-0.35 * (side > 0 ? 1 - footDown : 1), -side * 0.5 * inside, 0);
     }
   }
-  return { update, head, hiddenInHelmet: [torso, hump, head] };
+  return { update, fall, head, hiddenInHelmet: [torso, hump, head] };
 }

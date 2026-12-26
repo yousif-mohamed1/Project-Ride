@@ -16,7 +16,7 @@ const compile = (...options) => new Promise((done) => {
 });
 
 const results = await Promise.all([
-  compile('-target', 'wasm32-wasi', '-mexec-model=reactor', 'native/wasm.cpp', '-o', 'src/physics.wasm'),
+  compile('-target', 'wasm32-wasi', '-mexec-model=reactor', 'native/crash.cpp', 'native/wasm.cpp', '-o', 'src/physics.wasm'),
   compile('native/check.cpp', '-o', 'native/check.exe'),
 ]);
 process.exit(Math.max(...results));

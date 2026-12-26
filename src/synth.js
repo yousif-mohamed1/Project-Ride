@@ -39,9 +39,9 @@ function lowPass() {
 export function createSynth(rate, volumes = {}, recording = null) {
   const loud = { engine: 1, wind: 1, tyres: 1, ...volumes };
   // What the bike is doing now, and a smoothed copy that glides towards it (no clicks).
-  const goal = { rpm: 1300, load: 0, speed: 0, slip: 0, scrape: 0, cut: 0, helmet: 0, wet: 0 };
+  const goal = { rpm: 1300, load: 0, speed: 0, slip: 0, scrape: 0, cut: 0, helmet: 0, wet: 0, off: 0 };
   const now = { ...goal };
-  const glide = { rpm: 0.018, load: 0.025, speed: 0.1, slip: 0.04, scrape: 0.03, cut: 0.006, helmet: 0.1, wet: 0.2 };
+  const glide = { rpm: 0.018, load: 0.025, speed: 0.1, slip: 0.04, scrape: 0.03, cut: 0.006, helmet: 0.1, wet: 0.2, off: 0.15 };
   for (const key in glide) glide[key] = 1 - Math.exp(-1 / (glide[key] * rate));
 
   const pipes = PIPES.map(([hz, sharpness, gain]) => ({ filter: bandPass(rate, hz, sharpness), gain }));
@@ -137,7 +137,7 @@ export function createSynth(rate, volumes = {}, recording = null) {
       const tyre = now.slip * (0.5 * squeal(noise) + 0.35 * squeal2(noise) + 0.03 * buzz);
       const scrape = now.scrape * (1.1 * metal(noise) + 0.8 * metal2(noise)) * (0.75 + 0.25 * Math.sin(time * 95));
 
-      const shared = loud.engine * 0.42 * engine * (1 - 0.15 * now.helmet) + loud.tyres * (hum + tyre + scrape);
+      const shared = loud.engine * 0.42 * engine * (1 - now.off) * (1 - 0.15 * now.helmet) + loud.tyres * (hum + tyre + scrape);
       for (let side = 0; side < 2; side++) {
         const { a, b, low, hiss } = air[side];
         const raw = Math.random() * 2 - 1;

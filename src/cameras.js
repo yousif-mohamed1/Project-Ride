@@ -27,13 +27,18 @@ export function createCameras(bike, feel) {
   let hill = 0;          // slope of the road ahead, followed a little late
   let lift = 0;          // how high the bike is above the road
 
+  const hide = (hidden) => { for (const part of bike.hiddenInHelmet) part.visible = !hidden; };
+  let fallen = false;
+
   function select(index) {
     current = index;
-    for (const part of bike.hiddenInHelmet) part.visible = !CAMERAS[current].helmet;
+    hide(CAMERAS[current].helmet);
   }
 
   function update(view, dt) {
-    const cam = CAMERAS[current];
+    // After a fall every camera watches the rider from behind.
+    const cam = view.crash ? CAMERAS[0] : CAMERAS[current];
+    if (fallen !== Boolean(view.crash)) { fallen = !fallen; hide(!fallen && cam.helmet); }
     const fast = Math.min(view.speed / FAST, 1);
     time += dt;
 

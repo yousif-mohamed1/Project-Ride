@@ -6,6 +6,7 @@ import { createHighway } from './highway.js';
 import { createCameras } from './cameras.js';
 import { createMotionBlur } from './motionBlur.js';
 import { createRain } from './rain.js';
+import { createSparks } from './sparks.js';
 import { roadSlope } from './road.js';
 
 const SKY = 0x1a2030;       // city glow at the horizon, also the fog colour
@@ -42,6 +43,11 @@ export function createScene(canvas, cfg, feel) {
   rain.lines.layers.set(BIKE_LAYER);
   scene.add(rain.lines);
 
+  const sparks = createSparks();
+  sparks.lines.layers.set(BIKE_LAYER);
+  scene.add(sparks.lines);
+  const touch = new THREE.Vector3();
+
   const cameras = createCameras(bike, feel);
   const { camera } = cameras;
   const blur = createMotionBlur(renderer, feel.motionBlur);
@@ -54,10 +60,32 @@ export function createScene(canvas, cfg, feel) {
   addEventListener('resize', resize);
   resize();
 
-  // view: the bike's physics state, plus { throttle, braking }
+  // Where the bike and the rider are after a fall.
+  function drawCrash(view, dt) {
+    const { crash } = view;
+    highway.place(bike.root, crash.bikeDistance, crash.bikeX);
+    bike.fall(crash.bikeYaw, crash.bikeRoll, crash.bikeUp, 9 * dt * Math.exp(-crash.time));
+    const moving = Math.hypot(crash.riderAlong, crash.riderAcross);
+    const rider = bike.fallenRider(crash.time, Math.min(1, moving / 12 + crash.riderUp));
+    if (rider.parent !== scene) scene.add(rider);
+    highway.place(rider, crash.riderDistance, crash.riderX, crash.riderUp + 0.17);
+    // Lying along the road, turning around the length of the body.
+    rider.rotation.set(rider.rotation.x - Math.PI / 2, rider.rotation.y - crash.riderYaw, 0, 'YXZ');
+    rider.rotateY(crash.riderRoll);
+    if (crash.bikeUp < 0.05 && dt > 0) {
+      touch.copy(bike.root.position).setY(bike.root.position.y - 0.1);
+      sparks.add(touch, crash.bikeAcross, -crash.bikeAlong, dt);
+    }
+  }
+
+  // view: the bike's physics state, plus { throttle, braking }, and { crash } after a fall
   function draw(view, dt) {
     highway.update(view.distance);
-    bike.update(view, dt);
+    if (view.crash) drawCrash(view, dt);
+    else bike.update(view, dt);
+    const vx = Math.sin(view.heading) * view.speed; const vz = -Math.cos(view.heading) * view.speed;
+    if (view.touchingRail && dt > 0) sparks.add(touch.set(view.x + 0.35 * Math.sign(view.x), 0.7, 0), vx, vz, dt);
+    sparks.update(vx, vz, dt);
     cameras.update(view, dt);
     rain.update(view, camera, dt);
     sky.position.copy(camera.position);

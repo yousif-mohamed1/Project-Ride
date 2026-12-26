@@ -30,6 +30,8 @@ const input = numbersAt(native.inputAt(), 5);
 const ground = numbersAt(native.groundAt(), 5);
 const bikeNames = namesAt(native.bikeNames());
 const bikeValues = numbersAt(native.bikeAt(), bikeNames.length);
+const crashNames = namesAt(native.crashNames());
+const crashValues = numbersAt(native.crashAt(), crashNames.length);
 const YES_NO = new Set(['clutch', 'fuelCut', 'airborne', 'wheelieLimited', 'stoppieLimited', 'gripLimited', 'touchingRail']);
 const yesNo = bikeNames.map((name) => YES_NO.has(name));
 
@@ -65,6 +67,12 @@ export function writeBike(bike) {
 export function readBike(bike) {
   for (let i = 0; i < bikeNames.length; i++) bike[bikeNames[i]] = yesNo[i] ? bikeValues[i] !== 0 : bikeValues[i];
   return bike;
+}
+
+export function writeCrash(crash) { crashNames.forEach((name, i) => { crashValues[i] = crash[name]; }); }
+export function readCrash(crash) {
+  crashNames.forEach((name, i) => { crash[name] = crashValues[i]; });
+  return crash;
 }
 
 export function writeInput({ throttle, brake, steer = 0, pull = false, clutch = false }) {
