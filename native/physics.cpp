@@ -388,7 +388,10 @@ void stepBike(Bike& bike, const Input& input, const Config& cfg, double dt, doub
   if (bike.shiftTimer > 0) {
     bike.shiftTimer = most(0, bike.shiftTimer - dt);
   } else if (!clutch) {
-    const double pull = bike.rpm < cfg.redlineRpm ? throttle * lookUp(bike.rpm, cfg.torqueCurve) : 0;
+    // The rev limiter fades the power out around the redline. A plain on/off switch would flip
+    // every step while the back tyre spins, and shake the whole bike.
+    const double limiter = clamp((cfg.redlineRpm + 100 - bike.rpm) / 200, 0, 1);
+    const double pull = throttle * limiter * lookUp(bike.rpm, cfg.torqueCurve);
     const bool clutchClosed = wheelRpm > cfg.idleRpm;
     const double resistance = clutchClosed
       ? most(1 - throttle, overRev) * cfg.engineBrakeAtRedline * (bike.rpm / cfg.redlineRpm)
