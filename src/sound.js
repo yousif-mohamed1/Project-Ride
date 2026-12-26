@@ -39,7 +39,7 @@ async function loadRecording(context) {
     const sound = await context.decodeAudioData(await (await fetch('/sounds/engine.wav')).arrayBuffer());
     return { ...info, rate: sound.sampleRate, samples: sound.getChannelData(0).slice() };
   } catch {
-    console.info('No engine recording in the sounds folder: using the calculated engine.');
+    console.info('No engine recording in the sounds folder: using our own engine sound.');
     return null;
   }
 }
@@ -55,6 +55,7 @@ export function createSound(cfg, settings) {
   let muted = false;
   let paused = true;     // silent until Play is pressed
   let level = 0;
+  let recorded = 0;
   const setLevel = () => volume.gain.setTargetAtTime(muted ? 0 : level, context.currentTime, 0.02);
 
   const ready = Promise.all([
@@ -63,6 +64,7 @@ export function createSound(cfg, settings) {
   ]).then(([recording]) => {
     node = new AudioWorkletNode(context, 'bike-sound', { outputChannelCount: [2], processorOptions: { settings, recording } });
     node.connect(volume);
+    return Boolean(recording);
   }).catch((error) => console.error('No sound:', error));
 
   // Browsers only allow sound after the first key press, and it should stop when minimised.
@@ -73,16 +75,18 @@ export function createSound(cfg, settings) {
   context.suspend();
 
   return {
-    ready,               // resolves when the engine recording is loaded
+    ready,               // resolves when the sound is loaded: true if there is an engine recording
     // value: 0..1
     setVolume(value) { level = value; setLevel(); },
+    // Play the private recording instead of our own engine, if it is there.
+    useRecording(value) { recorded = value ? 1 : 0; },
     pause(value) {
       paused = value;
       if (paused) context.suspend(); else wake();
     },
     update(bike, input, helmet, wet, cars = []) {
       if (!node) return;
-      const state = { ...soundState(bike, input, cfg, helmet, wet), ...trafficSound(bike, cars) };
+      const state = { ...soundState(bike, input, cfg, helmet, wet), ...trafficSound(bike, cars), recorded };
       let bang = 0;
       if (bike.gear !== gear && bike.speed > 0) bang = bike.gear > gear ? 1 : 0.6;
       if (bike.fallen && !down) bang = 1;

@@ -119,3 +119,40 @@ test('the rev limiter is heard with the clutch in', () => {
   assert.equal(soundState({ ...bike, fuelCut: true }, { throttle: 1 }, cfg).cut, 1);
   assert.equal(soundState(bike, { throttle: 1 }, cfg).cut, 0);
 });
+
+test('our own engine pulls evenly from idle to the limiter, and never sounds like hiss', () => {
+  const synth = createSynth(RATE, { wind: 0, tyres: 0 });
+  const levels = []; let roughest = 0;
+  for (let rpm = 1300; rpm <= 14500; rpm += 100) {
+    synth.set({ rpm, load: 1, speed: 0 });
+    const piece = [];
+    for (let i = 0; i < 0.06 * RATE; i += 128) {
+      const left = new Float32Array(128);
+      synth.render(left, new Float32Array(128));
+      piece.push(...left);
+    }
+    levels.push(loudness(piece));
+    // Hiss changes much more from one sample to the next than an engine does (pure hiss: 1.4).
+    const change = loudness(piece.slice(1).map((value, i) => value - piece[i]));
+    roughest = Math.max(roughest, change / loudness(piece));
+  }
+  const running = levels.slice(4);
+  assert.ok(roughest < 0.3, `roughest ${roughest.toFixed(2)}`);
+  console.log(`own engine: loudness ${Math.min(...running).toFixed(3)} to ${Math.max(...running).toFixed(3)}, roughest ${roughest.toFixed(2)} of 1.4`);
+  assert.ok(Math.min(...running) > 0.04 && Math.max(...running) < 0.4);
+  for (let i = 1; i < running.length; i++) assert.ok(running[i] / running[i - 1] < 1.6 && running[i - 1] / running[i] < 1.6, 'no sudden jump in loudness');
+});
+
+test('closing the gas at high revs lets the supercharger chirp', () => {
+  // The chirp lives between 1,500 and 4,000 Hz: compare with an engine that never had boost.
+  const high = (steps) => {
+    const sound = play(steps, { wind: 0, tyres: 0 }).slice(-Math.round(0.15 * RATE));
+    let sum = 0;
+    for (let hz = 1700; hz < 3600; hz += 37) sum += note(sound, hz) ** 2;
+    return Math.sqrt(sum);
+  };
+  const boosted = high([[1, { rpm: 12000, load: 1, speed: 0 }], [0.18, { load: 0 }]]);
+  const never = high([[1, { rpm: 12000, load: 0, speed: 0 }], [0.18, { load: 0 }]]);
+  console.log(`chirp: ${(boosted / never).toFixed(1)} times louder than without boost`);
+  assert.ok(boosted > 1.5 * never);
+});

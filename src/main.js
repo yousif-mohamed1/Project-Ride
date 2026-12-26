@@ -37,6 +37,7 @@ function applyOptions() {
   scene.setWet(wet);
   scene.chooseCamera(options.camera);
   feel.cameraShake = options.shake === 'on' ? feelConfig.cameraShake : 0;
+  sound.useRecording(options.engine === 'recorded');
   sound.setVolume(options.volume / 100);
   label('road', options.road);
   label('camera', options.camera);
@@ -152,8 +153,8 @@ menu.loading(0.3, 'Building the road...');
 requestAnimationFrame((now) => {
   frame(now);
   menu.loading(0.7, 'Loading the engine sound...');
-  sound.ready.finally(() => {
+  sound.ready.then((hasRecording) => {
     menu.loading(1, 'Ready');
-    menu.ready();
+    menu.ready(hasRecording);
   });
 });

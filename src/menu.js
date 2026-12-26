@@ -4,7 +4,7 @@ const SAVED = 'moto-game-options';
 
 // What the player chose last time, or these the first time.
 export function loadOptions() {
-  const options = { road: 'dry', traffic: 'light', crashes: 'on', camera: 'Chase', shake: 'on', volume: 80 };
+  const options = { road: 'dry', traffic: 'light', crashes: 'on', camera: 'Chase', shake: 'on', engine: 'own', volume: 80 };
   try {
     const saved = JSON.parse(localStorage.getItem(SAVED));
     for (const key in options) if (typeof saved?.[key] === typeof options[key]) options[key] = saved[key];
@@ -24,7 +24,7 @@ export function createMenu(options, { onChange, onPlay, onPause, onRestart }) {
 
   // Show the current choices in the menu.
   function show() {
-    for (const key of ['road', 'traffic', 'crashes', 'camera', 'shake']) {
+    for (const key of ['road', 'traffic', 'crashes', 'camera', 'shake', 'engine']) {
       const choice = [...form.elements[key]].find((button) => button.value === options[key]);
       if (choice) choice.checked = true;
     }
@@ -72,7 +72,8 @@ export function createMenu(options, { onChange, onPlay, onPause, onRestart }) {
       $('loadingText').textContent = text;
     },
     // Everything is loaded: swap the loading screen for the menu.
-    ready() {
+    ready(hasRecording) {
+      $('engineChoice').hidden = !hasRecording;
       ready = true;
       $('loading').hidden = true;
       setOpen(true);

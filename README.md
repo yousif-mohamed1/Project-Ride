@@ -20,7 +20,7 @@ Night highway superbike game. Current stage: **bike physics and riding style mat
 | Esc | Menu: pause, road, camera, sound |
 | T | Road wet / dry |
 | M | Sound on / off |
-| R | Restart |
+| R | Restart, or get up after a crash |
 | F11 | Full screen |
 
 ## Files
@@ -40,7 +40,8 @@ Night highway superbike game. Current stage: **bike physics and riding style mat
 - `src/cars.js`: draws the cars, vans and trucks
 - `src/sparks.js`: sparks from scraping metal
 - `src/input.js`: keyboard
-- `src/synth.js`: makes the engine, wind and tyre sound
+- `src/engine.js`: our own engine sound: cylinders, pipes, air box and supercharger
+- `src/synth.js`: mixes the engine with wind, tyres and passing cars
 - `src/recording.js`: plays the recorded engine at any rpm
 - `src/sound.js`, `src/soundWorklet.js`: connect the bike to that sound
 - `src/scene.js`: puts the picture together
@@ -53,18 +54,18 @@ Night highway superbike game. Current stage: **bike physics and riding style mat
 - `src/dashboard.js`: speed, gear, rpm, records
 - `src/main.js`: the game loop
 
-## Engine recording
-`sounds/engine.wav` and `sounds/engine.json` are short clips of a real Ninja H2 from a YouTube video.
-They are for private use only and are not saved in git. Before sharing or selling the game, replace them
-or get permission. Without them the game uses a calculated engine sound.
-`sounds/cut_clips.py` shows how they were made.
+## Engine sound
+The engine sound is our own: `src/engine.js` calculates it, so it can be shared with the game.
+The menu can also play a recording of a real Ninja H2, if `sounds/engine.wav` and `sounds/engine.json` exist.
+Those clips come from a YouTube video, are for private use only, and are not saved in git. Remove the
+`sounds` folder before sharing or selling the game. `sounds/cut_clips.py` shows how they were made.
 
 ## Ideas
 1. [x] Straight-line speed
 2. [x] Leaning and steering
 3. [x] Road and cameras (low, helmet)
-4. [ ] Traffic
-5. [ ] Sound (done), music, crashes, near-miss score
+4. [x] Traffic and crashes
+5. [ ] Sound (done), music, near-miss score
 6. [ ] Realistic graphics and Cairo
 
 ## Where the physics comes from
@@ -79,6 +80,7 @@ or get permission. Without them the game uses a calculated engine sound.
 - Drivers who follow each other: Treiber and Kesting, "Traffic Flow Dynamics", chapter 11 (the Intelligent Driver Model). Lane changes use MOBIL, by the same authors
 - Leaned tyres hold less: Pacejka, "Tyre and Vehicle Dynamics", 2nd edition, table 11.1
 - What sliding and falling off feels like: Code, "A Twist of the Wrist"
+- How to build an engine sound: Farnell, "Designing Sound", the chapter about cars
 - Our own estimates: grip on wet asphalt (0.95), the speed where a motorcycle tyre floats (130 km/h), and how much water the front tyre clears (40%), the rider's strength (270 Nm), the fork's inertia, trail and front tyre stiffness (chosen to give the wobble in the book), and the small lift of the H2 (0.02)
 
 The PDFs stay in this folder but are not saved in git, because they are very large.
