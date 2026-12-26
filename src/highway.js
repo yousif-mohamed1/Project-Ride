@@ -222,7 +222,7 @@ function asphaltTexture() {
   return texture;
 }
 
-// Where water stands (dark = smooth and shiny), painted from the puddles in road.js.
+// Where water stands (dark = smooth and shiny), painted from the puddles in native/road.cpp.
 function puddleTexture(shadeFor) {
   const canvas = document.createElement('canvas');
   canvas.width = 256;                   // 16 m across

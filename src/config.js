@@ -104,7 +104,7 @@ export const bikeConfig = {
   corneringAssist: 0,     // part of each corner the bike leans for by itself (0 = none)
   straightenAssist: 0,    // how strongly it lines up with the road when you let go (0 = none)
 
-  // Tyres (see tyre.js). tyreGrip above is the most grip they have. The dry numbers follow the
+  // Tyres (see native/tyre.hpp). tyreGrip above is the most grip they have. The dry numbers follow the
   // curves for sport tyres in Bartolozzi 2021 and Sharp 2004.
   tyrePeakSlip: 0.13,     // slip where the grip is best
   tyreShape: 1.6,         // how quickly it fades after that (1 = never, 1.8 = suddenly)
