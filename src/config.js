@@ -36,6 +36,7 @@ export const bikeConfig = {
   redlineRpm: 14500,
   launchRpm: 7500,      // rpm held by slipping the clutch when starting in 1st gear
   engineBrakeAtRedline: 22, // Nm of resistance with the throttle closed
+  overRevBrake: 60,     // extra Nm when a low gear forces the engine past the redline
 
   // Clutch and free revving, measured on the Ninja H2 video
   revUp: 32000,         // rpm per second on full gas with the clutch in
@@ -92,12 +93,16 @@ export const bikeConfig = {
   corneringAssist: 0,     // part of each corner the bike leans for by itself (0 = none)
   straightenAssist: 0,    // how strongly it lines up with the road when you let go (0 = none)
 
-  // Slides: asking the tyres for more than they can give pushes the back wheel out sideways
-  slidePush: 14,          // how hard the back steps out (0 = never slides)
-  slideReturn: 6.5,       // how quickly it comes back when you ease off
-  slideDamping: 0.45,     // below 1 it wobbles a little as the tyre grips again
-  maxSlide: 9,            // degrees: on a dry road the bike's electronics hold it here
-  spinRevs: 0.12,         // how far the revs jump when the back wheel spins
+  // Tyres (see tyre.js). tyreGrip above is the most grip they have.
+  tyrePeakSlip: 0.08,     // slip where the grip is best
+  tyreShape: 1.35,        // how quickly it fades after that (1 = never, 1.6 = suddenly)
+  tractionSlip: 0.1,      // traction control lets the back tyre spin this much (1 = switched off)
+  leanSlip: 0.5,          // part of that still allowed at full lean (more = bigger slides)
+  engineBrakeSlip: 0.08,  // the slipper clutch lets it drag this much
+  wheelInertia: 0.7,      // kg m^2, the back wheel
+  catchSlide: 8,          // how well the rider catches a slide (0 = not at all)
+  maxSlide: 16,           // degrees: a rider never lets it go further
+  puddleGrip: 1,          // grip left in a puddle
 
   // Guard rails
   railDistance: 7.9,      // from the middle of the road
@@ -108,11 +113,16 @@ export const bikeConfig = {
 export const wetConfig = {
   ...bikeConfig,
   tyreGrip: 0.95,         // about two thirds of a dry road
+  tyrePeakSlip: 0.14,     // wet tyres slip more before they grip best...
+  tyreShape: 1.6,         // ...and let go more suddenly
+  tractionSlip: 0.13,
+  leanSlip: 1.4,          // more than 1: long slides you ride with the gas
+  catchSlide: 5,
+  engineBrakeSlip: 0.12,
+  maxSlide: 32,
+  puddleGrip: 0.72,
   maxLean: 40,
   maxLeanFast: 36,
   rollIn: 36,             // a rider is gentler in the rain
   rollFlip: 75,
-  slidePush: 20,
-  maxSlide: 24,
-  spinRevs: 0.3,
 };

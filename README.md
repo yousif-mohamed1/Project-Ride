@@ -14,7 +14,7 @@ Night highway superbike game. Current stage: **bike physics and riding style mat
 | Shift (held) | Half throttle or half brake |
 | Space (held) | Pull a wheelie, with the throttle open in a low gear |
 | F (held) | Clutch: rev the engine freely, let go to launch |
-| E / Q | Gear up / down |
+| E / Q | Gear up / down, as many times as you like |
 | C | Change camera: chase, low, helmet |
 | Esc | Menu: pause, road, camera, sound |
 | T | Road wet / dry |
@@ -25,6 +25,7 @@ Night highway superbike game. Current stage: **bike physics and riding style mat
 ## Files
 - `src/config.js`: the numbers to play with (mass, power, gears...)
 - `src/physics.js`: engine, gearbox, brakes, leaning, grip, suspension
+- `src/tyre.js`: how a tyre grips and lets go
 - `src/road.js`: the shape of the corners, the hills and the bumps
 - `src/menu.js`: loading screen, menu and options
 - `src/rain.js`: the rain

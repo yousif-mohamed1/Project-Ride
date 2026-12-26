@@ -2,7 +2,7 @@
 // so it never ends. x = right, z = backwards, and the origin is the middle of the
 // road next to the bike.
 import * as THREE from 'three';
-import { roadHeading, roadHeight } from './road.js';
+import { roadHeading, roadHeight, waterAt, WET_REPEAT } from './road.js';
 
 const GRID = 2;           // metres between road slices
 const BEHIND = 24;        // slices behind and ahead of the bike
@@ -50,7 +50,8 @@ export function createHighway(maxAnisotropy) {
     blending: THREE.AdditiveBlending, depthWrite: false,
   }), [0.25, 1], LAMP_EVERY));
   // On a wet road: long mirror images of the lamps.
-  const puddles = puddleTexture();
+  const puddles = puddleTexture((water) => 176 - 144 * water);     // how rough: water is smooth
+  const shine = puddleTexture((water) => 255 * water);              // where the sky is mirrored
   const mirrorPaint = new THREE.MeshBasicMaterial({
     map: pools, color: 0xffc070, transparent: true, opacity: 0.55,
     blending: THREE.AdditiveBlending, depthWrite: false,
@@ -147,7 +148,8 @@ export function createHighway(maxAnisotropy) {
   function update(distance) {
     layOut(distance);
     // The puddles are bigger than one slice, so they need the real distance too.
-    puddles.offset.y = (slices[0].number % 4) / 4;
+    puddles.offset.y = (slices[0].number * GRID % WET_REPEAT) / WET_REPEAT;
+    shine.offset.y = puddles.offset.y;
     pools.offset.y = (slices[0].number % LAMP_EVERY) / LAMP_EVERY + 0.5;
 
     // The ground lies below the lowest piece of road in sight.
@@ -195,6 +197,8 @@ export function createHighway(maxAnisotropy) {
     tarmac.roughness = wet ? 0.6 : 0.85;
     tarmac.color.setScalar(wet ? 0.3 : 1);
     tarmac.roughnessMap = wet ? puddles : null;
+    tarmac.emissiveMap = wet ? shine : null;
+    tarmac.emissive.setHex(wet ? 0x33456b : 0x000000);
     tarmac.needsUpdate = true;
     for (const mirror of mirrors) mirror.mesh.visible = wet;
   }
@@ -218,29 +222,25 @@ function asphaltTexture() {
   return texture;
 }
 
-// Where water stands (dark = smooth and shiny) and where the road shows through.
-function puddleTexture() {
-  const size = 256;
+// Where water stands (dark = smooth and shiny), painted from the puddles in road.js.
+function puddleTexture(shadeFor) {
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = size;
+  canvas.width = 256;                   // 16 m across
+  canvas.height = 1024;                 // WET_REPEAT metres along
   const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#b0b0b0';
-  ctx.fillRect(0, 0, size, size);
-  for (let i = 0; i < 26; i++) {
-    const x = Math.random() * size; const y = Math.random() * size; const r = 14 + Math.random() * 36;
-    // Drawn again on every side, so the edges of the picture join up.
-    for (const dx of [-size, 0, size]) for (const dy of [-size, 0, size]) {
-      const spot = ctx.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r);
-      spot.addColorStop(0, '#202020');
-      spot.addColorStop(0.6, '#303030');
-      spot.addColorStop(1, '#30303000');
-      ctx.fillStyle = spot;
-      ctx.fillRect(x + dx - r, y + dy - r, 2 * r, 2 * r);
+  const image = ctx.createImageData(canvas.width, canvas.height);
+  for (let row = 0; row < canvas.height; row++) {
+    for (let column = 0; column < canvas.width; column++) {
+      const along = (1 - (row + 0.5) / canvas.height) * WET_REPEAT;
+      const water = waterAt(along, (column + 0.5) / canvas.width * 16 - 8);
+      const shade = shadeFor(water);
+      image.data.set([shade, shade, shade, 255], 4 * (row * canvas.width + column));
     }
   }
+  ctx.putImageData(image, 0, 0);
   const texture = new THREE.CanvasTexture(canvas);
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.repeat.set(0.25, 0.25);
+  texture.repeat.set(1 / 8, GRID / WET_REPEAT);
   return texture;
 }
 

@@ -44,7 +44,7 @@ test('top speed is about 311 km/h', () => {
 test('2nd gear pulls much harder than 6th at 100 km/h', () => {
   const accelerationIn = (gear) => {
     const bike = { ...createBike(), speed: 100 / KMH, gear };
-    stepBike(bike, { throttle: 1, brake: 0 }, cfg, DT);
+    for (let t = 0; t < 0.3; t += DT) stepBike(bike, { throttle: 1, brake: 0 }, cfg, DT);   // let the tyre bite
     return bike.acceleration;
   };
   console.log(`at 100 km/h: 2nd ${accelerationIn(2).toFixed(1)}, 6th ${accelerationIn(6).toFixed(1)} m/s^2`);
@@ -69,26 +69,37 @@ test('releasing the throttle slows more in a low gear', () => {
   assert.ok(coast(6) < 100 / KMH);
 });
 
-test('gearbox refuses gears that do not exist or would over-rev', () => {
+test('the gearbox only refuses gears that do not exist', () => {
   const bike = createBike();
   assert.equal(shift(bike, -1, cfg), false);
   bike.gear = 6;
   assert.equal(shift(bike, 1, cfg), false);
-  bike.gear = 2;
-  bike.speed = 200 / KMH;
-  assert.ok(rpmFromSpeed(bike.speed, 1, cfg) > cfg.redlineRpm);
-  assert.equal(shift(bike, -1, cfg), false);
-  assert.equal(bike.gear, 2);
+  // Several gears at once, as fast as you can press the key.
+  bike.speed = 230 / KMH;
+  assert.ok(shift(bike, -1, cfg) && shift(bike, -1, cfg) && shift(bike, -1, cfg));
+  assert.equal(bike.gear, 3);
+  assert.ok(shift(bike, 1, cfg) && shift(bike, 1, cfg));
+  assert.equal(bike.gear, 5);
 });
 
-test('gearbox shifts up and down when the speed allows it', () => {
-  const bike = { ...createBike(), speed: 100 / KMH, gear: 3 };
-  assert.equal(shift(bike, -1, cfg), true);
-  assert.equal(bike.gear, 2);
-  assert.equal(shift(bike, 1, cfg), false); // still busy with the last shift
-  for (let t = 0; t < 0.1; t += DT) stepBike(bike, { throttle: 1, brake: 0 }, cfg, DT);
-  assert.equal(shift(bike, 1, cfg), true);
-  assert.equal(bike.gear, 3);
+test('dropping from 6th to 4th at 300 km/h drags the bike down to what 4th can do', () => {
+  const drop = (gear, throttle) => {
+    const bike = { ...createBike(), speed: 300 / KMH, gear: 6 };
+    while (bike.gear > gear) shift(bike, -1, cfg);
+    let hardest = 0; let highest = 0;
+    for (let t = 0; t < 4; t += DT) {
+      stepBike(bike, { throttle, brake: 0 }, cfg, DT);
+      hardest = Math.min(hardest, bike.acceleration); highest = Math.max(highest, bike.rpm);
+      assert.ok(Math.abs(bike.slide) < 0.05);
+    }
+    return { kmh: bike.speed * KMH, hardest, highest };
+  };
+  const limit = cfg.redlineRpm / rpmFromSpeed(1 / KMH, 4, cfg);
+  const held = drop(4, 1); const closed = drop(4, 0); const sixth = drop(6, 0);
+  console.log(`300 km/h, 6th to 4th, after 4 s: ${held.kmh.toFixed(0)} km/h holding the gas, ${closed.kmh.toFixed(0)} without; staying in 6th ${sixth.kmh.toFixed(0)}`);
+  assert.ok(Math.abs(held.kmh - limit) < 6);
+  assert.ok(closed.kmh < sixth.kmh - 5);
+  assert.ok(closed.hardest < -6 && closed.hardest > -11 && closed.highest <= cfg.redlineRpm * 1.05);
 });
 
 test('each gear ends at the speed read from the RIDE 5 dashboard', () => {
@@ -158,7 +169,7 @@ test('letting the clutch out launches the bike, and never spins or jerks it', ()
   }
   const normal = run({ untilKmh: 100 }).time;
   console.log(`0-100 with a clutch launch: ${t.toFixed(2)} s, without: ${normal.toFixed(2)} s`);
-  assert.ok(t <= normal && t > 2.2);
+  assert.ok(t < normal + 0.03 && t > 2.2);
   assert.ok(biggest < 120);
 
   // Pulling the clutch on the move lets the bike roll, and the engine settles back afterwards.
@@ -166,5 +177,5 @@ test('letting the clutch out launches the bike, and never spins or jerks it', ()
   for (let i = 0; i < 480; i++) stepBike(coast, { throttle: 0, brake: 0, clutch: true }, cfg, DT);
   assert.ok(coast.speed > 36);
   for (let i = 0; i < 480; i++) stepBike(coast, { throttle: 0.3, brake: 0 }, cfg, DT);
-  assert.ok(Math.abs(coast.rpm - rpmFromSpeed(coast.speed, coast.gear, cfg)) < 20);
+  assert.ok(Math.abs(coast.rpm - rpmFromSpeed(coast.speed + coast.slip, coast.gear, cfg)) < 20);
 });

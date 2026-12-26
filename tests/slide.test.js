@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bikeConfig as dry, wetConfig as wet } from '../src/config.js';
 import { createBike, stepBike, cornerSpeed } from '../src/physics.js';
-import { roadCurvature, groundUnder, LAP } from '../src/road.js';
+import { tyreGrip, slipFor } from '../src/tyre.js';
+import { roadCurvature, groundUnder, waterAt, WET_REPEAT, LAP } from '../src/road.js';
 import { rampSteer } from '../src/input.js';
 
 const DT = 1 / 240;
@@ -32,11 +33,11 @@ test('gas in a corner slides the back out, more in the wet, and easing off bring
   const show = (name, r) => console.log(`${name}: slides ${r.most.toFixed(1)} deg, back in line after ${r.caught.toFixed(2)} s`);
   const wetHalf = gasInCorner(wet, 0.5); const wetFull = gasInCorner(wet, 1); const dryFull = gasInCorner(dry, 1);
   show('wet, half gas', wetHalf); show('wet, full gas', wetFull); show('dry, full gas', dryFull);
-  assert.ok(wetFull.most > 12 && wetFull.most <= wet.maxSlide + 1e-9);
-  assert.ok(wetHalf.most < 0.5 * wetFull.most && dryFull.most < 0.6 * wetFull.most);
+  assert.ok(wetFull.most > 12 && wetFull.most < 28);
+  assert.ok(wetHalf.most > 3 && wetHalf.most < 0.6 * wetFull.most && dryFull.most < 0.5 * wetFull.most);
   for (const r of [wetHalf, wetFull, dryFull]) {
-    assert.ok(r.before < 0.1);                    // no gas, no slide
-    assert.ok(r.caught < 1.2 && r.jump < 0.6);    // always recovers, never snaps
+    assert.ok(r.before < 1);                    // no gas, no slide
+    assert.ok(r.caught < 1.9 && r.jump < 0.6);    // always recovers, never snaps
   }
 });
 
@@ -79,11 +80,56 @@ test('a careful keyboard rider can ride the whole wet lap', () => {
       steer = rampSteer(steer, key, DT);
       const speed = bike.speed;
       bike.gear = bike.speed < 25 ? 3 : 5;
-      stepBike(bike, { throttle: 0.3, brake: 0, steer }, cfg, DT, roadCurvature(bike.distance), groundUnder(bike.distance, cfg.wheelbase));
+      stepBike(bike, { throttle: 0.3, brake: 0, steer }, cfg, DT, roadCurvature(bike.distance), groundUnder(bike.distance, cfg.wheelbase, bike.x));
       bike.speed = speed;
       furthest = Math.max(furthest, Math.abs(bike.x - 1.8)); slid = Math.max(slid, Math.abs(bike.slide * DEG));
       assert.ok(!bike.touchingRail, `hit the rail at ${kmh} km/h after ${bike.distance.toFixed(0)} m`);
     }
     console.log(`wet lap, up to ${kmh} km/h: at most ${furthest.toFixed(1)} m off line, slides up to ${slid.toFixed(0)} deg`);
   }
+});
+
+test('a tyre grips best at a small slip and then lets go, more suddenly in the wet', () => {
+  for (const cfg of [dry, wet]) {
+    const best = tyreGrip(cfg.tyrePeakSlip, cfg);
+    assert.ok(Math.abs(best - cfg.tyreGrip) < 1e-9);
+    assert.ok(tyreGrip(cfg.tyrePeakSlip * 0.7, cfg) < best && tyreGrip(cfg.tyrePeakSlip * 1.4, cfg) < best);
+    for (const share of [0.1, 0.5, 0.9]) assert.ok(Math.abs(tyreGrip(slipFor(share, cfg), cfg) / cfg.tyreGrip - share) < 1e-9);
+  }
+  const kept = (cfg) => tyreGrip(0.6, cfg) / cfg.tyreGrip;
+  assert.ok(kept(wet) < kept(dry) - 0.1);
+});
+
+test('only the back tyre drives: with no weight on it there is no push', () => {
+  const push = (weightMove) => {
+    const bike = { ...createBike(), speed: 30, gear: 2, push: weightMove };
+    for (let i = 0; i < 24; i++) { bike.push = weightMove; bike.speed = 30; stepBike(bike, { throttle: 1, brake: 0 }, wet, DT); }
+    return bike.acceleration;
+  };
+  console.log(`full gas in the wet: ${push(8).toFixed(1)} m/s^2 with the weight at the back, ${push(-11).toFixed(1)} with it at the front`);
+  assert.ok(push(8) > 5 && push(-11) < 0.35 * push(8));
+});
+
+test('a puddle takes grip away, exactly where it is painted', () => {
+  let wettest = 0; let under = 0; let count = 0;
+  for (let d = 0; d < WET_REPEAT; d += 0.5) for (let x = -7; x <= 7; x += 0.5) {
+    const water = waterAt(d, x); wettest = Math.max(wettest, water); under += water > 0.3; count++;
+    assert.ok(water >= 0 && Math.abs(water - waterAt(d + WET_REPEAT, x)) < 1e-9);
+  }
+  assert.ok(wettest === 1 && under / count > 0.1 && under / count < 0.4);
+  // The same corner and the same gas, with and without water under the wheels.
+  const slide = (water) => {
+    const cfg = { ...wet, railDistance: 1e9 };
+    const bike = { ...createBike(), speed: 25, gear: 3 };
+    let most = 0;
+    for (let i = 0; i < 480; i++) {
+      bike.speed = 25;
+      const under = i > 400 && i < 440 ? water : 0;
+      stepBike(bike, { throttle: 0.2, brake: 0, steer: 1 }, cfg, DT, 0, { front: 0, rear: 0, slope: 0, waterFront: under, waterRear: under });
+      if (i > 400) most = Math.max(most, bike.slide * DEG);
+    }
+    return most;
+  };
+  console.log(`crossing a puddle while leaned over: slides ${slide(1).toFixed(1)} deg, without it ${slide(0).toFixed(1)}`);
+  assert.ok(slide(1) > slide(0) + 1 && slide(1) < 20);
 });

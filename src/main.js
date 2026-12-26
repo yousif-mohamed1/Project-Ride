@@ -66,7 +66,7 @@ function frame(now) {
   while (waiting >= STEP) {
     input.update(STEP);
     previous = { ...bike };
-    stepBike(bike, input, cfg, STEP, roadCurvature(bike.distance), groundUnder(bike.distance, cfg.wheelbase));
+    stepBike(bike, input, cfg, STEP, roadCurvature(bike.distance), groundUnder(bike.distance, cfg.wheelbase, bike.x));
     dashboard.record(bike, STEP);
     waiting -= STEP;
   }

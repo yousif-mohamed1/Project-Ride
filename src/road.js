@@ -124,11 +124,33 @@ export function roadHeight(distance) {
   return height;
 }
 
+// Puddles, only used when it rains: [distance (m), x (m), length (m), width (m)]. The pattern
+// repeats every 96 m. The picture of the wet road is painted from this same list, so what
+// looks slippery really is.
+export const WET_REPEAT = 96;
+export const PUDDLES = [
+  [6, 4.5, 9, 3], [15, -5, 12, 3.5], [24, 0.5, 7, 2.2], [33, 6, 12, 2.4], [40, -2.6, 8, 3],
+  [51, 2.6, 10, 2.6], [58, -6, 14, 2.6], [67, 5.4, 8, 3], [73, -1, 10, 2], [82, -4.4, 9, 3], [87, 2.2, 7, 2.6],
+];
+
+// 0 = damp road, 1 = the middle of a puddle.
+export function waterAt(distance, x) {
+  const d = ((distance % WET_REPEAT) + WET_REPEAT) % WET_REPEAT;
+  let water = 0;
+  for (const [at, side, length, width] of PUDDLES) {
+    const away = Math.hypot((d - at) / (length / 2), (x - side) / (width / 2));
+    water = Math.max(water, Math.min(1, 2.5 * (1 - away)));
+  }
+  return water;
+}
+
 // What the physics needs to know about the road under the bike.
-export function groundUnder(distance, wheelbase) {
+export function groundUnder(distance, wheelbase, x = 0) {
   return {
     front: roadHeight(distance + wheelbase / 2),
     rear: roadHeight(distance - wheelbase / 2),
     slope: roadSlope(distance),
+    waterFront: waterAt(distance + wheelbase / 2, x),
+    waterRear: waterAt(distance - wheelbase / 2, x),
   };
 }
