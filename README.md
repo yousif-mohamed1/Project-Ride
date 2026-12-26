@@ -56,3 +56,14 @@ or get permission. Without them the game uses a calculated engine sound.
 4. [ ] Traffic
 5. [ ] Sound (done), music, crashes, near-miss score
 6. [ ] Realistic graphics and Cairo
+
+## Where the physics comes from
+
+- Dry tyres: Bartolozzi, Savino and Pierini (2021), "Novel high-fidelity tyre model for motorcycles"; Sharp, Evangelou and Limebeer (2004), "Advances in the Modelling of Motorcycle Dynamics"
+- Wet tyres: Klinger and others (2024), "Towards Friction Potential Estimation for Motorcycles" (AVEC 2024, page 550)
+- Puddles: Montini and others (2024), "Development and Experimental Assessment of a Control Logic for Hydroplaning Prevention" (AVEC 2024, page 293)
+- Tyres need a short distance to build grip: Sharp 2004; Puscul and others (AVEC 2024, page 968)
+- Engine braking: O'Kane (2018), "High Fidelity Modelling of Motorcycle Dynamics", measured on a Honda CBR600RR and scaled up by us
+- Our own estimates: grip on wet asphalt (0.95), the speed where a motorcycle tyre floats (130 km/h), and how much water the front tyre clears (40%)
+
+The PDFs stay in this folder but are not saved in git, because they are very large.

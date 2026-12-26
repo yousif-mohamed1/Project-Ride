@@ -28,14 +28,15 @@ export const bikeConfig = {
   rollingResistance: 0.015,
 
   // Engine: [rpm, torque at full throttle]. Values in between are interpolated.
+  // The peak is 228 hp, like the 2024 Kawasaki Ninja H2 (170 kW).
   torqueCurve: [
-    [1000, 50], [2000, 66], [4000, 86], [6000, 99], [8000, 111],
-    [10000, 122], [11000, 124], [12000, 122], [13000, 119], [13500, 117], [14500, 103],
+    [1000, 51], [2000, 68], [4000, 88], [6000, 102], [8000, 114],
+    [10000, 125], [11000, 127], [12000, 125], [13000, 122], [13500, 120], [14500, 106],
   ],
   idleRpm: 1300,
   redlineRpm: 14500,
   launchRpm: 7500,      // rpm held by slipping the clutch when starting in 1st gear
-  engineBrakeAtRedline: 22, // Nm of resistance with the throttle closed
+  engineBrakeAtRedline: 35, // Nm with the throttle closed. A CBR600RR measured 21; this engine is bigger
   overRevBrake: 60,     // extra Nm when a low gear forces the engine past the redline
 
   // Clutch and free revving, measured on the Ninja H2 video
@@ -50,7 +51,7 @@ export const bikeConfig = {
   gears: [2.6, 1.996, 1.628, 1.375, 1.202, 1.06],
   primaryRatio: 1.634,
   finalRatio: 3.128,
-  drivetrainEfficiency: 0.92,
+  drivetrainEfficiency: 0.95,   // chain and gears; the tyre's own loss comes from its slip
   shiftTime: 0.08,      // engine cut during a shift
 
   // Brakes
@@ -68,7 +69,7 @@ export const bikeConfig = {
   wheelieSpeed: 5,      // how quickly the front wheel rises and drops
 
   // Leaning
-  tyreGrip: 1.45,         // total grip, shared between cornering, braking and power
+  tyreGrip: 1.4,          // total grip, shared between cornering, braking and power
   maxLean: 52,            // degrees, up to about 200 km/h
   maxLeanFast: 46,        // degrees at 300 km/h
   rollHeight: 0.9,        // how hard the bike is to tip over (bigger = lazier)
@@ -93,16 +94,19 @@ export const bikeConfig = {
   corneringAssist: 0,     // part of each corner the bike leans for by itself (0 = none)
   straightenAssist: 0,    // how strongly it lines up with the road when you let go (0 = none)
 
-  // Tyres (see tyre.js). tyreGrip above is the most grip they have.
-  tyrePeakSlip: 0.08,     // slip where the grip is best
-  tyreShape: 1.35,        // how quickly it fades after that (1 = never, 1.6 = suddenly)
-  tractionSlip: 0.1,      // traction control lets the back tyre spin this much (1 = switched off)
+  // Tyres (see tyre.js). tyreGrip above is the most grip they have. The dry numbers follow the
+  // curves for sport tyres in Bartolozzi 2021 and Sharp 2004.
+  tyrePeakSlip: 0.13,     // slip where the grip is best
+  tyreShape: 1.6,         // how quickly it fades after that (1 = never, 1.8 = suddenly)
+  tyreBend: 0.2,          // metres the tyre rolls before a slide is felt
+  tractionSlip: 0.12,     // traction control lets the back tyre spin this much (1 = switched off)
   leanSlip: 0.5,          // part of that still allowed at full lean (more = bigger slides)
   engineBrakeSlip: 0.08,  // the slipper clutch lets it drag this much
   wheelInertia: 0.7,      // kg m^2, the back wheel
   catchSlide: 8,          // how well the rider catches a slide (0 = not at all)
   maxSlide: 16,           // degrees: a rider never lets it go further
-  puddleGrip: 1,          // grip left in a puddle
+  puddleGrip: [[0, 1]],   // [km/h, grip left in a puddle]
+  waterCleared: 0.4,      // part of the water the front tyre clears for the back one
 
   // Guard rails
   railDistance: 7.9,      // from the middle of the road
@@ -113,14 +117,18 @@ export const bikeConfig = {
 export const wetConfig = {
   ...bikeConfig,
   tyreGrip: 0.95,         // about two thirds of a dry road
-  tyrePeakSlip: 0.14,     // wet tyres slip more before they grip best...
-  tyreShape: 1.6,         // ...and let go more suddenly
+  // Measured on a real motorcycle (Klinger 2024): a wet tyre bites as fast as a dry one, but
+  // runs out of grip at less slip. After that it fades slowly.
+  tyrePeakSlip: 0.1,
+  tyreShape: 1.5,
   tractionSlip: 0.13,
   leanSlip: 1.4,          // more than 1: long slides you ride with the gas
-  catchSlide: 5,
-  engineBrakeSlip: 0.12,
+  catchSlide: 6,
+  engineBrakeSlip: 0.04,  // the clutch opens early, or closing the gas would keep a slide going
   maxSlide: 32,
-  puddleGrip: 0.72,
+  // The shape is from Montini 2024. That was a car tyre, which floated at 97 km/h. 130 for a
+  // narrow, round motorcycle tyre is our estimate.
+  puddleGrip: [[0, 1], [58, 1], [80, 0.95], [100, 0.9], [107, 0.76], [122, 0.5], [130, 0.25]],
   maxLean: 40,
   maxLeanFast: 36,
   rollIn: 36,             // a rider is gentler in the rain

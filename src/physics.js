@@ -36,6 +36,7 @@ export function createBike() {
     slide: 0,         // radians the back wheel has stepped out, positive = nose turned right
     slideRate: 0,
     slip: 0,          // m/s the back tyre turns faster than the road (minus = it drags)
+    bend: 0,          // how far the back tyre's rubber is bent sideways, as slip
     traction: 1,      // 0..1, engine power that traction control lets through
     push: 0,          // m/s^2, smoothed acceleration that moves the weight between the wheels
     wheelie: 0,       // radians the front wheel is in the air
@@ -189,7 +190,7 @@ function stepWheelie(bike, push, pull, brake, cfg, dt) {
     const upright = clamp(1 - Math.abs(bike.lean) / (35 * RAD), 0, 1);
     const moving = clamp((bike.speed * 3.6 - 20) / 30, 0, 1);
     target = pull
-      ? cfg.maxWheelie * moving * clamp((push - 0.6) / 0.3, 0, 1)
+      ? cfg.maxWheelie * moving * clamp((push - 0.7) / 0.2, 0, 1)
       // Over a fast crest the front floats higher.
       : cfg.frontLift * clamp((push - 1) / 0.3, 0, 1) * (1 + 2 * clamp(1 - bike.load, 0, 1));
     target *= upright * RAD;
@@ -265,7 +266,10 @@ function stepBackTyre(bike, throttle, engineForce, brakeForce, load, wet, linked
   // 2. How far the rubber is slipping, forwards and sideways together.
   const forwards = bike.slip / speed;
   const leaning = Math.sign(turning) * slipFor(share, cfg);         // the slip a steady corner needs
-  const across = leaning + bike.slide + cfg.wheelbase * bike.slideRate / Math.max(speed, 6);
+  // Leaning grips at once. A slide first has to bend the rubber, which takes a short distance.
+  const stepped = bike.slide + cfg.wheelbase * bike.slideRate / Math.max(speed, 6);
+  bike.bend += (stepped - bike.bend) * (1 - Math.exp(-speed * dt / cfg.tyreBend));
+  const across = leaning + bike.bend;
   const total = Math.hypot(forwards, across, 1e-4);
   const force = load * wet * tyreGrip(total, cfg) / total;          // newtons for each unit of slip
 
@@ -301,10 +305,13 @@ export function stepBike(bike, input, cfg, dt, curvature = 0, ground = FLAT) {
   const pressing = Math.max(weight * bike.load, 1);
   const frontShare = cfg.cgToRear / cfg.wheelbase;
   bike.push += (bike.acceleration - bike.push) * (1 - Math.exp(-dt / 0.03));
-  const moved = cfg.mass * bike.push * cfg.cgHeight / cfg.wheelbase;
+  const wind = 0.5 * cfg.airDensity * cfg.dragArea * bike.speed ** 2;   // pushes on the rider, high up
+  const moved = (cfg.mass * bike.push + wind) * cfg.cgHeight / cfg.wheelbase;
   const rearLoad = clamp(pressing * (1 - frontShare) + moved, 0.03 * pressing, pressing);
   const frontLoad = pressing - rearLoad;
-  const puddle = (water = 0) => 1 - (1 - cfg.puddleGrip) * water;
+  // Water: the faster you hit a puddle, the less time it has to get out of the way, until the
+  // tyre floats on it. The front tyre clears part of the water for the back one.
+  const puddle = (water = 0) => 1 - (1 - lookUp(bike.speed * 3.6, cfg.puddleGrip)) * water;
   const frontGrip = cfg.tyreGrip * puddle(ground.waterFront);
 
   // 1. Engine speed. In 1st gear the clutch slips so we can pull away.
@@ -360,7 +367,7 @@ export function stepBike(bike, input, cfg, dt, curvature = 0, ground = FLAT) {
   const wheelieForce = pressing * cfg.cgToRear / cfg.cgHeight;
   const engineForce = torque * totalRatio(bike.gear, cfg) * cfg.drivetrainEfficiency / cfg.wheelRadius;
   const back = stepBackTyre(bike, throttle, Math.min(engineForce, wheelieForce), rearBrake, rearLoad,
-    puddle(ground.waterRear), !clutch && bike.shiftTimer === 0, cfg, dt);
+    puddle((1 - cfg.waterCleared) * (ground.waterRear ?? 0)), !clutch && bike.shiftTimer === 0, cfg, dt);
   stepWheelie(bike, engineForce * bike.traction / wheelieForce, pull, brake, cfg, dt);
 
   bike.wheelieLimited = engineForce > wheelieForce && bike.traction > 0.9;
@@ -380,7 +387,7 @@ export function stepBike(bike, input, cfg, dt, curvature = 0, ground = FLAT) {
   bike.sideways = sideways;
 
   // 5. Air drag grows with speed squared.
-  const drag = 0.5 * cfg.airDensity * cfg.dragArea * bike.speed ** 2;
+  const drag = wind;
   const rolling = pressing * cfg.rollingResistance;
   const hill = weight * ground.slope;            // gravity pulls back uphill, and helps downhill
 

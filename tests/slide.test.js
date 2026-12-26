@@ -89,15 +89,19 @@ test('a careful keyboard rider can ride the whole wet lap', () => {
   }
 });
 
-test('a tyre grips best at a small slip and then lets go, more suddenly in the wet', () => {
+test('a tyre grips best at a small slip and then lets go; a wet one bites as fast but runs out sooner', () => {
   for (const cfg of [dry, wet]) {
     const best = tyreGrip(cfg.tyrePeakSlip, cfg);
     assert.ok(Math.abs(best - cfg.tyreGrip) < 1e-9);
     assert.ok(tyreGrip(cfg.tyrePeakSlip * 0.7, cfg) < best && tyreGrip(cfg.tyrePeakSlip * 1.4, cfg) < best);
     for (const share of [0.1, 0.5, 0.9]) assert.ok(Math.abs(tyreGrip(slipFor(share, cfg), cfg) / cfg.tyreGrip - share) < 1e-9);
   }
-  const kept = (cfg) => tyreGrip(0.6, cfg) / cfg.tyreGrip;
-  assert.ok(kept(wet) < kept(dry) - 0.1);
+  const bite = (cfg) => tyreGrip(0.005, cfg) / 0.005;
+  assert.ok(Math.abs(bite(wet) / bite(dry) - 1) < 0.1 && wet.tyrePeakSlip < dry.tyrePeakSlip);
+  // Points read from figure 4 of Bartolozzi 2021, a sport tyre on a dry road.
+  for (const [slip, grip] of [[0.025, 0.6], [0.05, 1.0], [0.075, 1.25], [0.1, 1.37], [0.12, 1.4], [0.17, 1.37]]) {
+    assert.ok(Math.abs(tyreGrip(slip, dry) - grip) < 0.04, `slip ${slip}`);
+  }
 });
 
 test('only the back tyre drives: with no weight on it there is no push', () => {
@@ -110,7 +114,7 @@ test('only the back tyre drives: with no weight on it there is no push', () => {
   assert.ok(push(8) > 5 && push(-11) < 0.35 * push(8));
 });
 
-test('a puddle takes grip away, exactly where it is painted', () => {
+test('a puddle takes grip away where it is painted, and much more at speed', () => {
   let wettest = 0; let under = 0; let count = 0;
   for (let d = 0; d < WET_REPEAT; d += 0.5) for (let x = -7; x <= 7; x += 0.5) {
     const water = waterAt(d, x); wettest = Math.max(wettest, water); under += water > 0.3; count++;
@@ -118,18 +122,29 @@ test('a puddle takes grip away, exactly where it is painted', () => {
   }
   assert.ok(wettest === 1 && under / count > 0.1 && under / count < 0.4);
   // The same corner and the same gas, with and without water under the wheels.
-  const slide = (water) => {
+  const slide = (water, kmh) => {
     const cfg = { ...wet, railDistance: 1e9 };
-    const bike = { ...createBike(), speed: 25, gear: 3 };
+    const bike = { ...createBike(), speed: kmh / 3.6, gear: 4 };
     let most = 0;
     for (let i = 0; i < 480; i++) {
-      bike.speed = 25;
+      bike.speed = kmh / 3.6;
       const under = i > 400 && i < 440 ? water : 0;
       stepBike(bike, { throttle: 0.2, brake: 0, steer: 1 }, cfg, DT, 0, { front: 0, rear: 0, slope: 0, waterFront: under, waterRear: under });
       if (i > 400) most = Math.max(most, bike.slide * DEG);
     }
     return most;
   };
-  console.log(`crossing a puddle while leaned over: slides ${slide(1).toFixed(1)} deg, without it ${slide(0).toFixed(1)}`);
-  assert.ok(slide(1) > slide(0) + 1 && slide(1) < 20);
+  console.log(`crossing a puddle while leaned over: slides ${slide(1, 60).toFixed(1)} deg at 60 km/h, ${slide(1, 130).toFixed(1)} at 130, without it ${slide(0, 130).toFixed(1)}`);
+  assert.ok(slide(1, 60) < 1 && slide(0, 130) < 1);
+  assert.ok(slide(1, 130) > 3 && slide(1, 130) < 25);
+});
+
+test('the wind moves weight from the front tyre to the back one', () => {
+  // Same acceleration (none), different wind: more weight at the back lets it brake harder.
+  const drag = (dragArea) => {
+    const bike = { ...createBike(), speed: 80, gear: 2 };
+    for (let i = 0; i < 120; i++) { bike.speed = 80; bike.push = 0; stepBike(bike, { throttle: 0, brake: 0 }, { ...wet, dragArea, engineBrakeSlip: 1 }, DT); }
+    return -bike.acceleration * wet.mass - 0.5 * wet.airDensity * dragArea * 80 ** 2;
+  };
+  assert.ok(drag(0.375) > drag(0) + 100);
 });
