@@ -1,6 +1,6 @@
 # Moto Game
 
-Night highway superbike game. Current stage: **bike physics and riding style matched to RIDE 5**. It runs in its own desktop window.
+Night highway superbike game. Current stage: **real bike physics, crashes, traffic and our own engine sound**. It runs in its own desktop window.
 
 - Play: double-click `start.bat` (or run `npm start`). Close its window to stop.
 - Test the physics: `npm test`
@@ -49,6 +49,7 @@ Night highway superbike game. Current stage: **bike physics and riding style mat
 - `src/rider.js`: the rider's body
 - `src/cameras.js`: the three views and camera shake
 - `src/motionBlur.js`: blur at speed
+- `src/glare.js`: the glow of bright lamps, and the final picture
 - `src/highway.js`: draws the road and lamps
 - `electron/main.js`: the desktop window
 - `src/dashboard.js`: speed, gear, rpm, records
@@ -81,6 +82,7 @@ Those clips come from a YouTube video, are for private use only, and are not sav
 - Leaned tyres hold less: Pacejka, "Tyre and Vehicle Dynamics", 2nd edition, table 11.1
 - What sliding and falling off feels like: Code, "A Twist of the Wrist"
 - How to build an engine sound: Farnell, "Designing Sound", the chapter about cars
+- Glare and fog: Akenine-Möller, Haines and Hoffman, "Real-Time Rendering", 3rd edition
 - Our own estimates: grip on wet asphalt (0.95), the speed where a motorcycle tyre floats (130 km/h), and how much water the front tyre clears (40%), the rider's strength (270 Nm), the fork's inertia, trail and front tyre stiffness (chosen to give the wobble in the book), and the small lift of the H2 (0.02)
 
 The PDFs stay in this folder but are not saved in git, because they are very large.

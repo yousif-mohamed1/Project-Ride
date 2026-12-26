@@ -45,8 +45,6 @@ export function createMotionBlur(renderer, strength) {
           total += texture2D(picture, place + smear * (float(i) + jitter) / float(SAMPLES)).rgb;
         }
         gl_FragColor = vec4(total / float(SAMPLES), 1.0);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
       }`,
   });
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
@@ -60,11 +58,11 @@ export function createMotionBlur(renderer, strength) {
     target.setSize(size.x, size.y);
   }
 
-  // Draws the world into a picture, then smears it onto the screen.
-  function render(scene, camera, speed, heading, slope) {
+  // Draws the world into a picture, then smears it into the next one (to).
+  function render(scene, camera, speed, heading, slope, to) {
     renderer.setRenderTarget(target);
     renderer.render(scene, camera);
-    renderer.setRenderTarget(null);
+    renderer.setRenderTarget(to);
 
     const { uniforms } = material;
     uniforms.projection.value.copy(camera.projectionMatrix);

@@ -22,7 +22,7 @@ export function createBike3D(cfg) {
   const dark = new THREE.MeshStandardMaterial({ color: 0x16181c, roughness: 0.6 });
   const metal = new THREE.MeshStandardMaterial({ color: 0x777e88, roughness: 0.35, metalness: 0.7 });
   const glass = new THREE.MeshStandardMaterial({ color: 0x223044, roughness: 0.1, transparent: true, opacity: 0.4 });
-  const lamp = new THREE.MeshBasicMaterial({ color: 0xeaf2ff });
+  const lamp = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xeaf2ff).multiplyScalar(8) });
   const tailMaterial = new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0xff1010 });
 
   const box = (parent, material, [w, h, d], [x, y, z], tilt = 0) => {

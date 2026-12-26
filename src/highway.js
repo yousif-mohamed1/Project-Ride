@@ -16,7 +16,7 @@ export function createHighway(maxAnisotropy) {
   const group = new THREE.Group();
   const paint = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x555555, roughness: 0.6 });
   const metal = new THREE.MeshStandardMaterial({ color: 0x8b929c, roughness: 0.5, metalness: 0.5 });
-  const lampGlow = new THREE.MeshBasicMaterial({ color: 0xffd9a0 });
+  const lampGlow = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffc37a).multiplyScalar(14) });
 
   const asphalt = asphaltTexture();
   asphalt.anisotropy = maxAnisotropy;
@@ -70,7 +70,7 @@ export function createHighway(maxAnisotropy) {
   ];
 
   // Red reflectors on the rails, and big road signs that fly over your head.
-  const reflector = new THREE.MeshBasicMaterial({ color: 0xff5a30 });
+  const reflector = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff5a30).multiplyScalar(1.6) });
   const sign = new THREE.MeshStandardMaterial({ color: 0x0b6b3a, emissive: 0x04351c, roughness: 0.6 });
   objects.push(
     repeated(new THREE.BoxGeometry(0.06, 0.12, 0.08), reflector, 4, [-8.26, 8.26], 0.95),
@@ -212,7 +212,7 @@ export function createHighway(maxAnisotropy) {
     tarmac.color.setScalar(wet ? 0.3 : 1);
     tarmac.roughnessMap = wet ? puddles : null;
     tarmac.emissiveMap = wet ? shine : null;
-    tarmac.emissive.setHex(wet ? 0x33456b : 0x000000);
+    tarmac.emissive.setHex(wet ? 0x1e2836 : 0x000000);
     tarmac.needsUpdate = true;
     for (const mirror of mirrors) mirror.mesh.visible = wet;
   }

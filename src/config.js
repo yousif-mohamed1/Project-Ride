@@ -4,6 +4,7 @@
 // How speed looks. 0 turns an effect off, 1 is normal, 2 is double.
 export const feelConfig = {
   cameraShake: 1,
+  glare: 0.5,              // how much bright lamps glow. 0 = off
   motionBlur: 1,
 };
 
