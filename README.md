@@ -28,6 +28,7 @@ Night highway superbike game. Current stage: **bike physics and riding style mat
 - `native/physics.cpp`: C++. Engine, gearbox, brakes, leaning, grip, suspension
 - `native/physics.hpp`: C++. Every value of the bike and what it means
 - `native/tyre.hpp`: C++. How a tyre grips and lets go
+- `native/traffic.cpp`: C++. The other drivers: they follow, brake, change lanes and can be hit
 - `native/crash.cpp`: C++. How the bike and the rider fall, slide and stop
 - `native/road.cpp`: C++. The corners, hills, bumps and puddles
 - `native/wasm.cpp`, `src/native.js`: connect the C++ to the game window
@@ -36,6 +37,7 @@ Night highway superbike game. Current stage: **bike physics and riding style mat
 - `src/physics.js`, `src/road.js`: pass numbers to the C++
 - `src/menu.js`: loading screen, menu and options
 - `src/rain.js`: the rain
+- `src/cars.js`: draws the cars, vans and trucks
 - `src/sparks.js`: sparks from scraping metal
 - `src/input.js`: keyboard
 - `src/synth.js`: makes the engine, wind and tyre sound
@@ -74,6 +76,9 @@ or get permission. Without them the game uses a calculated engine sound.
 - Engine braking: O'Kane (2018), "High Fidelity Modelling of Motorcycle Dynamics", measured on a Honda CBR600RR and scaled up by us
 - V. Cossalter, "Motorcycle Dynamics", 2nd edition: rolling resistance, lean with wide tyres, wheels that resist a corner, chain and squat, lower suspension in corners, weave, wobble and kick back, high side, how far a tyre rolls before it grips, the split between the brakes, and typical wind and lift areas, a rider who hangs off, tyres that are smaller at the edge, and the speed a deep corner costs. `tests/book.test.js` checks the game against numbers from the book
 - Spinning wheels as gyroscopes, balance with round tyres, and the power it takes to spin up the engine: Serway and Jewett, "Physics for Scientists and Engineers", 11th edition, chapters 10 and 11. The wheel and tyre sizes come from Sharp 2004
+- Drivers who follow each other: Treiber and Kesting, "Traffic Flow Dynamics", chapter 11 (the Intelligent Driver Model). Lane changes use MOBIL, by the same authors
+- Leaned tyres hold less: Pacejka, "Tyre and Vehicle Dynamics", 2nd edition, table 11.1
+- What sliding and falling off feels like: Code, "A Twist of the Wrist"
 - Our own estimates: grip on wet asphalt (0.95), the speed where a motorcycle tyre floats (130 km/h), and how much water the front tyre clears (40%), the rider's strength (270 Nm), the fork's inertia, trail and front tyre stiffness (chosen to give the wobble in the book), and the small lift of the H2 (0.02)
 
 The PDFs stay in this folder but are not saved in git, because they are very large.

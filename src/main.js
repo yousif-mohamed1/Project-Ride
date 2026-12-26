@@ -2,6 +2,7 @@
 import { bikeConfig, wetConfig, feelConfig, soundConfig } from './config.js';
 import { createBike, stepBike, shift, startCrash, stepCrash } from './physics.js';
 import { roadCurvature, groundUnder } from './road.js';
+import { createTraffic, CARS } from './traffic.js';
 import { createInput } from './input.js';
 import { createScene } from './scene.js';
 import { createDashboard } from './dashboard.js';
@@ -17,6 +18,8 @@ let bike = createBike();
 let previous = { ...bike };
 let crash = null;         // where the bike and the rider are after a fall
 let crashBefore = null;
+let traffic = createTraffic(0);
+let trafficFor = '';      // the choices this traffic was made for
 const dashboard = createDashboard();
 const scene = createScene(document.getElementById('view'), cfg, feel);
 const sound = createSound(cfg, soundConfig);
@@ -27,12 +30,20 @@ function applyOptions() {
   const wet = options.road === 'wet';
   cfg = { ...(wet ? wetConfig : bikeConfig), crashes: options.crashes === 'off' ? 0 : 1 };
   if (options.crashes === 'hard') cfg.tractionSlip = 1;       // 1 = traction control switched off
+  if (trafficFor !== options.traffic + options.road) {
+    trafficFor = options.traffic + options.road;
+    fillRoad();
+  }
   scene.setWet(wet);
   scene.chooseCamera(options.camera);
   feel.cameraShake = options.shake === 'on' ? feelConfig.cameraShake : 0;
   sound.setVolume(options.volume / 100);
   label('road', options.road);
   label('camera', options.camera);
+}
+
+function fillRoad() {
+  traffic = createTraffic(CARS[options.traffic], { distance: bike.distance, careful: options.road === 'wet' ? 0.85 : 1 });
 }
 
 // Back on the bike where the rider stopped, or right away with R.
@@ -61,6 +72,7 @@ function restart() {
   crash = null;
   bike = createBike();
   previous = { ...bike };
+  fillRoad();
   dashboard.reset();
 }
 
@@ -92,16 +104,28 @@ function frame(now) {
   while (waiting >= STEP) {
     input.update(STEP);
     waiting -= STEP;
-    if (crash) { fallStep(); continue; }
+    if (crash) {
+      fallStep();
+      // The drivers stop for whoever lies on the road.
+      if (crash) {
+        traffic.block(crash);
+        traffic.step([
+          { distance: crash.riderDistance, x: crash.riderX, speed: Math.max(0, crash.riderAlong), length: 2, width: 1.6 },
+          { distance: crash.bikeDistance, x: crash.bikeX, speed: Math.max(0, crash.bikeAlong), length: 2.2, width: 1.6 }], STEP);
+      }
+      continue;
+    }
     previous = { ...bike };
     stepBike(bike, input, cfg, STEP, roadCurvature(bike.distance), groundUnder(bike.distance, cfg.wheelbase, bike.x));
     dashboard.record(bike, STEP);
-    if (bike.fallen) { crash = startCrash(bike, bike.speed * 0.6); crashBefore = { ...crash }; }
+    traffic.step([{ distance: bike.distance, x: bike.x, speed: bike.speed, length: 2, width: 0.7 }], STEP);
+    const left = traffic.touch(bike, cfg);
+    if (bike.fallen) { crash = startCrash(bike, left < 0 ? bike.speed * 0.6 : left); crashBefore = { ...crash }; }
   }
 
   // Blend between the last two steps so motion looks smooth on any monitor.
   const blend = waiting / STEP;
-  const view = { ...bike, throttle: input.throttle, brake: input.brake, braking: input.brake > 0.05 };
+  const view = { ...bike, throttle: input.throttle, brake: input.brake, braking: input.brake > 0.05, cars: traffic.cars, behind: (1 - blend) * STEP };
   for (const key of ['distance', 'travelled', 'x', 'heading', 'lean', 'riderLean', 'steerAngle', 'wobble', 'wheelie', 'slide',
     'bodyFront', 'bodyRear', 'wheelFront', 'wheelRear']) {
     view[key] = previous[key] + (bike[key] - previous[key]) * blend;
@@ -119,7 +143,7 @@ function frame(now) {
   }
   scene.draw(view, menu.open && bike.speed > 0 ? 0 : dt);     // paused: hold the picture still
   dashboard.draw(bike, cfg);
-  sound.update(bike, input, options.camera === 'Helmet', cfg === wetConfig);
+  sound.update(bike, input, options.camera === 'Helmet', options.road === 'wet', traffic.cars);
   requestAnimationFrame(frame);
 }
 

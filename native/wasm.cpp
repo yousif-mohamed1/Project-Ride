@@ -4,6 +4,7 @@
 #include "crash.hpp"
 #include "physics.hpp"
 #include "road.hpp"
+#include "traffic.hpp"
 #include "tyre.hpp"
 
 #define EXPORT(name) extern "C" __attribute__((export_name(#name)))
@@ -14,11 +15,14 @@ static Input input;
 static Ground ground;
 static Table table;
 static Crash crash;
+static Traffic traffic;
+static Obstacle others[MOST_OBSTACLES];
 
 #define NAME(value) #value " "
 EXPORT(configNames) const char* configNames() { return CONFIG_NUMBERS(NAME); }
 EXPORT(bikeNames) const char* bikeNames() { return BIKE_VALUES(NAME); }
 EXPORT(crashNames) const char* crashNames() { return CRASH_VALUES(NAME); }
+EXPORT(carNames) const char* carNames() { return CAR_VALUES(NAME); }
 
 EXPORT(configAt) void* configAt() { return &config; }
 EXPORT(tablesAt) void* tablesAt() { return &config.torqueCurve; }
@@ -28,12 +32,17 @@ EXPORT(inputAt) void* inputAt() { return &input; }
 EXPORT(groundAt) void* groundAt() { return &ground; }
 EXPORT(tableAt) void* tableAt() { return &table; }
 EXPORT(crashAt) void* crashAt() { return &crash; }
+EXPORT(carsAt) void* carsAt() { return traffic.cars; }
+EXPORT(othersAt) void* othersAt() { return others; }
 
 EXPORT(newBike) void newBike() { bike = Bike{}; }
 EXPORT(step) void step(double dt, double curvature) { stepBike(bike, input, config, dt, curvature, ground); }
 EXPORT(shift) int shiftGear(int direction) { return shift(bike, direction, config); }
 EXPORT(startCrash) void fallOff(double kind, double speedLeft) { crash = startCrash(bike, kind, speedLeft); }
 EXPORT(stepCrash) void fallOn(double dt) { stepCrash(crash, config, dt); }
+EXPORT(newTraffic) void fillRoad(int count, double seed, double distance, double careful) { traffic = newTraffic(count, seed, distance, careful); }
+EXPORT(stepTraffic) void moveCars(int otherCount, double dt) { stepTraffic(traffic, others, otherCount, dt); }
+EXPORT(touchTraffic) double touchCars() { return touchTraffic(traffic, bike, config); }
 EXPORT(lookUp) double readTable(double value) { return lookUp(value, table); }
 EXPORT(rpmFromSpeed) double rpm(double speed, double gear, double lean) { return rpmFromSpeed(speed, gear, config, lean); }
 EXPORT(turnFor) double turn(double lean) { return turnFor(lean, config); }

@@ -6,6 +6,7 @@ import { createHighway } from './highway.js';
 import { createCameras } from './cameras.js';
 import { createMotionBlur } from './motionBlur.js';
 import { createRain } from './rain.js';
+import { createCars } from './cars.js';
 import { createSparks } from './sparks.js';
 import { roadSlope } from './road.js';
 
@@ -24,6 +25,9 @@ export function createScene(canvas, cfg, feel) {
 
   const highway = createHighway(renderer.capabilities.getMaxAnisotropy());
   scene.add(highway.group);
+
+  const cars = createCars();
+  scene.add(cars.group);
 
   const bike = createBike3D(cfg);
   scene.add(bike.root);
@@ -81,6 +85,7 @@ export function createScene(canvas, cfg, feel) {
   // view: the bike's physics state, plus { throttle, braking }, and { crash } after a fall
   function draw(view, dt) {
     highway.update(view.distance);
+    cars.update(view.cars, highway.place, view.speed, view.behind, dt);
     if (view.crash) drawCrash(view, dt);
     else bike.update(view, dt);
     const vx = Math.sin(view.heading) * view.speed; const vz = -Math.cos(view.heading) * view.speed;

@@ -39,15 +39,16 @@ function lowPass() {
 export function createSynth(rate, volumes = {}, recording = null) {
   const loud = { engine: 1, wind: 1, tyres: 1, ...volumes };
   // What the bike is doing now, and a smoothed copy that glides towards it (no clicks).
-  const goal = { rpm: 1300, load: 0, speed: 0, slip: 0, scrape: 0, cut: 0, helmet: 0, wet: 0, off: 0 };
+  const goal = { rpm: 1300, load: 0, speed: 0, slip: 0, scrape: 0, cut: 0, helmet: 0, wet: 0, off: 0, carsLeft: 0, carsRight: 0 };
   const now = { ...goal };
-  const glide = { rpm: 0.018, load: 0.025, speed: 0.1, slip: 0.04, scrape: 0.03, cut: 0.006, helmet: 0.1, wet: 0.2, off: 0.15 };
+  const glide = { rpm: 0.018, load: 0.025, speed: 0.1, slip: 0.04, scrape: 0.03, cut: 0.006, helmet: 0.1, wet: 0.2, off: 0.15, carsLeft: 0.03, carsRight: 0.03 };
   for (const key in glide) glide[key] = 1 - Math.exp(-1 / (glide[key] * rate));
 
   const pipes = PIPES.map(([hz, sharpness, gain]) => ({ filter: bandPass(rate, hz, sharpness), gain }));
   const bright = lowPass(); const bright2 = lowPass(); const rumble = lowPass(); const bottom = lowPass();
   const air = [0, 1].map(() => ({ a: lowPass(), b: lowPass(), low: lowPass(), hiss: bandPass(rate, 1300, 0.6) }));
   const splash = [0, 1].map(() => bandPass(rate, 3200, 0.7));
+  const rush = [0, 1].map(() => ({ a: lowPass(), b: lowPass(), low: lowPass() }));
   const road = lowPass(); const road2 = lowPass();
   const squeal = bandPass(rate, 850, 9); const squeal2 = bandPass(rate, 1270, 9);
   const metal = bandPass(rate, 2600, 5); const metal2 = bandPass(rate, 4100, 6);
@@ -86,6 +87,8 @@ export function createSynth(rate, volumes = {}, recording = null) {
     const roadCut = amount(90 + 120 * speed);
     const bottomCut = amount(70);
     const windLow = amount(110);
+    const rushCut = amount(750);
+    const rushLow = amount(140);
     // Loudness of the recording: more gas and more revs are louder. Closed is also duller.
     const onLevel = 1.5 + 1.1 * revs;
     const offLevel = 0.75 + 0.75 * revs;
@@ -141,8 +144,11 @@ export function createSynth(rate, volumes = {}, recording = null) {
       for (let side = 0; side < 2; side++) {
         const { a, b, low, hiss } = air[side];
         const raw = Math.random() * 2 - 1;
-        const rush = b(a(raw, windCut), windCut);
-        const wind = loud.wind * blow * (2.1 * (rush - low(rush, windLow)) + 0.03 * hiss(raw))
+        const air1 = b(a(raw, windCut), windCut);
+        // Cars going by: tyres and air, a deeper rush than our own wind.
+        const passing = rush[side].b(rush[side].a(raw, rushCut), rushCut);
+        const others = 1.5 * (side ? now.carsRight : now.carsLeft) * (passing - 0.6 * rush[side].low(passing, rushLow));
+        const wind = loud.tyres * others + loud.wind * blow * (2.1 * (air1 - low(air1, windLow)) + 0.03 * hiss(raw))
           + loud.tyres * 0.09 * now.wet * (0.12 + Math.min(1, speed * 2)) * splash[side](raw);   // rain, and water off the tyres
         (side ? right : left)[i] = Math.tanh(shared + wind);
       }

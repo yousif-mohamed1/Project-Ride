@@ -36,6 +36,7 @@ export function createMotionBlur(renderer, strength) {
           vec4 now = inverseProjection * vec4(vec3(place, d) * 2.0 - 1.0, 1.0);
           vec4 before = projection * vec4(now.xyz / now.w + movement, 1.0);
           smear = before.xy / before.w * 0.5 + 0.5 - place;
+          smear *= min(1.0, texture2D(picture, place).a);      // cars that move along with us stay sharp
           smear *= min(1.0, 0.12 / max(length(smear), 1e-5));
         }
         float jitter = rand(gl_FragCoord.xy);             // hides the separate samples

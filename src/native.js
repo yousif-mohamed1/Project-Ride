@@ -32,6 +32,10 @@ const bikeNames = namesAt(native.bikeNames());
 const bikeValues = numbersAt(native.bikeAt(), bikeNames.length);
 const crashNames = namesAt(native.crashNames());
 const crashValues = numbersAt(native.crashAt(), crashNames.length);
+export const carNames = namesAt(native.carNames());
+const MOST_CARS = 32;
+export const carValues = numbersAt(native.carsAt(), MOST_CARS * carNames.length);
+export const otherValues = numbersAt(native.othersAt(), 10);
 const YES_NO = new Set(['clutch', 'fuelCut', 'airborne', 'wheelieLimited', 'stoppieLimited', 'gripLimited', 'touchingRail']);
 const yesNo = bikeNames.map((name) => YES_NO.has(name));
 
