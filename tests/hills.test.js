@@ -26,8 +26,8 @@ test('uphill slows the bike and downhill speeds it up, by exactly gravity', () =
     stepBike(bike, { throttle: 0, brake: 0 }, cfg, DT, 0, { front: 0, rear: 0, slope });
     return bike.acceleration;
   };
-  assert.ok(Math.abs(pull(0) - pull(0.06) - 0.06 * 9.81) < 1e-6);
-  assert.ok(Math.abs(pull(-0.06) - pull(0) - 0.06 * 9.81) < 1e-6);
+  assert.ok(Math.abs(pull(0) - pull(0.06) - 0.06 * 9.81 * cfg.mass / (cfg.mass + cfg.frontWheelInertia / cfg.wheelRadius ** 2)) < 1e-6);
+  assert.ok(Math.abs(pull(-0.06) - pull(0) - 0.06 * 9.81 * cfg.mass / (cfg.mass + cfg.frontWheelInertia / cfg.wheelRadius ** 2)) < 1e-6);
 });
 
 test('the bike gets light over a crest, heavy in a dip, and flies if it is fast enough', () => {

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bikeConfig as dry, wetConfig as wet } from '../src/config.js';
-import { createBike, stepBike, cornerSpeed } from '../src/physics.js';
+import { createBike, stepBike, cornerSpeed, turnFor, leanFor } from '../src/physics.js';
 import { tyreGrip, slipFor } from '../src/tyre.js';
 import { roadCurvature, groundUnder, waterAt, WET_REPEAT, LAP } from '../src/road.js';
 import { rampSteer } from '../src/input.js';
@@ -54,7 +54,7 @@ test('a wet road means longer braking, slower starts and less lean', () => {
   };
   console.log(`100-0: dry ${stop(dry).toFixed(0)} m, wet ${stop(wet).toFixed(0)} m; 0-80: dry ${start(dry).toFixed(2)} s, wet ${start(wet).toFixed(2)} s`);
   assert.ok(stop(wet) > 1.12 * stop(dry) && start(wet) > 1.1 * start(dry));
-  assert.ok(Math.tan(wet.maxLean / DEG) < wet.tyreGrip);     // full lean is still inside the grip
+  assert.ok(turnFor(wet.maxLean / DEG, wet) < wet.tyreGrip);     // full lean is still inside the grip
 });
 
 test('a careful keyboard rider can ride the whole wet lap', () => {
@@ -74,7 +74,7 @@ test('a careful keyboard rider can ride the whole wet lap', () => {
         nextLook = t + 0.1;
         const bend = bike.speed ** 2 * roadCurvature(bike.distance + bike.speed * 0.45);
         const heading = Math.max(-0.12, Math.min(0.12, (1.8 - bike.x) * 0.9 / bike.speed));
-        const error = Math.atan((bend + bike.speed * (heading - bike.heading) * 1.2) / 9.81) - bike.riderLean;
+        const error = leanFor((bend + bike.speed * (heading - bike.heading) * 1.2) / 9.81, cfg) - bike.riderLean;
         key = Math.abs(error) < 0.07 ? 0 : Math.sign(error);
       }
       steer = rampSteer(steer, key, DT);

@@ -70,12 +70,12 @@ export const bikeConfig = {
 
   // Leaning
   tyreGrip: 1.4,          // total grip, shared between cornering, braking and power
-  maxLean: 52,            // degrees, up to about 200 km/h
-  maxLeanFast: 46,        // degrees at 300 km/h
+  maxLean: 57,            // degrees, up to about 200 km/h
+  maxLeanFast: 51,        // degrees at 300 km/h
   rollHeight: 0.9,        // how hard the bike is to tip over (bigger = lazier)
   // Low-speed gradient: [km/h, limit]. Values in between are blended, and above the
   // last speed these do nothing. RIDE 5 leans about 50 degrees in a 46 km/h hairpin.
-  slowLean: [[0, 0], [10, 8], [20, 20], [30, 33], [45, 48], [60, 52]],      // most lean, in degrees
+  slowLean: [[0, 0], [10, 9], [20, 23], [30, 38], [45, 54], [60, 57]],      // most lean, in degrees
   slowRollRate: [[30, 35], [45, 42], [120, 100]],        // fastest roll, in degrees per second
   slowCountersteer: [[50, 0], [120, 1]],                 // share of countersteering: 0 = none, 1 = all
   shownSteering: [[50, 1], [120, 5]],                    // how much larger the bars turn than in reality
@@ -84,8 +84,8 @@ export const bikeConfig = {
   rollIn: 42,             // ...then it settles into the corner at this calm speed
   rollStartUntil: 12,     // degrees of lean where the calm speed is reached
   rollUp: 70,             // standing up again after a corner
-  rollFlip: 95,           // from one side to the other, holding the opposite key
-  rollFast: 0.75,         // all of these at 300 km/h, where the spinning wheels resist
+  rollFlip: 115,          // from one side to the other, holding the opposite key
+  riderStrength: 270,     // Nm against the spinning front wheel. Fits the turn-in at 300 km/h in RIDE 5
   balance: 12,            // how tightly the bike follows the rider (lower = heavier, lazier)
   countersteer: 0.25,     // how much countersteering first pushes the bike the wrong way (1 = real)
   anticipation: 0.7,      // 0..1, how much of the following delay is removed
@@ -103,6 +103,8 @@ export const bikeConfig = {
   leanSlip: 0.5,          // part of that still allowed at full lean (more = bigger slides)
   engineBrakeSlip: 0.08,  // the slipper clutch lets it drag this much
   wheelInertia: 0.7,      // kg m^2, the back wheel
+  frontWheelInertia: 0.484, // kg m^2, measured on a Suzuki GSX-R1000 (Sharp 2004)
+  tyreRound: 0.08,        // m, how round the tyres are: 0.095 at the back and 0.06 in front (Sharp 2004)
   catchSlide: 8,          // how well the rider catches a slide (0 = not at all)
   maxSlide: 16,           // degrees: a rider never lets it go further
   puddleGrip: [[0, 1]],   // [km/h, grip left in a puddle]
@@ -129,8 +131,8 @@ export const wetConfig = {
   // The shape is from Montini 2024. That was a car tyre, which floated at 97 km/h. 130 for a
   // narrow, round motorcycle tyre is our estimate.
   puddleGrip: [[0, 1], [58, 1], [80, 0.95], [100, 0.9], [107, 0.76], [122, 0.5], [130, 0.25]],
-  maxLean: 40,
-  maxLeanFast: 36,
+  maxLean: 45,
+  maxLeanFast: 41,
   rollIn: 36,             // a rider is gentler in the rain
-  rollFlip: 75,
+  rollFlip: 88,
 };

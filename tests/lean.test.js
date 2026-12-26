@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bikeConfig as cfg } from '../src/config.js';
-import { createBike, stepBike, cornerSpeed } from '../src/physics.js';
+import { createBike, stepBike, cornerSpeed, leanFor, turnFor } from '../src/physics.js';
 import { roadCurvature, roadHeading, groundUnder, LAP } from '../src/road.js';
 import { rampSteer } from '../src/input.js';
 
@@ -10,14 +10,17 @@ const KMH = 3.6;
 const DEG = 180 / Math.PI;
 const wide = { ...cfg, railDistance: 1e9, corneringAssist: 0, straightenAssist: 0 };  // open field, no help
 
-test('steady corner obeys tan(lean) = v^2 / (r g)', () => {
+test('steady corner leans as far as v^2 / (r g) needs, and further than on thin wheels', () => {
   const bike = { ...createBike(), speed: 100 / KMH };
   for (let t = 0; t < 3; t += DT) {
     bike.speed = 100 / KMH;
     stepBike(bike, { throttle: 0, brake: 0, steer: 0.8 }, wide, DT);
   }
   const radius = cfg.wheelbase / Math.tan(bike.steerAngle);
-  const theory = Math.atan((100 / KMH) ** 2 / (radius * 9.81));
+  const turn = (100 / KMH) ** 2 / (radius * 9.81);
+  const theory = leanFor(turn, cfg);
+  assert.ok(Math.abs(turnFor(theory, cfg) - turn) < 1e-9);
+  assert.ok((theory - Math.atan(turn)) * DEG > 3 && (theory - Math.atan(turn)) * DEG < 8);
   console.log(`100 km/h, radius ${radius.toFixed(0)} m: lean ${(bike.lean * DEG).toFixed(1)}, theory ${(theory * DEG).toFixed(1)}`);
   assert.ok(Math.abs(bike.lean - theory) * DEG < 0.5);
   assert.ok(bike.lean * DEG > 25);
@@ -102,7 +105,7 @@ test('a simple on/off keyboard rider can ride the whole lap, hairpin included', 
         nextLook = t + 0.1;
         const bend = bike.speed ** 2 * roadCurvature(bike.distance + bike.speed * 0.45);
         const heading = Math.max(-0.12, Math.min(0.12, (1.8 - bike.x) * 0.9 / bike.speed));
-        const wanted = Math.atan((bend + bike.speed * (heading - bike.heading) * 1.2) / 9.81);
+        const wanted = leanFor((bend + bike.speed * (heading - bike.heading) * 1.2) / 9.81, cfg);
         const error = wanted - bike.riderLean;
         key = Math.abs(error) < 0.07 ? 0 : Math.sign(error);
       }
@@ -225,7 +228,7 @@ test('the lean builds up at the pace measured in RIDE 5', () => {
     const settling = 25 / (at[40] - at[15]);
     console.log(`${kmh} km/h: 40 deg after ${at[40].toFixed(2)} s, settling in at ${settling.toFixed(0)} deg/s, flip ${flip.toFixed(0)} deg/s`);
     assert.ok(settling > 25 && settling < 50);
-    assert.ok(flip > 35 && flip < 110 && (kmh < 100 || flip > 60));
+    assert.ok(flip > 35 && flip < 110 && (kmh < 100 || flip > 55));
   }
 });
 
@@ -251,4 +254,21 @@ test('at every low speed the first moment of a turn is calm', () => {
     if (kmh <= 80) assert.ok(peak < settled * 1.35 && peak < 60, `${kmh} km/h turns too hard: ${peak.toFixed(1)}`);
   }
   console.log(`km/h: wrong way / peak / settled turn in deg/s\n${rows.join('\n')}`);
+});
+
+test('spinning wheels make the bike slower to flip, and thin wheels would lean like tan(lean)', () => {
+  const flip = (kmh, inertia) => {
+    const free = { ...wide, frontWheelInertia: inertia };
+    const bike = { ...createBike(), speed: kmh / KMH, gear: 6 };
+    let fastest = 0;
+    for (let t = 0; t < 4; t += DT) {
+      bike.speed = kmh / KMH;
+      stepBike(bike, { throttle: 0, brake: 0, steer: t < 2 ? 1 : -1 }, free, DT);
+      if (t > 2) fastest = Math.max(fastest, -bike.leanRate * DEG);
+    }
+    return fastest;
+  };
+  assert.ok(flip(120, 0.484) > flip(250, 0.484) + 8);
+  assert.ok(Math.abs(flip(120, 0) - flip(250, 0)) < 5);       // without spin the speed does not matter
+  assert.ok(Math.abs(turnFor(0.7, { ...cfg, tyreRound: 0 }) - Math.tan(0.7)) < 1e-9);
 });
