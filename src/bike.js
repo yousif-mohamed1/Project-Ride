@@ -107,7 +107,7 @@ export function createBike3D(cfg) {
 
     // At speed the real steering angle is under 1 degree, too small to see, so we show it larger.
     // In a slide the front wheel keeps pointing where the bike is going.
-    const turned = clamp(view.steerAngle * lookUp(view.speed * 3.6, cfg.shownSteering) - view.slide, -0.45, 0.45);
+    const turned = clamp(view.steerAngle * lookUp(view.speed * 3.6, cfg.shownSteering) - view.slide + view.wobble, -0.45, 0.45);
     steering.rotation.y = -turned;
     const spin = -(view.travelled / cfg.wheelRadius) % (2 * Math.PI);
     wheels[0].rotation.set(spin, -turned, 0, 'YXZ');

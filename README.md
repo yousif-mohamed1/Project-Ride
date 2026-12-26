@@ -64,7 +64,8 @@ or get permission. Without them the game uses a calculated engine sound.
 - Puddles: Montini and others (2024), "Development and Experimental Assessment of a Control Logic for Hydroplaning Prevention" (AVEC 2024, page 293)
 - Tyres need a short distance to build grip: Sharp 2004; Puscul and others (AVEC 2024, page 968)
 - Engine braking: O'Kane (2018), "High Fidelity Modelling of Motorcycle Dynamics", measured on a Honda CBR600RR and scaled up by us
+- V. Cossalter, "Motorcycle Dynamics", 2nd edition: rolling resistance, lean with wide tyres, wheels that resist a corner, chain and squat, lower suspension in corners, weave, wobble and kick back, high side, how far a tyre rolls before it grips, the split between the brakes, and typical wind and lift areas. `tests/book.test.js` checks the game against numbers from the book
 - Spinning wheels as gyroscopes, balance with round tyres, and the power it takes to spin up the engine: Serway and Jewett, "Physics for Scientists and Engineers", 11th edition, chapters 10 and 11. The wheel and tyre sizes come from Sharp 2004
-- Our own estimates: grip on wet asphalt (0.95), the speed where a motorcycle tyre floats (130 km/h), and how much water the front tyre clears (40%), and the rider's strength (270 Nm)
+- Our own estimates: grip on wet asphalt (0.95), the speed where a motorcycle tyre floats (130 km/h), and how much water the front tyre clears (40%), the rider's strength (270 Nm), the fork's inertia, trail and front tyre stiffness (chosen to give the wobble in the book), and the small lift of the H2 (0.02)
 
 The PDFs stay in this folder but are not saved in git, because they are very large.

@@ -270,5 +270,5 @@ test('spinning wheels make the bike slower to flip, and thin wheels would lean l
   };
   assert.ok(flip(120, 0.484) > flip(250, 0.484) + 8);
   assert.ok(Math.abs(flip(120, 0) - flip(250, 0)) < 5);       // without spin the speed does not matter
-  assert.ok(Math.abs(turnFor(0.7, { ...cfg, tyreRound: 0 }) - Math.tan(0.7)) < 1e-9);
+  assert.ok(Math.abs(turnFor(0.7, { ...cfg, tyreRound: 0, frontWheelInertia: 0, wheelInertia: 0 }) - Math.tan(0.7)) < 1e-9);
 });

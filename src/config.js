@@ -24,8 +24,9 @@ export const bikeConfig = {
 
   // Air and road
   airDensity: 1.2,
-  dragArea: 0.375,      // drag coefficient x frontal area (smaller = higher top speed)
-  rollingResistance: 0.015,
+  dragArea: 0.31,       // drag coefficient x frontal area. Superbikes: 0.30 to 0.35 (Cossalter)
+  liftArea: 0.02,       // the air also lifts the bike. Most: 0.06 to 0.12 (Cossalter), but the H2 has small wings
+  tyrePressure: 2.7,    // bar. Softer tyres roll harder, most of all at high speed
 
   // Engine: [rpm, torque at full throttle]. Values in between are interpolated.
   // The peak is 228 hp, like the 2024 Kawasaki Ninja H2 (170 kW).
@@ -51,7 +52,7 @@ export const bikeConfig = {
   gears: [2.6, 1.996, 1.628, 1.375, 1.202, 1.06],
   primaryRatio: 1.634,
   finalRatio: 3.128,
-  drivetrainEfficiency: 0.95,   // chain and gears; the tyre's own loss comes from its slip
+  drivetrainEfficiency: 0.96,   // chain and gears; the tyre's own loss comes from its slip
   shiftTime: 0.08,      // engine cut during a shift
 
   // Brakes
@@ -61,12 +62,20 @@ export const bikeConfig = {
   springRate: 17,       // how quickly the springs push back (bigger = harder)
   springDamping: 0.5,   // 0 = bounces forever, 1 = no bounce at all
   wheelDrop: 0.04,      // m each wheel can hang down when the bike is in the air
+  squatRatio: 0.95,     // how the chain works against the squat: 1 = the back stays level
   springTravel: 0.06,   // m of squeeze before it gets much harder
 
   // Wheelies
   frontLift: 3,         // degrees the front rises by itself under hard acceleration
   maxWheelie: 24,       // degrees when the rider pulls back
   wheelieSpeed: 5,      // how quickly the front wheel rises and drops
+
+  // Front wheel and steering
+  casterAngle: 24,      // degrees the fork leans back
+  trail: 0.09,          // m the tyre touches the road behind the steering axis
+  steerInertia: 0.45,   // kg m^2 of fork and wheel turning with the bars
+  steeringDamper: 6.8,  // Nm for each radian per second. 0 = the bars shake for a long time
+  frontStiffness: 10,   // how hard the front tyre pulls straight, for each radian and newton of weight
 
   // Leaning
   tyreGrip: 1.4,          // total grip, shared between cornering, braking and power
@@ -98,7 +107,8 @@ export const bikeConfig = {
   // curves for sport tyres in Bartolozzi 2021 and Sharp 2004.
   tyrePeakSlip: 0.13,     // slip where the grip is best
   tyreShape: 1.6,         // how quickly it fades after that (1 = never, 1.8 = suddenly)
-  tyreBend: 0.2,          // metres the tyre rolls before a slide is felt
+  tyreBend: [[20, 0.12], [250, 0.45]],   // [km/h, metres the tyre rolls before a slide is felt] (Cossalter)
+  rollSize: 0.28,         // m, how far the mass is spread around the centre (bigger = rolls slower)
   tractionSlip: 0.12,     // traction control lets the back tyre spin this much (1 = switched off)
   leanSlip: 0.5,          // part of that still allowed at full lean (more = bigger slides)
   engineBrakeSlip: 0.08,  // the slipper clutch lets it drag this much

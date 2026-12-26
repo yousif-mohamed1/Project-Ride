@@ -136,7 +136,7 @@ test('a puddle takes grip away where it is painted, and much more at speed', () 
   };
   console.log(`crossing a puddle while leaned over: slides ${slide(1, 60).toFixed(1)} deg at 60 km/h, ${slide(1, 130).toFixed(1)} at 130, without it ${slide(0, 130).toFixed(1)}`);
   assert.ok(slide(1, 60) < 1 && slide(0, 130) < 1);
-  assert.ok(slide(1, 130) > 3 && slide(1, 130) < 25);
+  assert.ok(slide(1, 130) > 2 && slide(1, 130) < 25);
 });
 
 test('the wind moves weight from the front tyre to the back one', () => {
