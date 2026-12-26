@@ -7,6 +7,7 @@ import { createInput } from './input.js';
 import { createScene } from './scene.js';
 import { createDashboard } from './dashboard.js';
 import { createSound } from './sound.js';
+import workletUrl from './soundWorklet.js?worker&url';
 import { createMenu, loadOptions } from './menu.js';
 
 const STEP = 1 / 240;   // physics always runs at 240 steps per second
@@ -22,7 +23,7 @@ let traffic = createTraffic(0);
 let trafficFor = '';      // the choices this traffic was made for
 const dashboard = createDashboard();
 const scene = createScene(document.getElementById('view'), cfg, feel);
-const sound = createSound(cfg, soundConfig);
+const sound = createSound(cfg, soundConfig, workletUrl);
 const label = (id, text) => { document.getElementById(id).textContent = text; };
 
 // Use the choices from the menu.

@@ -44,7 +44,8 @@ async function loadRecording(context) {
   }
 }
 
-export function createSound(cfg, settings) {
+// workletUrl: where soundWorklet.js is. main.js knows it, also in the finished exe.
+export function createSound(cfg, settings, workletUrl) {
   const context = new AudioContext({ latencyHint: 'interactive' });
   const volume = context.createGain();
   volume.gain.value = 0;
@@ -60,7 +61,7 @@ export function createSound(cfg, settings) {
 
   const ready = Promise.all([
     loadRecording(context),
-    context.audioWorklet.addModule(new URL('./soundWorklet.js', import.meta.url)),
+    context.audioWorklet.addModule(workletUrl),
   ]).then(([recording]) => {
     node = new AudioWorkletNode(context, 'bike-sound', { outputChannelCount: [2], processorOptions: { settings, recording } });
     node.connect(volume);
