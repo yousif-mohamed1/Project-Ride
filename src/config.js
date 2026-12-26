@@ -79,12 +79,13 @@ export const bikeConfig = {
 
   // Leaning
   tyreGrip: 1.4,          // total grip, shared between cornering, braking and power
-  maxLean: 57,            // degrees, up to about 200 km/h
-  maxLeanFast: 51,        // degrees at 300 km/h
+  maxLean: 52,            // degrees, up to about 200 km/h
+  maxLeanFast: 46,        // degrees at 300 km/h
   rollHeight: 0.9,        // how hard the bike is to tip over (bigger = lazier)
+  hangOff: 0.055,         // m the rider's body moves the total weight to the inside at full lean
   // Low-speed gradient: [km/h, limit]. Values in between are blended, and above the
   // last speed these do nothing. RIDE 5 leans about 50 degrees in a 46 km/h hairpin.
-  slowLean: [[0, 0], [10, 9], [20, 23], [30, 38], [45, 54], [60, 57]],      // most lean, in degrees
+  slowLean: [[0, 0], [10, 8], [20, 20], [30, 34], [45, 48], [60, 52]],      // most lean, in degrees
   slowRollRate: [[30, 35], [45, 42], [120, 100]],        // fastest roll, in degrees per second
   slowCountersteer: [[50, 0], [120, 1]],                 // share of countersteering: 0 = none, 1 = all
   shownSteering: [[50, 1], [120, 5]],                    // how much larger the bars turn than in reality
@@ -108,6 +109,8 @@ export const bikeConfig = {
   tyrePeakSlip: 0.13,     // slip where the grip is best
   tyreShape: 1.6,         // how quickly it fades after that (1 = never, 1.8 = suddenly)
   tyreBend: [[20, 0.12], [250, 0.45]],   // [km/h, metres the tyre rolls before a slide is felt] (Cossalter)
+  rearTyreRound: 0.095,   // m, the back tyre alone
+  camberGrip: 1,          // how much of the turn comes from leaning alone, for each radian (Cossalter: 0.7 to 1.5)
   rollSize: 0.28,         // m, how far the mass is spread around the centre (bigger = rolls slower)
   tractionSlip: 0.12,     // traction control lets the back tyre spin this much (1 = switched off)
   leanSlip: 0.5,          // part of that still allowed at full lean (more = bigger slides)
@@ -141,8 +144,8 @@ export const wetConfig = {
   // The shape is from Montini 2024. That was a car tyre, which floated at 97 km/h. 130 for a
   // narrow, round motorcycle tyre is our estimate.
   puddleGrip: [[0, 1], [58, 1], [80, 0.95], [100, 0.9], [107, 0.76], [122, 0.5], [130, 0.25]],
-  maxLean: 45,
-  maxLeanFast: 41,
+  maxLean: 39.5,
+  maxLeanFast: 36,
   rollIn: 36,             // a rider is gentler in the rain
   rollFlip: 88,
 };

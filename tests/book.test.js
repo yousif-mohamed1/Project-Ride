@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bikeConfig as cfg, wetConfig as wet } from '../src/config.js';
-import { createBike, stepBike, rollingResistance } from '../src/physics.js';
+import { createBike, stepBike, rollingResistance, rpmFromSpeed } from '../src/physics.js';
 
 const DT = 1 / 240;
 const DEG = 180 / Math.PI;
@@ -88,4 +88,20 @@ test('the back brake does more in the rain than on a dry road', () => {
   };
   console.log(`100-0: dry ${stop(wide).toFixed(1)} m, wet ${stop({ ...wet, railDistance: 1e9 }).toFixed(1)} m`);
   assert.ok(stop(wide) < 36 && stop(wet) < 43);
+});
+
+test('a leaned tyre rolls on its smaller edge, so the revs rise in a corner', () => {
+  const rise = rpmFromSpeed(30, 3, cfg, 50 / DEG) / rpmFromSpeed(30, 3, cfg) - 1;
+  console.log(`revs at 50 degrees of lean: ${(rise * 100).toFixed(0)}% higher`);
+  assert.ok(rise > 0.06 && rise < 0.16);
+});
+
+test('a deep corner costs speed, a gentle one does not', () => {
+  const lost = (lean) => {
+    const roll = { ...wide, maxLean: lean };
+    const bike = { ...createBike(), speed: 30, gear: 6 };
+    for (let i = 0; i < 480; i++) { bike.speed = 30; stepBike(bike, { throttle: 0.2, brake: 0, steer: 1 }, roll, DT); }
+    return -bike.acceleration;
+  };
+  assert.ok(lost(50) > lost(15) + 0.05);
 });

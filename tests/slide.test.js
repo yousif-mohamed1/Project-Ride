@@ -1,8 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bikeConfig as dry, wetConfig as wet } from '../src/config.js';
-import { createBike, stepBike, cornerSpeed, turnFor, leanFor } from '../src/physics.js';
-import { tyreGrip, slipFor } from '../src/tyre.js';
+import { createBike, stepBike, cornerSpeed, turnFor, leanFor, tyreGrip, slipFor } from '../src/physics.js';
 import { roadCurvature, groundUnder, waterAt, WET_REPEAT, LAP } from '../src/road.js';
 import { rampSteer } from '../src/input.js';
 

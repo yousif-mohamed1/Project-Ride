@@ -1,0 +1,118 @@
+// The bike: what it is (Config), what it is doing now (Bike), and how it moves (stepBike).
+// Every value is a double, so the game can read and write them all as one row of numbers.
+// Units: metres, kilograms, seconds, newtons. Yes/no values are 1 or 0.
+#pragma once
+
+struct Table {
+  double count = 0;
+  double points[16][2] = {};                  // [input, output]
+};
+
+// The numbers you can play with. Their meaning and values are in src/config.js.
+struct Config {
+  double mass = 0, wheelbase = 0, cgHeight = 0, cgToRear = 0, wheelRadius = 0, airDensity = 0,
+         dragArea = 0, liftArea = 0, tyrePressure = 0, idleRpm = 0, redlineRpm = 0, launchRpm = 0,
+         engineBrakeAtRedline = 0, overRevBrake = 0, revUp = 0, revDown = 0, limiterDrop = 0,
+         clutchBite = 0, engineInertia = 0, primaryRatio = 0, finalRatio = 0,
+         drivetrainEfficiency = 0, shiftTime = 0, maxBrakeForce = 0, springRate = 0,
+         springDamping = 0, wheelDrop = 0, squatRatio = 0, springTravel = 0, frontLift = 0,
+         maxWheelie = 0, wheelieSpeed = 0, casterAngle = 0, trail = 0, steerInertia = 0,
+         steeringDamper = 0, frontStiffness = 0, tyreGrip = 0, maxLean = 0, maxLeanFast = 0,
+         rollHeight = 0, hangOff = 0, rollStart = 0, rollIn = 0, rollStartUntil = 0, rollUp = 0,
+         rollFlip = 0, riderStrength = 0, balance = 0, countersteer = 0, anticipation = 0,
+         tapSoftness = 0, tightestTurn = 0, corneringAssist = 0, straightenAssist = 0,
+         tyrePeakSlip = 0, tyreShape = 0, rearTyreRound = 0, camberGrip = 0, rollSize = 0,
+         tractionSlip = 0, leanSlip = 0, engineBrakeSlip = 0, wheelInertia = 0,
+         frontWheelInertia = 0, tyreRound = 0, catchSlide = 0, maxSlide = 0, waterCleared = 0,
+         railDistance = 0, railFriction = 0;
+  Table torqueCurve, slowLean, slowRollRate, slowCountersteer, tyreBend, puddleGrip;
+  double gearCount = 0;
+  double gears[8] = {};
+};
+
+struct Bike {
+  double distance = 0;                        // m along the road
+  double travelled = 0;                       // m rolled by the wheels
+  double x = 1.8;                             // m right of the middle of the road
+  double heading = 0;                         // radians to the right of the road direction
+  double lean = 0;                            // radians, positive = right
+  double leanRate = 0;                        // radians/s
+  double riderLean = 0;                       // radians the rider is aiming for; the bike follows a moment later
+  double sideways = 0;                        // m/s^2 of cornering, positive = right
+  double steerAngle = 0;                      // radians the front wheel is turned, positive = right
+  double speed = 0;                           // m/s
+  double acceleration = 0;                    // m/s^2
+  double gear = 1;
+  double rpm = 0;
+  double shiftTimer = 0;                      // seconds left in the current shift
+  double clutch = 0;                          // true while the rider holds the clutch in
+  double clutchSlip = 0;                      // rpm the engine still differs from the wheel after letting the clutch out
+  double fuelCut = 0;                         // the rev limiter while the engine spins freely
+  // Suspension. All heights are in metres, measured from the start line.
+  double roadFront = 0, roadRear = 0;         // road under each wheel
+  double bodyFront = 0, bodyRear = 0;         // the bike above each wheel
+  double bodyFrontRate = 0, bodyRearRate = 0;
+  double wheelFront = 0, wheelRear = 0;       // the wheels: on the road, or hanging in the air
+  double load = 1;                            // how hard the tyres press on the road: 1 = normal, 0 = in the air
+  double airborne = 0;
+  double slide = 0;                           // radians the back wheel has stepped out, positive = nose turned right
+  double slideRate = 0;
+  double wobble = 0;                          // radians the front wheel shakes to the side
+  double wobbleRate = 0;
+  double slip = 0;                            // m/s the back tyre turns faster than the road (minus = it drags)
+  double bend = 0;                            // how far the back tyre's rubber is bent sideways, as slip
+  double traction = 1;                        // 0..1, engine power that traction control lets through
+  double push = 0;                            // m/s^2, smoothed acceleration that moves the weight between the wheels
+  double wheelie = 0;                         // radians the front wheel is in the air
+  double wheelieRate = 0;                     // radians/s
+  double wheelieLimited = 0;
+  double stoppieLimited = 0;
+  double gripLimited = 0;
+  double touchingRail = 0;
+};
+
+struct Input {
+  double throttle = 0;                        // 0..1
+  double brake = 0;                           // 0..1
+  double steer = 0;                           // -1 (left) .. 1 (right)
+  double pull = 0;                            // the rider pulls back on the bars
+  double clutch = 0;                          // held in
+};
+
+struct Ground {
+  double front = 0, rear = 0;                 // road height under each wheel
+  double slope = 0;                           // how steep it is
+  double waterFront = 0, waterRear = 0;       // 0..1, puddles
+};
+
+double lookUp(double input, const Table& table);
+double totalRatio(double gear, const Config& cfg);
+double rpmFromSpeed(double speed, double gear, const Config& cfg, double lean = 0);
+double turnFor(double lean, const Config& cfg);
+double leanFor(double turn, const Config& cfg);
+double cornerSpeed(double curvature, const Config& cfg);
+double rollingResistance(double kmh, const Config& cfg);
+bool shift(Bike& bike, int direction, const Config& cfg);
+void stepBike(Bike& bike, const Input& input, const Config& cfg, double dt, double curvature = 0, const Ground& ground = {});
+
+// The names of the values, in the same order as above, so the game can find them by name.
+#define CONFIG_NUMBERS(X) \
+  X(mass) X(wheelbase) X(cgHeight) X(cgToRear) X(wheelRadius) X(airDensity) X(dragArea) \
+  X(liftArea) X(tyrePressure) X(idleRpm) X(redlineRpm) X(launchRpm) X(engineBrakeAtRedline) \
+  X(overRevBrake) X(revUp) X(revDown) X(limiterDrop) X(clutchBite) X(engineInertia) \
+  X(primaryRatio) X(finalRatio) X(drivetrainEfficiency) X(shiftTime) X(maxBrakeForce) \
+  X(springRate) X(springDamping) X(wheelDrop) X(squatRatio) X(springTravel) X(frontLift) \
+  X(maxWheelie) X(wheelieSpeed) X(casterAngle) X(trail) X(steerInertia) X(steeringDamper) \
+  X(frontStiffness) X(tyreGrip) X(maxLean) X(maxLeanFast) X(rollHeight) X(hangOff) X(rollStart) \
+  X(rollIn) X(rollStartUntil) X(rollUp) X(rollFlip) X(riderStrength) X(balance) X(countersteer) \
+  X(anticipation) X(tapSoftness) X(tightestTurn) X(corneringAssist) X(straightenAssist) \
+  X(tyrePeakSlip) X(tyreShape) X(rearTyreRound) X(camberGrip) X(rollSize) X(tractionSlip) \
+  X(leanSlip) X(engineBrakeSlip) X(wheelInertia) X(frontWheelInertia) X(tyreRound) X(catchSlide) \
+  X(maxSlide) X(waterCleared) X(railDistance) X(railFriction)
+#define BIKE_VALUES(X) \
+  X(distance) X(travelled) X(x) X(heading) X(lean) X(leanRate) X(riderLean) X(sideways) \
+  X(steerAngle) X(speed) X(acceleration) X(gear) X(rpm) X(shiftTimer) X(clutch) X(clutchSlip) \
+  X(fuelCut) X(roadFront) X(roadRear) X(bodyFront) X(bodyRear) X(bodyFrontRate) X(bodyRearRate) \
+  X(wheelFront) X(wheelRear) X(load) X(airborne) X(slide) X(slideRate) X(wobble) X(wobbleRate) \
+  X(slip) X(bend) X(traction) X(push) X(wheelie) X(wheelieRate) X(wheelieLimited) \
+  X(stoppieLimited) X(gripLimited) X(touchingRail)

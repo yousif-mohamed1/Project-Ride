@@ -10,7 +10,7 @@ const KMH = 3.6;
 const DEG = 180 / Math.PI;
 const wide = { ...cfg, railDistance: 1e9, corneringAssist: 0, straightenAssist: 0 };  // open field, no help
 
-test('steady corner leans as far as v^2 / (r g) needs, and further than on thin wheels', () => {
+test('steady corner leans as far as v^2 / (r g) needs, further with wide tyres and less when the rider hangs off', () => {
   const bike = { ...createBike(), speed: 100 / KMH };
   for (let t = 0; t < 3; t += DT) {
     bike.speed = 100 / KMH;
@@ -20,7 +20,9 @@ test('steady corner leans as far as v^2 / (r g) needs, and further than on thin 
   const turn = (100 / KMH) ** 2 / (radius * 9.81);
   const theory = leanFor(turn, cfg);
   assert.ok(Math.abs(turnFor(theory, cfg) - turn) < 1e-9);
-  assert.ok((theory - Math.atan(turn)) * DEG > 3 && (theory - Math.atan(turn)) * DEG < 8);
+  const still = leanFor(turn, { ...cfg, hangOff: 0 });      // a rider who sits still
+  assert.ok((still - Math.atan(turn)) * DEG > 3 && (still - Math.atan(turn)) * DEG < 8);
+  assert.ok((still - theory) * DEG > 2 && (still - theory) * DEG < 7);
   console.log(`100 km/h, radius ${radius.toFixed(0)} m: lean ${(bike.lean * DEG).toFixed(1)}, theory ${(theory * DEG).toFixed(1)}`);
   assert.ok(Math.abs(bike.lean - theory) * DEG < 0.5);
   assert.ok(bike.lean * DEG > 25);
@@ -270,5 +272,5 @@ test('spinning wheels make the bike slower to flip, and thin wheels would lean l
   };
   assert.ok(flip(120, 0.484) > flip(250, 0.484) + 8);
   assert.ok(Math.abs(flip(120, 0) - flip(250, 0)) < 5);       // without spin the speed does not matter
-  assert.ok(Math.abs(turnFor(0.7, { ...cfg, tyreRound: 0, frontWheelInertia: 0, wheelInertia: 0 }) - Math.tan(0.7)) < 1e-9);
+  assert.ok(Math.abs(turnFor(0.7, { ...cfg, tyreRound: 0, hangOff: 0, frontWheelInertia: 0, wheelInertia: 0 }) - Math.tan(0.7)) < 1e-9);
 });

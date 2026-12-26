@@ -3,3 +3,6 @@ dist/
 sounds/
 *.mp4
 *.pdf
+tools/
+*.exe
+*.pdb
