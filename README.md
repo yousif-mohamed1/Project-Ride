@@ -26,6 +26,8 @@ You need 64-bit Windows 10 or 11. The game is made and tested on a laptop with a
 
 ![The menu, with steering, road, traffic, crash and camera choices](images/menu.jpg)
 
+![The garage, with three bikes and their set-ups](images/garage.jpg)
+
 ## What is in the game
 
 - **Real bike physics.** Engine, clutch, gearbox, suspension, wind and tyres, calculated 240 times a second in C++. The fastest bike does 0-100 km/h in about 2.5 seconds and goes a little over 310 km/h.
