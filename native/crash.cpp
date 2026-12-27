@@ -41,6 +41,23 @@ Crash startCrash(const Bike& bike, double kind, double speedLeft) {
     crash.rider.rise = 3.6;
     crash.rider.across -= side * 2.5;
     crash.rider.rollRate = -side * 6;
+  } else if (kind == 4) {
+    // The bike comes over backwards. The rider slides off behind it and lands on his back.
+    crash.bike.rise = 1.2;
+    crash.bike.rollRate = side * 3;
+    crash.rider.along *= 0.88;
+    crash.rider.rise = 0.8;
+    crash.rider.up = 0.7;
+    crash.rider.rollRate = side * 0.8;
+  } else if (kind == 5) {
+    // The back comes over the front and throws the rider ahead of the bike.
+    crash.bike.rise = 2.2;
+    crash.bike.along *= 0.8;
+    crash.bike.rollRate = side * 2.5;
+    crash.rider.up = 1.2;
+    crash.rider.rise = 2.8;
+    crash.rider.along = both.along * 1.05 + 1;
+    crash.rider.rollRate = side * 5;
   } else {
     // The bike stops or bounces, the rider keeps going.
     const double lost = std::max(0.0, both.along - speedLeft);

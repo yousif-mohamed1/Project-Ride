@@ -45,7 +45,7 @@ The graphics are still simple on purpose: the physics came first.
 | S / Down | Brake |
 | A / D or Left / Right | Lean |
 | Shift (held) | Half throttle or half brake |
-| Space (held) | Pull a wheelie, with the throttle open in a low gear |
+| Space (held) | Lift a wheel. With gas in a low gear: a wheelie. With the brake: the back wheel. Full (W or S) climbs, half (Shift) holds, letting go brings it down |
 | F (held) | Clutch: rev the engine freely, let go to launch |
 | E / Q | Gear up / down, as many times as you like |
 | C | Change camera: chase, low, helmet |

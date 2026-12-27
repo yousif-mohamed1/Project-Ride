@@ -31,19 +31,22 @@ export function createDashboard() {
     return false;
   }
 
-  const FALLS = ['', 'LOW SIDE', 'HIGH SIDE', 'CRASH'];
+  const FALLS = ['', 'LOW SIDE', 'HIGH SIDE', 'CRASH', 'FLIPPED OVER', 'OVER THE BARS'];
 
   function hintFor(bike, cfg) {
     if (bike.fallen) return `${FALLS[bike.fallen]}   (R: get up)`;
     if (bike.frontSlide > 0.03) return 'FRONT SLIDING! LET GO OF THE BRAKE';
+    if (bike.wheelie > 0.75) return 'TOO HIGH! LET GO OF THE GAS AND TAP THE BRAKE';
+    if (bike.stoppie > 0.5) return 'TOO HIGH! LET GO OF THE BRAKE';
     if (bike.touchingRail) return 'GUARD RAIL';
     if (bike.clutch) return tooFast(bike, cfg) ? 'BRAKE! CORNER' : 'CLUTCH IN';
     if (bike.rpm > cfg.redlineRpm * 0.93 && bike.gear < cfg.gears.length) return 'SHIFT UP (E)';
     if (bike.airborne && bike.speed > 10) return 'IN THE AIR';
     if (tooFast(bike, cfg)) return 'BRAKE! CORNER';
     if (Math.abs(bike.slide) > 0.07) return 'SLIDING';
+    if (bike.stoppie > 0.08) return `BACK WHEEL UP ${Math.round(bike.stoppie * 57.3)}°`;
     if (bike.gripLimited) return 'TYRE GRIP LIMIT';
-    if (bike.wheelie > 0.12) return 'WHEELIE';
+    if (bike.wheelie > 0.12) return `WHEELIE ${Math.round(bike.wheelie * 57.3)}°`;
     if (bike.wheelieLimited) return 'FRONT WHEEL LIGHT';
     if (bike.stoppieLimited) return 'REAR WHEEL LIGHT';
     return '';

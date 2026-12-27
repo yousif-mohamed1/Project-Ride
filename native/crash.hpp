@@ -13,7 +13,7 @@ struct Falling {
 
 struct Crash {
   double time = 0;                            // s since it went wrong
-  double kind = 0;                            // 1 = low side, 2 = high side, 3 = hit something
+  double kind = 0;                            // 1 = low side, 2 = high side, 3 = hit something, 4 = flipped backwards, 5 = over the front
   Falling bike, rider;
 };
 

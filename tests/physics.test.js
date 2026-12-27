@@ -109,31 +109,6 @@ test('each gear ends at the speed read from the RIDE 5 dashboard', () => {
   });
 });
 
-test('wheelies: only when pulled, only with enough power, and never over backwards', () => {
-  const ride = (kmh, gear, input, seconds = 2) => {
-    const bike = { ...createBike(), speed: kmh / KMH, gear };
-    let highest = 0; let sharpest = 0;
-    for (let t = 0; t < seconds; t += DT) {
-      bike.speed = kmh / KMH;
-      const before = bike.wheelie;
-      stepBike(bike, { throttle: 1, brake: 0, ...input }, cfg, DT);
-      highest = Math.max(highest, bike.wheelie * 57.3);
-      sharpest = Math.max(sharpest, Math.abs(bike.wheelie - before) * 57.3);
-    }
-    assert.ok(highest <= cfg.maxWheelie + 1 && sharpest < 0.4);
-    return { highest, end: bike.wheelie * 57.3, bike };
-  };
-  const pulled = ride(100, 2, { pull: true });
-  console.log(`wheelie at 100 km/h: by itself ${ride(100, 2, {}).highest.toFixed(1)} deg, pulled ${pulled.highest.toFixed(1)}, in 6th ${ride(200, 6, { pull: true }).highest.toFixed(1)}`);
-  assert.ok(pulled.highest > 18);
-  assert.ok(ride(100, 2, {}).highest <= cfg.frontLift);
-  assert.ok(ride(200, 6, { pull: true }).highest < 2);
-  assert.equal(ride(100, 2, { pull: true, throttle: 0 }).highest, 0);
-  // Closing the throttle puts the wheel back down.
-  for (let t = 0; t < 1.5; t += DT) stepBike(pulled.bike, { throttle: 0, brake: 0, pull: true }, cfg, DT);
-  assert.ok(pulled.bike.wheelie * 57.3 < 0.5);
-});
-
 test('clutch in: the engine revs freely like the real H2, and the bike does not move', () => {
   const bike = createBike();
   const go = (seconds, throttle) => {

@@ -107,6 +107,12 @@ export function createBike3D(cfg) {
     const cos = Math.cos(view.wheelie);
     frame.rotation.x = view.wheelie;
     frame.position.set(0, cfg.wheelRadius * (1 - cos) + rear * sin, rear * (1 - cos) - cfg.wheelRadius * sin);
+    if (view.stoppie > 0) {                 // the same around the front wheel
+      const s = Math.sin(view.stoppie);
+      const c = Math.cos(view.stoppie);
+      frame.rotation.x = -view.stoppie;
+      frame.position.set(0, cfg.wheelRadius * (1 - c) + rear * s, -rear * (1 - c) + cfg.wheelRadius * s);
+    }
 
     // The body moves on its springs, as worked out in physics.js. Cornering squeezes them too.
     const front = clamp(view.bodyFront - view.wheelFront, -0.12, 0.06);
@@ -129,12 +135,13 @@ export function createBike3D(cfg) {
   }
   // Lying on its side, or tumbling. The origin is where the tyres touch the road, so a bike that is
   // not upright has to be lifted until nothing is below the road.
-  function fall(yaw, roll, up, spin) {
+  // tip: how far it is still turned over its front or back wheel.
+  function fall(yaw, roll, up, spin, tip) {
     const lift = 0.2 * Math.abs(Math.sin(roll)) + Math.max(0, -1.1 * Math.cos(roll));
     root.position.y += up + lift;
     root.rotation.set(0, root.rotation.y - yaw, -roll, 'YXZ');
-    frame.rotation.x = 0;
-    frame.position.set(0, 0, 0);
+    frame.rotation.x = tip;
+    frame.position.set(0, 0.55 * (1 - Math.cos(tip)) + 0.5 * Math.abs(Math.sin(tip)), -0.55 * Math.sin(tip));
     body.position.y = body.rotation.x = 0;
     steering.rotation.y = -0.4;
     for (const wheel of wheels) wheel.rotation.x -= spin;

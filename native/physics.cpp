@@ -223,24 +223,48 @@ double cornerSpeed(double curvature, const Config& cfg) {
   return sqrt(0.95 * GRAVITY * turnFor(lean, cfg) / std::abs(curvature));
 }
 
-// The front wheel. Hard acceleration takes all the weight off it. Pulling back lifts it,
-// if the engine is strong enough in this gear, and the rider holds it at that angle.
-// push: engine force compared with the force that makes the front wheel weightless.
-static void stepWheelie(Bike& bike, double push, bool pull, double brake, const Config& cfg, double dt) {
-  double target = 0;
-  if (brake < 0.05) {
-    const double upright = clamp(1 - std::abs(bike.lean) / (35 * RAD), 0, 1);
-    const double moving = clamp((bike.speed * 3.6 - 20) / 30, 0, 1);
-    target = pull
-      ? cfg.maxWheelie * moving * clamp((push - 0.7) / 0.2, 0, 1)
-      // Over a fast crest the front floats higher.
-      : cfg.frontLift * clamp((push - 1) / 0.3, 0, 1) * (1 + 2 * clamp(1 - bike.load, 0, 1));
-    target *= upright * RAD;
+// One wheel in the air. The bike turns around the wheel that is still on the road, like a door
+// around its hinge. The push at the road (gas or brake) works under the weight and lifts it, and
+// gravity pulls it back. The higher it is, the less gravity helps. When the weight is right above
+// the wheel nothing pulls it back: that is the balance point, and behind it the bike goes over.
+struct Tip {
+  double up, along;      // m, from the wheel on the road to the weight
+  double inertia;        // m^2, how hard the bike is to turn, for each kilogram
+};
+static Tip tipped(double reach, double angle, const Config& cfg) {
+  const double far = sqrt(square(reach) + square(cfg.cgHeight));
+  const double now = atan2(cfg.cgHeight, reach) + angle;
+  return {far * sin(now), far * cos(now), square(far) + square(cfg.pitchSize)};
+}
+
+// The push at the road, in m/s^2, that turns the bike with this acceleration.
+static double pushFor(const Tip& tip, double turning, double gravity, double lean) {
+  return (tip.inertia * turning + gravity * tip.along) / (most(tip.up, 0.2) * cos(lean));
+}
+
+// How the rider or the electronics want the lifted wheel to move, in radians/s^2.
+// squeeze: gas or brake, 0..1. Full lifts it higher and higher, half holds it where it is.
+static double wantedTurn(bool lifting, double squeeze, double angle, double rate, double hold, double most_, const Bike& bike, const Config& cfg) {
+  if (!lifting) return square(8.0) * (hold * RAD - angle) - 16 * rate;                    // electronics: hold it just above the road
+  const double upright = clamp(1 - std::abs(bike.lean) / (35 * RAD), 0, 1);
+  double climb = squeeze > 0.75 ? cfg.liftSpeed * RAD : clamp(3 * (15 * RAD - angle), 0, cfg.liftSpeed * RAD);
+  if (cfg.crashes == 0) climb = least(climb, 3 * (most_ * RAD - angle));                  // nobody falls: stop in time
+  return 6 * (climb * upright - rate);
+}
+
+// push: at the road, in m/s^2, forwards for a wheelie and backwards for the back wheel.
+static void stepTip(double& angle, double& rate, double reach, double push, double help, double gravity,
+                    double highest, double& bodyRate, const Bike& bike, const Config& cfg, double dt) {
+  const Tip tip = tipped(reach, angle, cfg);
+  const double turning = (push * tip.up * cos(bike.lean) + help - gravity * tip.along) / tip.inertia;
+  if (angle <= 0 && turning <= 0) { angle = rate = 0; return; }
+  rate += turning * dt;
+  angle += rate * dt;
+  if (angle <= 0) {                                       // it lands, and the springs catch it
+    bodyRate += 0.3 * rate * cfg.wheelbase;
+    angle = rate = 0;
   }
-  const double k = cfg.wheelieSpeed;
-  bike.wheelieRate += (square(k) * (target - bike.wheelie) - 2 * k * bike.wheelieRate) * dt;
-  bike.wheelie += bike.wheelieRate * dt;
-  if (bike.wheelie < 0) { bike.wheelie = 0; bike.wheelieRate = 0; }   // back on the road
+  if (cfg.crashes == 0 && angle > highest * RAD) { angle = highest * RAD; rate = least(rate, 0); }
 }
 
 // Clutch held in: nothing connects the engine to the wheel. It races up with the gas and
@@ -438,7 +462,10 @@ void stepBike(Bike& bike, const Input& input, const Config& cfg, double dt, doub
   // A leaned bike has its weight lower, so less of it moves.
   const double height = cfg.cgHeight * cos(bike.lean);
   const double moved = (cfg.mass * bike.push + wind) * height / cfg.wheelbase;
-  const double rearLoad = clamp(pressing * (1 - frontShare) + moved, 0.03 * pressing, pressing);
+  double rearLoad = clamp(pressing * (1 - frontShare) + moved, 0.03 * pressing, pressing);
+  // A wheel in the air carries nothing.
+  rearLoad += (pressing - rearLoad) * clamp(bike.wheelie / 0.1, 0, 1);
+  rearLoad *= 1 - 0.99 * clamp(bike.stoppie / 0.1, 0, 1);
   const double frontLoad = pressing - rearLoad;
   // Water: the faster you hit a puddle, the less time it has to get out of the way, until the
   // tyre floats on it. The front tyre clears part of the water for the back one.
@@ -491,10 +518,16 @@ void stepBike(Bike& bike, const Input& input, const Config& cfg, double dt, doub
 
   // 3. Brakes. The best split follows the weight: hard braking on a dry road leaves almost
   //    nothing for the back wheel, but in the rain it does a real part of the work.
-  //    The rider stops squeezing when the back wheel lifts, and ABS when the front would slide.
-  const double stoppieForce = pressing * (1 - frontShare) * cfg.wheelbase / height;
+  //    ABS lets go when the front would slide. When the back wheel lifts, the electronics let go too,
+  //    unless the rider wants it up, or there are no electronics.
+  const double gravity = pressing / cfg.mass;
+  const double toFront = cfg.wheelbase - cfg.cgToRear;
+  const bool lifting = input.pull != 0;
+  const double stoppieForce = !lifting && cfg.pitchControl == 0 ? INFINITY : cfg.mass * most(0, pushFor(tipped(toFront, bike.stoppie, cfg),
+    wantedTurn(lifting && bike.wheelie == 0, brake, bike.stoppie, bike.stoppieRate, cfg.rearLift, cfg.maxStoppie, bike, cfg), gravity, bike.lean));
+  const double hardest = cfg.maxBrakeForce * (lifting || cfg.pitchControl == 0 ? 1 + 0.5 * clamp(brake - 0.5, 0, 0.5) : 1);
   const double turning = std::abs(turnFor(bike.lean, cfg));
-  const double wantedBrake = least(brake * cfg.maxBrakeForce, stoppieForce);
+  const double wantedBrake = least(brake * hardest, stoppieForce);
   const double rearBrake = bike.speed > 0.5 ? least(0.8 * wantedBrake * rearLoad / pressing,
     0.8 * rearLoad * sqrt(most(0, square(cfg.tyreGrip * leaned) - square(turning)))) : 0;
   const double frontLimit = frontLoad * sqrt(most(0, square(frontGrip) - square(turning)));
@@ -513,8 +546,11 @@ void stepBike(Bike& bike, const Input& input, const Config& cfg, double dt, doub
   } else bike.frontSlide = 0;
 
   // 4. The engine turns the back wheel, and only the back wheel pushes the bike. More push than
-  //    the weight can hold down lifts the front, and the rider does not let it go over.
+  //    the weight can hold down lifts the front. The electronics give just enough to keep it low.
   const double wheelieForce = pressing * cfg.cgToRear / height;
+  const bool pulling = lifting && throttle > 0.3 && bike.stoppie == 0;
+  const double mostDrive = !pulling && cfg.pitchControl == 0 ? INFINITY : cfg.mass * most(0, pushFor(tipped(cfg.cgToRear, bike.wheelie, cfg),
+    wantedTurn(pulling, throttle, bike.wheelie, bike.wheelieRate, cfg.frontLift, cfg.maxWheelie, bike, cfg), gravity, bike.lean));
   // Part of the torque goes into spinning up the wheel and the engine itself. In a low gear the
   // engine turns many times for each turn of the wheel, so there it costs the most.
   const bool linked = !clutch && bike.shiftTimer == 0 && joined > clutchRpm;
@@ -522,12 +558,19 @@ void stepBike(Bike& bike, const Input& input, const Config& cfg, double dt, doub
     / square(radius);
   const double engineForce = torque * totalRatio(bike.gear, cfg) * cfg.drivetrainEfficiency / radius
     - spinning * bike.push;
-  const TyreForce back = stepBackTyre(bike, throttle, least(engineForce, wheelieForce), rearBrake, rearLoad,
+  const TyreForce back = stepBackTyre(bike, throttle, least(engineForce, mostDrive), rearBrake, rearLoad,
     puddle((1 - cfg.waterCleared) * ground.waterRear), spinning, cfg, dt);
-  stepWheelie(bike, engineForce * bike.traction / wheelieForce, input.pull != 0, brake, cfg, dt);
+  // The rider pulls on the bars and moves back, which helps for the first few degrees.
+  const double pull = pulling ? cfg.pullHelp / cfg.mass * clamp(1 - bike.wheelie / (12 * RAD), 0, 1) * clamp(bike.speed * 3.6 / 30 - 0.67, 0, 1) : 0;
+  if (bike.stoppie == 0) stepTip(bike.wheelie, bike.wheelieRate, cfg.cgToRear, back.drive / cfg.mass, pull, gravity, cfg.maxWheelie, bike.bodyFrontRate, bike, cfg, dt);
+  if (bike.wheelie == 0) stepTip(bike.stoppie, bike.stoppieRate, toFront, bike.speed > 0.3 ? (frontBrake - back.drive) / cfg.mass : 0, 0, gravity, cfg.maxStoppie, bike.bodyRearRate, bike, cfg, dt);
+  if (cfg.crashes != 0) {
+    if (bike.wheelie > 70 * RAD) bike.fallen = 4;
+    if (bike.stoppie > 60 * RAD) bike.fallen = 5;
+  }
 
   bike.wheelieLimited = engineForce > wheelieForce && bike.traction > 0.9;
-  bike.stoppieLimited = bike.speed > 0 && brake > 0 && wantedBrake == stoppieForce;
+  bike.stoppieLimited = bike.speed > 0 && brake > 0 && (wantedBrake == stoppieForce || bike.stoppie > 0.01);
   bike.gripLimited = bike.speed > 0
     && (bike.traction < 0.7 || (brake > 0 && wantedBrake - rearBrake >= frontLimit && frontLimit < stoppieForce));
 
@@ -548,7 +591,7 @@ void stepBike(Bike& bike, const Input& input, const Config& cfg, double dt, doub
   bike.barPush += (barsPushBack(bike, frontBrake, cfg) - bike.barPush) * (1 - exp(-dt / 0.05));
 
   // What the front tyre has left to roll the bike with, in newtons.
-  bike.frontRoom = bike.wheelie > 0.05 || bike.airborne != 0 ? 0
+  bike.frontRoom = bike.wheelie > 0.06 || bike.airborne != 0 ? 0
     : frontLoad * sqrt(most(0, square(frontGrip) - square(turning) - square(frontBrake / most(frontLoad, 1))));
 
   // 5. Air drag grows with speed squared.

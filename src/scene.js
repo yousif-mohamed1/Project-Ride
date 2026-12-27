@@ -93,7 +93,10 @@ export function createScene(canvas, cfg, feel) {
   function drawCrash(view, dt) {
     const { crash } = view;
     highway.place(bike.root, crash.bikeDistance, crash.bikeX);
-    bike.fall(crash.bikeYaw, crash.bikeRoll, crash.bikeUp, 9 * dt * Math.exp(-crash.time));
+    bike.fall(crash.bikeYaw, crash.bikeRoll, crash.bikeUp, 9 * dt * Math.exp(-crash.time),
+      // Flipped backwards it comes down again. Over the front it turns a whole somersault.
+      crash.kind === 4 ? view.wheelie * Math.exp(-3 * crash.time)
+        : crash.kind === 5 ? (2 * Math.PI - view.stoppie) * Math.exp(-3 * crash.time) : 0);
     const moving = Math.hypot(crash.riderAlong, crash.riderAcross);
     const rider = bike.fallenRider(crash.time, Math.min(1, moving / 12 + crash.riderUp));
     if (rider.parent !== scene) scene.add(rider);

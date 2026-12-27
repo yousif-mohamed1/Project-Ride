@@ -30,7 +30,7 @@ const label = (id, text) => { document.getElementById(id).textContent = text; };
 function applyOptions() {
   const wet = options.road === 'wet';
   cfg = { ...(wet ? wetConfig : bikeConfig), crashes: options.crashes === 'off' ? 0 : 1 };
-  if (options.crashes === 'hard') cfg.tractionSlip = 1;       // 1 = traction control switched off
+  if (options.crashes === 'hard') Object.assign(cfg, { tractionSlip: 1, pitchControl: 0 });       // all electronics switched off
   if (trafficFor !== options.traffic + options.road) {
     trafficFor = options.traffic + options.road;
     fillRoad();
@@ -129,7 +129,7 @@ function frame(now) {
   // Blend between the last two steps so motion looks smooth on any monitor.
   const blend = waiting / STEP;
   const view = { ...bike, throttle: input.throttle, brake: input.brake, braking: input.brake > 0.05, cars: traffic.cars, behind: (1 - blend) * STEP };
-  for (const key of ['distance', 'travelled', 'x', 'heading', 'lean', 'riderLean', 'steerAngle', 'wobble', 'wheelie', 'slide',
+  for (const key of ['distance', 'travelled', 'x', 'heading', 'lean', 'riderLean', 'steerAngle', 'wobble', 'wheelie', 'stoppie', 'slide',
     'bodyFront', 'bodyRear', 'wheelFront', 'wheelRear', 'wheelFrontRate', 'wheelRearRate']) {
     view[key] = previous[key] + (bike[key] - previous[key]) * blend;
   }

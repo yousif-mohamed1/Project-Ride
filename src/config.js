@@ -69,10 +69,15 @@ export const bikeConfig = {
   endDamping: 2,        // extra damping when a spring is almost fully stretched, so it stops softly
   tyreSpring: 39,       // the tyre is a spring too, but much harder (bigger = harder)
 
-  // Wheelies
-  frontLift: 3,         // degrees the front rises by itself under hard acceleration
-  maxWheelie: 24,       // degrees when the rider pulls back
-  wheelieSpeed: 5,      // how quickly the front wheel rises and drops
+  // One wheel in the air
+  pitchControl: 1,      // electronics that keep both wheels down (0 = switched off: full gas or full brake can flip you)
+  frontLift: 1,         // degrees they let the front rise under hard acceleration
+  rearLift: 1.5,        // degrees they let the back rise under hard braking
+  liftSpeed: 18,        // degrees per second a wheel climbs while the rider pulls (Space) with full gas or full brake
+  pullHelp: 400,        // Nm the rider adds by pulling on the bars, for the first few degrees
+  pitchSize: 0.45,      // m, how far the mass is spread from front to back (bigger = tips slower)
+  maxWheelie: 40,       // degrees, only when crashes are off. The balance point is about 48
+  maxStoppie: 30,       // the same for the back wheel. Its balance point is about 50
 
   // Front wheel and steering
   casterAngle: 24,      // degrees the fork leans back
