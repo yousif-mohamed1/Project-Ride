@@ -254,13 +254,14 @@ static void stepPosition(Bike& bike, double sideways, double curvature, const Co
     // How fast it goes into the rail. A gentle touch only scrapes.
     if (cfg.crashes != 0 && bike.speed * sin(bike.heading) * sign(bike.x) > cfg.hitCrash) bike.fallen = 3;
     bike.x = sign(bike.x) * cfg.railDistance;
-    // Turn along the rail over a few moments. A steeper hit costs more speed.
-    if (bike.heading * bike.x > 0) {
-      const double turned = bike.heading * least(1, 10 * dt);
+    // Turn along the rail over a few moments, whichever way the bike is going. A steeper hit costs
+    // more speed.
+    if (sin(bike.heading) * bike.x > 0) {
+      const double turned = (bike.heading - PI * round(bike.heading / PI)) * least(1, 10 * dt);
       bike.heading -= turned;
       bike.speed *= 1 - least(1, std::abs(turned));
     }
-    bike.speed = most(0, bike.speed - cfg.railFriction * dt);
+    bike.speed = most(0, bike.speed - cfg.railFriction * clamp(bike.speed / 5, 0, 1) * dt);   // a slow bike can still ride away
   }
 }
 
@@ -485,7 +486,7 @@ double rollingResistance(double kmh, const Config& cfg) {
 static void stepWobble(Bike& bike, double frontLoad, const Config& cfg, double dt) {
   const double speed = most(bike.speed, 3);
   const double caster = cos(cfg.casterAngle * RAD);
-  const double stiff = cfg.frontStiffness * frontLoad * cfg.trail;                // Nm for each radian
+  const double stiff = most(cfg.frontStiffness * frontLoad * cfg.trail, cfg.armHold);     // Nm for each radian; in the air only the arms hold it
   const double damping = cfg.steeringDamper + stiff * cfg.trail / speed;
   const double rough = 3 * least(bike.speed / 30, 1) * sin(bike.travelled * 0.11);   // uneven road, in Nm
   bike.wobbleRate = (bike.wobbleRate + (rough - stiff * caster * bike.wobble) / cfg.steerInertia * dt)
@@ -497,8 +498,9 @@ static void stepWobble(Bike& bike, double frontLoad, const Config& cfg, double d
 void stepBike(Bike& bike, const Input& input, const Config& still, double dt, double curvature, const Ground& ground) {
   moveRider(bike, input, still, dt);
   const Config cfg = withRider(bike, still);
-  const double throttle = input.throttle;
   const double brake = input.brake;
+  // The electronics cut the gas while you brake, like on a real superbike.
+  const double throttle = input.throttle * (still.pitchControl != 0 ? 1 - clamp(brake, 0, 1) : 1);
   const bool clutch = input.clutch != 0;
   const double weight = cfg.mass * GRAVITY;
   const double wantedSideways = stepLean(bike, input.steer, curvature, cfg, dt);
@@ -583,7 +585,9 @@ void stepBike(Bike& bike, const Input& input, const Config& still, double dt, do
   const double frontLimit = frontLoad * sqrt(most(0, square(frontGrip) - square(turning)));
   // ABS is perfect in a straight line. In a deep lean it lets go too late, so a hard squeeze there
   // asks the front tyre for more than it has, and it washes out. Half a squeeze is safe.
-  const double late = cfg.crashes * cfg.absLeanError * clamp(2 * brake - 1, 0, 1) * clamp(std::abs(bike.lean) / (45 * RAD), 0, 1);
+  // Without ABS nothing lets go for you, upright or not.
+  const double late = cfg.crashes * clamp(2 * brake - 1, 0, 1)
+    * (cfg.abs != 0 ? cfg.absLeanError * clamp(std::abs(bike.lean) / (45 * RAD), 0, 1) : 1);
   const double squeezed = least(wantedBrake - rearBrake,
     frontLoad * sqrt(most(0, square(frontGrip * (1 + late)) - square(turning))));
   const double asked = sqrt(square(turning) + square(squeezed / most(frontLoad, 1))) / frontGrip;
@@ -611,7 +615,7 @@ void stepBike(Bike& bike, const Input& input, const Config& still, double dt, do
   const TyreForce back = stepBackTyre(bike, throttle, least(engineForce, mostDrive), rearBrake, rearLoad,
     puddle((1 - cfg.waterCleared) * ground.waterRear), spinning, cfg, dt);
   // The rider pulls on the bars, which helps for the first few degrees.
-  const double pull = pulling ? cfg.pullHelp / cfg.mass * clamp(1 - bike.wheelie / (12 * RAD), 0, 1) * clamp(bike.speed * 3.6 / 30 - 0.67, 0, 1) : 0;
+  const double pull = pulling ? cfg.pullHelp / cfg.mass * clamp(1 - bike.wheelie / (12 * RAD), 0, 1) * clamp(bike.speed * 3.6 / 30 - 0.67, 0, 1) * least(bike.load, 1) : 0;
   if (bike.stoppie == 0) stepTip(bike.wheelie, bike.wheelieRate, cfg.cgToRear, back.drive / cfg.mass, pull, gravity, cfg.maxWheelie, bike.bodyFrontRate, bike, cfg, dt);
   if (bike.wheelie == 0) stepTip(bike.stoppie, bike.stoppieRate, toFront, bike.speed > 0.3 ? (frontBrake - back.drive) / cfg.mass : 0, 0, gravity, cfg.maxStoppie, bike.bodyRearRate, bike, cfg, dt);
   if (cfg.crashes != 0) {
@@ -647,7 +651,7 @@ void stepBike(Bike& bike, const Input& input, const Config& still, double dt, do
   // 5. Air drag grows with speed squared.
   const double drag = wind;
   const double rolling = pressing * rollingResistance(bike.speed * 3.6, cfg);
-  const double hill = weight * ground.slope;            // gravity pulls back uphill, and helps downhill
+  const double hill = weight * ground.slope * cos(bike.heading);     // gravity pulls back uphill, and helps downhill
 
   // 6. acceleration = total force / mass, and never roll backwards.
   const double oldSpeed = bike.speed;

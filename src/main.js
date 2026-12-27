@@ -30,7 +30,7 @@ const label = (id, text) => { document.getElementById(id).textContent = text; };
 function applyOptions() {
   const wet = options.road === 'wet';
   cfg = { ...(wet ? wetConfig : bikeConfig), crashes: options.crashes === 'off' ? 0 : 1 };
-  if (options.crashes === 'hard') Object.assign(cfg, { tractionSlip: 1, pitchControl: 0 });       // all electronics switched off
+  if (options.crashes === 'hard') Object.assign(cfg, { tractionSlip: 1, pitchControl: 0, abs: 0 });       // all electronics switched off
   if (trafficFor !== options.traffic + options.road) {
     trafficFor = options.traffic + options.road;
     fillRoad();

@@ -95,6 +95,7 @@ export const bikeConfig = {
   trail: 0.09,          // m the tyre touches the road behind the steering axis
   steerInertia: 0.45,   // kg m^2 of fork and wheel turning with the bars
   standUp: 0.1,         // degrees the bike stands up for each Nm the brake turns the bars (0 = brakes never change your line)
+  armHold: 100,         // Nm for each radian: the arms keep the bars straight when the front wheel is light
   steerDelay: 0.25,     // s until the rider has steered enough for a front tyre that also brakes
   steeringDamper: 6.8,  // Nm for each radian per second. 0 = the bars shake for a long time
   frontStiffness: 10,   // how hard the front tyre pulls straight, for each radian and newton of weight
@@ -149,6 +150,7 @@ export const bikeConfig = {
 
   // Falling. Only when crashes are on in the menu.
   crashes: 0,
+  abs: 1,                 // 0 = switched off: squeeze too hard and the front wheel locks
   absLeanError: 0.35,     // how much too late ABS lets go in a deep lean (0 = never too late)
   fallSlide: 24,          // degrees the back can step out before the bike goes down
   highSideKick: 1.2,      // sudden grip (m/s^2) x slide (radians) that throws the rider off, above 10 degrees
