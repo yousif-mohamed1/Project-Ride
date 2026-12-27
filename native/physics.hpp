@@ -18,7 +18,8 @@ struct Config {
          springDamping = 0, wheelDrop = 0, squatRatio = 0, springTravel = 0, wheelWeight = 0, tyreSpring = 0, endDamping = 0, frontLift = 0,
          maxWheelie = 0, rearLift = 0, maxStoppie = 0, liftSpeed = 0, pullHelp = 0, pitchSize = 0, pitchControl = 0, casterAngle = 0, trail = 0, steerInertia = 0, standUp = 0, steerDelay = 0,
          steeringDamper = 0, frontStiffness = 0, tyreGrip = 0, maxLean = 0, maxLeanFast = 0,
-         bodyRoll = 0, armDelay = 0, hangOff = 0, rollStart = 0, rollIn = 0, rollStartUntil = 0, rollUp = 0,
+         bodyRoll = 0, armDelay = 0, hangOff = 0, bodyLead = 0, riderMass = 0, riderHeight = 0, bodyPace = 0, bodyStrength = 0,
+         slideBack = 0, slideForward = 0, tuckDown = 0, sitUpDrag = 0, rollStart = 0, rollIn = 0, rollStartUntil = 0, rollUp = 0,
          rollFlip = 0, riderStrength = 0, balance = 0, countersteer = 0, anticipation = 0,
          tapSoftness = 0, tightestTurn = 0, corneringAssist = 0, straightenAssist = 0,
          tyrePeakSlip = 0, tyreShape = 0, rearTyreRound = 0, camberGrip = 0, rollSize = 0,
@@ -39,6 +40,9 @@ struct Bike {
   double lean = 0;                            // radians, positive = right
   double leanRate = 0;                        // radians/s
   double riderLean = 0;                       // radians the rider is aiming for; the bike follows a moment later
+  double bodySide = 0, bodySideRate = 0;      // m the rider's own weight is to the right of the bike's middle
+  double bodyBack = 0, bodyBackRate = 0;      // m it is behind the normal place
+  double tuck = 0;                            // 1 = flat behind the screen, 0 = normal, -1 = sitting up
   double sideways = 0;                        // m/s^2 of cornering, positive = right
   double steerAngle = 0;                      // radians the front wheel is turned, positive = right
   double speed = 0;                           // m/s
@@ -114,7 +118,8 @@ void stepBike(Bike& bike, const Input& input, const Config& cfg, double dt, doub
   X(primaryRatio) X(finalRatio) X(drivetrainEfficiency) X(shiftTime) X(maxBrakeForce) \
   X(springRate) X(springDamping) X(wheelDrop) X(squatRatio) X(springTravel) X(wheelWeight) X(tyreSpring) X(endDamping) X(frontLift) \
   X(maxWheelie) X(rearLift) X(maxStoppie) X(liftSpeed) X(pullHelp) X(pitchSize) X(pitchControl) X(casterAngle) X(trail) X(steerInertia) X(standUp) X(steerDelay) X(steeringDamper) \
-  X(frontStiffness) X(tyreGrip) X(maxLean) X(maxLeanFast) X(bodyRoll) X(armDelay) X(hangOff) X(rollStart) \
+  X(frontStiffness) X(tyreGrip) X(maxLean) X(maxLeanFast) X(bodyRoll) X(armDelay) X(hangOff) X(bodyLead) X(riderMass) X(riderHeight) X(bodyPace) X(bodyStrength) \
+  X(slideBack) X(slideForward) X(tuckDown) X(sitUpDrag) X(rollStart) \
   X(rollIn) X(rollStartUntil) X(rollUp) X(rollFlip) X(riderStrength) X(balance) X(countersteer) \
   X(anticipation) X(tapSoftness) X(tightestTurn) X(corneringAssist) X(straightenAssist) \
   X(tyrePeakSlip) X(tyreShape) X(rearTyreRound) X(camberGrip) X(rollSize) X(tractionSlip) \
@@ -122,7 +127,7 @@ void stepBike(Bike& bike, const Input& input, const Config& cfg, double dt, doub
   X(maxSlide) X(waterCleared) X(railDistance) X(railFriction) X(leanGripLoss) X(crashes) \
   X(absLeanError) X(fallSlide) X(highSideKick) X(hitCrash)
 #define BIKE_VALUES(X) \
-  X(distance) X(travelled) X(x) X(heading) X(lean) X(leanRate) X(riderLean) X(sideways) \
+  X(distance) X(travelled) X(x) X(heading) X(lean) X(leanRate) X(riderLean) X(bodySide) X(bodySideRate) X(bodyBack) X(bodyBackRate) X(tuck) X(sideways) \
   X(steerAngle) X(speed) X(acceleration) X(gear) X(rpm) X(shiftTimer) X(clutch) X(clutchSlip) \
   X(fuelCut) X(roadFront) X(roadRear) X(bodyFront) X(bodyRear) X(bodyFrontRate) X(bodyRearRate) \
   X(wheelFront) X(wheelRear) X(wheelFrontRate) X(wheelRearRate) X(load) X(airborne) X(slide) X(slideRate) X(wobble) X(wobbleRate) \

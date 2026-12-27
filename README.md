@@ -124,7 +124,7 @@ your own `sounds/engine.wav` and `sounds/engine.json` in the folder. No recordin
 - What sliding and falling off feels like: Code, "A Twist of the Wrist"
 - How to build an engine sound: Farnell, "Designing Sound", the chapter about cars
 - Glare and fog: Akenine-Möller, Haines and Hoffman, "Real-Time Rendering", 3rd edition
-- Our own estimates: grip on wet asphalt (0.95), the speed where a motorcycle tyre floats (130 km/h), and how much water the front tyre clears (40%), the rider's strength (270 Nm), the fork's inertia, trail and front tyre stiffness (chosen to give the wobble in the book), and the small lift of the H2 (0.02)
+- Our own estimates: grip on wet asphalt (0.95), the speed where a motorcycle tyre floats (130 km/h), and how much water the front tyre clears (40%), the rider's strength (270 Nm), weight (75 kg) and how far and fast the body moves, the fork's inertia, trail and front tyre stiffness (chosen to give the wobble in the book), and the small lift of the H2 (0.02)
 
 ## License
 

@@ -129,7 +129,7 @@ function frame(now) {
   // Blend between the last two steps so motion looks smooth on any monitor.
   const blend = waiting / STEP;
   const view = { ...bike, throttle: input.throttle, brake: input.brake, braking: input.brake > 0.05, cars: traffic.cars, behind: (1 - blend) * STEP };
-  for (const key of ['distance', 'travelled', 'x', 'heading', 'lean', 'riderLean', 'steerAngle', 'wobble', 'wheelie', 'stoppie', 'slide',
+  for (const key of ['distance', 'travelled', 'x', 'heading', 'lean', 'riderLean', 'bodySide', 'bodyBack', 'tuck', 'steerAngle', 'wobble', 'wheelie', 'stoppie', 'slide',
     'bodyFront', 'bodyRear', 'wheelFront', 'wheelRear', 'wheelFrontRate', 'wheelRearRate']) {
     view[key] = previous[key] + (bike[key] - previous[key]) * blend;
   }

@@ -25,7 +25,8 @@ export const bikeConfig = {
 
   // Air and road
   airDensity: 1.2,
-  dragArea: 0.31,       // drag coefficient x frontal area. Superbikes: 0.30 to 0.35 (Cossalter)
+  dragArea: 0.31,       // drag coefficient x frontal area, rider tucked in. Superbikes: 0.30 to 0.35 (Cossalter)
+  sitUpDrag: 0.08,      // more when the rider sits up to brake
   liftArea: 0.02,       // the air also lifts the bike. Most: 0.06 to 0.12 (Cossalter), but the H2 has small wings
   tyrePressure: 2.7,    // bar. Softer tyres roll harder, most of all at high speed
 
@@ -69,12 +70,22 @@ export const bikeConfig = {
   endDamping: 2,        // extra damping when a spring is almost fully stretched, so it stops softly
   tyreSpring: 39,       // the tyre is a spring too, but much harder (bigger = harder)
 
+  // The rider's own weight. mass above already counts it
+  riderMass: 75,
+  riderHeight: 0.95,    // m, how high it is
+  bodyPace: 9,          // how quickly the body gets where the rider wants it (bigger = faster)
+  bodyStrength: 6,      // m/s^2, how hard the arms and legs can move it
+  bodyLead: 12,         // degrees of lean the body is ahead of the bike when going into a corner
+  slideBack: 0.12,      // m it moves back under full brakes, or to pull a wheelie
+  slideForward: 0.07,   // m it moves forward on full gas
+  tuckDown: 0.06,       // m it goes down when tucked in, and up when sitting up
+
   // One wheel in the air
   pitchControl: 1,      // electronics that keep both wheels down (0 = switched off: full gas or full brake can flip you)
   frontLift: 1,         // degrees they let the front rise under hard acceleration
   rearLift: 1.5,        // degrees they let the back rise under hard braking
   liftSpeed: 18,        // degrees per second a wheel climbs while the rider pulls (Space) with full gas or full brake
-  pullHelp: 400,        // Nm the rider adds by pulling on the bars, for the first few degrees
+  pullHelp: 300,        // Nm the rider adds by pulling on the bars, for the first few degrees
   pitchSize: 0.45,      // m, how far the mass is spread from front to back (bigger = tips slower)
   maxWheelie: 40,       // degrees, only when crashes are off. The balance point is about 48
   maxStoppie: 30,       // the same for the back wheel. Its balance point is about 50
@@ -109,7 +120,7 @@ export const bikeConfig = {
   rollFlip: 115,          // from one side to the other, holding the opposite key
   riderStrength: 270,     // Nm against the spinning front wheel. Fits the turn-in at 300 km/h in RIDE 5
   balance: 12,            // how tightly the bike follows the rider (lower = heavier, lazier)
-  countersteer: 0.45,     // part of the countersteering you see in the path of the bike (1 = all, the rider's body does nothing)
+  countersteer: 0.38,     // part of the countersteering you see in the path of the bike (1 = all, the rider's body does nothing)
   anticipation: 0.7,      // 0..1, how much of the following delay is removed
   tapSoftness: 1.5,       // above 1, a short tap of the key gives only a small lean
   tightestTurn: 0.25,     // 1 / smallest turning radius in metres

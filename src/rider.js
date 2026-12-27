@@ -83,8 +83,6 @@ export function createRider(bikeBody, handPosition) {
   const spine = new THREE.Vector3();
   const pole = new THREE.Vector3();
   const knuckle = new THREE.Vector3();
-  let hang = 0;      // -1..1: how far the body hangs off to the inside
-  let crouch = 0;    // -1 sitting up to brake, 0 normal, 1 tucked behind the screen
   let legOut = 0;    // 0..1: left leg off the peg under hard braking
   let footDown = 0;  // 0..1: right foot on the ground when stopped
 
@@ -124,13 +122,12 @@ export function createRider(bikeBody, handPosition) {
       bikeBody.add(parent);
       parent.position.set(0, 0, 0);
       parent.rotation.set(0, 0, 0);
-      hang = crouch = legOut = footDown = 0;
+      legOut = footDown = 0;
     }
-    // The rider moves first and the bike follows, so we use riderLean here, not lean.
+    // Where the body is comes from the physics, because its weight changes how the bike rides.
     const ease = (speed) => 1 - Math.exp(-speed * dt);
-    hang += (clamp(view.riderLean / 0.8, -1, 1) - hang) * ease(14);
-    const tuck = view.braking ? -Math.min(1, 1.5 * view.brake) : clamp((view.speed - 15) / 30, 0, 1) * view.throttle;
-    crouch += (tuck - crouch) * ease(view.braking ? 7 : 3);
+    const hang = clamp(view.bodySide / 0.2, -1, 1);    // -1..1: how far the body hangs off to the inside
+    const crouch = view.tuck;                         // -1 sitting up to brake, 0 normal, 1 tucked behind the screen
 
     // Hard braking in a straight line: the leg swings out, then returns to lean in.
     const swinging = view.brake > 0.6 && view.speed > 14 && Math.abs(view.riderLean) < 0.3;
@@ -139,7 +136,7 @@ export function createRider(bikeBody, handPosition) {
     footDown += ((stopped ? 1 : 0) - footDown) * ease(6);
 
     const angle = crouch > 0 ? lerp(0.87, 1.17, crouch) : lerp(0.87, 0.74, -crouch);
-    hips.set(0.15 * hang + 0.08 * footDown, 1.03 - 0.03 * Math.abs(hang) - 0.07 * footDown, 0.36 + 0.05 * Math.max(0, crouch));
+    hips.set(0.15 * hang + 0.08 * footDown, 1.03 - 0.03 * Math.abs(hang) - 0.07 * footDown, 0.36 + view.bodyBack);
     spine.set(0.24 * hang, Math.cos(angle), -Math.sin(angle)).normalize();
     chest.copy(hips).addScaledVector(spine, 0.46);
     torso.between(hips, chest);
