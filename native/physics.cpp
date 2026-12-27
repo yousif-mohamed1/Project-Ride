@@ -135,36 +135,56 @@ static double stepLean(Bike& bike, double steer, double curvature, const Config&
   const double pace = leaningIn
     ? mix(cfg.rollStart, cfg.rollIn, settled)
     : mix(cfg.rollUp, cfg.rollFlip, bike.riderLean * steer < 0 ? std::abs(steer) : 0);
-  const double inTheAir = clamp(bike.wheelie / (15 * RAD), 0, 1);   // hard to steer on one wheel
   // A spinning wheel is a gyroscope: tipping it takes a torque of inertia x spin x roll rate.
   // The rider's strength is limited, so the faster the wheels spin, the slower the bike rolls,
   // and a quick flip suffers more than a calm turn-in.
   const double gyroscope = cfg.frontWheelInertia * speed / cfg.wheelRadius * pace * RAD;
   const double rollRate = least(pace / (1 + gyroscope / cfg.riderStrength), lookUp(kmh, cfg.slowRollRate))
-    * (1 - 0.6 * inTheAir) * clamp(cfg.trail / trailNow(bike, cfg), 0.75, 1.35);
+    * clamp(cfg.trail / trailNow(bike, cfg), 0.75, 1.35);
   const double rollStep = rollRate * RAD * dt;
   const double riderMove = clamp(target - bike.riderLean, -rollStep, rollStep);
   bike.riderLean += riderMove;
+  // If the bike cannot follow, the rider waits for it.
+  bike.riderLean = clamp(bike.riderLean, bike.lean - 10 * RAD, bike.lean + 10 * RAD);
   // Feedforward: we know how fast the rider is moving, so the bike need not wait for an error.
   const double expectedRate = cfg.anticipation * riderMove / dt;
   const double wantedRoll = square(cfg.balance) * (bike.riderLean - bike.lean)
     + 2 * cfg.balance * (expectedRate - bike.leanRate);
 
-  // 3. The turn that produces it. To lean right, this first steers LEFT: countersteering.
+  // 3. From here on only forces move the bike. The rider pushes the bars. That push first has to
+  //    beat the spinning front wheel, which resists while the bike rolls. What is left turns the
+  //    front tyre, and its sideways force under the bike tips it over: to lean right, the tyre is
+  //    first pushed LEFT. That is countersteering.
+  const double lever = cfg.cgHeight / (square(cfg.cgHeight) + square(cfg.rollSize)) * cos(bike.lean);
+  const double frontMass = cfg.mass * cfg.cgToRear / cfg.wheelbase;            // what the front tyre pushes sideways
+  const double rollPerNewton = lever / frontMass;
+  const double spin = cfg.frontWheelInertia * speed / cfg.wheelRadius;
+  // The rider knows how the bike normally answers and pushes for that, with limited strength and
+  // arms that need a moment.
+  const double push = clamp(spin * bike.leanRate + wantedRoll / rollPerNewton * cfg.trail, -cfg.riderStrength, cfg.riderStrength);
+  bike.barTorque += (push - bike.barTorque) * (1 - exp(-dt / cfg.armDelay));
+  // The tyre can only give what it has left: little on a wet road or on full brakes, nothing in the
+  // air. And a slow bike makes little sideways force, however far the bars turn.
+  const double room = least(bike.frontRoom, frontMass * square(speed) * cfg.tightestTurn);
+  const double tyrePush = clamp((bike.barTorque - spin * bike.leanRate) / trailNow(bike, cfg), -room, room);
+  const double fromBars = tyrePush * rollPerNewton;
+  // The rider's own weight does a little too, also when the front tyre cannot. At walking speed it
+  // is the feet.
+  const double fromBody = clamp(wantedRoll - fromBars, -cfg.bodyRoll, cfg.bodyRoll)
+    + (wantedRoll - fromBars) * clamp(1 - kmh / 15, 0, 1);
+
+  // 4. The turn. Gravity pulls a leaned bike over and turning holds it up, so a steady lean needs
+  //    exactly this turn. The push of the front tyre that rolls the bike also moves its path.
   const double steadySideways = GRAVITY * turnFor(bike.lean, cfg);
-  const double wantedSideways = steadySideways - cfg.rollHeight * wantedRoll / cos(bike.lean);
-  // On the path of the bike we soften that wrong-way push. At full strength it delays every
-  // turn, and it fights the straightening assist until the bike weaves down the road.
-  // Slow bikes get none of it: there it would kick the bike the wrong way before every turn.
-  const double countersteer = lookUp(kmh, cfg.slowCountersteer) * (wantedSideways - steadySideways);
+  // At low speed a rider moves the bike under his body instead, so its path stays calm.
+  const double countersteer = -lookUp(kmh, cfg.slowCountersteer) * fromBars / lever;
   const auto limited = [&](double value) { return clamp(value, -maxSideways, maxSideways); };
   const double sideways = limited(steadySideways + cfg.countersteer * countersteer) * pressed / GRAVITY;
   bike.steerAngle = speed > 0.5
     ? atan(cfg.wheelbase * limited(steadySideways + countersteer) / square(speed)) : 0;
 
-  // 4. Balance assist: the rider always manages to hold the lean, so the bike never just
-  //    falls over. Grip still limits the turn itself, so going in too fast runs you wide.
-  bike.leanRate += wantedRoll * dt;
+  // 5. The roll itself.
+  bike.leanRate += (fromBars + clamp(fromBody, -30, 30)) * dt;
   bike.lean += bike.leanRate * dt;
 
   bike.sideways = sideways;
@@ -526,6 +546,10 @@ void stepBike(Bike& bike, const Input& input, const Config& cfg, double dt, doub
   // Turning the bars a little more is how the rider gives the front tyre more slip.
   bike.steerAngle += sign(bike.lean) * bike.frontSlip;
   bike.barPush += (barsPushBack(bike, frontBrake, cfg) - bike.barPush) * (1 - exp(-dt / 0.05));
+
+  // What the front tyre has left to roll the bike with, in newtons.
+  bike.frontRoom = bike.wheelie > 0.05 || bike.airborne != 0 ? 0
+    : frontLoad * sqrt(most(0, square(frontGrip) - square(turning) - square(frontBrake / most(frontLoad, 1))));
 
   // 5. Air drag grows with speed squared.
   const double drag = wind;

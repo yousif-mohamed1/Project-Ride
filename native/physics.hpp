@@ -18,7 +18,7 @@ struct Config {
          springDamping = 0, wheelDrop = 0, squatRatio = 0, springTravel = 0, wheelWeight = 0, tyreSpring = 0, endDamping = 0, frontLift = 0,
          maxWheelie = 0, wheelieSpeed = 0, casterAngle = 0, trail = 0, steerInertia = 0, standUp = 0, steerDelay = 0,
          steeringDamper = 0, frontStiffness = 0, tyreGrip = 0, maxLean = 0, maxLeanFast = 0,
-         rollHeight = 0, hangOff = 0, rollStart = 0, rollIn = 0, rollStartUntil = 0, rollUp = 0,
+         bodyRoll = 0, armDelay = 0, hangOff = 0, rollStart = 0, rollIn = 0, rollStartUntil = 0, rollUp = 0,
          rollFlip = 0, riderStrength = 0, balance = 0, countersteer = 0, anticipation = 0,
          tapSoftness = 0, tightestTurn = 0, corneringAssist = 0, straightenAssist = 0,
          tyrePeakSlip = 0, tyreShape = 0, rearTyreRound = 0, camberGrip = 0, rollSize = 0,
@@ -73,6 +73,8 @@ struct Bike {
   double touchingRail = 0;
   double frontSlide = 0;                      // radians the front tyre has washed out (always positive)
   double frontSlip = 0;                       // extra slip the rider gives the front tyre while it brakes, by steering more
+  double barTorque = 0;                       // Nm the rider pushes on the bars, positive = to lean right
+  double frontRoom = 1000;                      // N, sideways force the front tyre has left
   double barPush = 0;                         // Nm, how hard the front brake turns the bars, which makes the bike stand up
   double kick = 0;                            // m/s^2, how hard a tyre that grips again throws the bike up
   double fallen = 0;                          // 0 = riding, 1 = low side, 2 = high side, 3 = hit something
@@ -110,7 +112,7 @@ void stepBike(Bike& bike, const Input& input, const Config& cfg, double dt, doub
   X(primaryRatio) X(finalRatio) X(drivetrainEfficiency) X(shiftTime) X(maxBrakeForce) \
   X(springRate) X(springDamping) X(wheelDrop) X(squatRatio) X(springTravel) X(wheelWeight) X(tyreSpring) X(endDamping) X(frontLift) \
   X(maxWheelie) X(wheelieSpeed) X(casterAngle) X(trail) X(steerInertia) X(standUp) X(steerDelay) X(steeringDamper) \
-  X(frontStiffness) X(tyreGrip) X(maxLean) X(maxLeanFast) X(rollHeight) X(hangOff) X(rollStart) \
+  X(frontStiffness) X(tyreGrip) X(maxLean) X(maxLeanFast) X(bodyRoll) X(armDelay) X(hangOff) X(rollStart) \
   X(rollIn) X(rollStartUntil) X(rollUp) X(rollFlip) X(riderStrength) X(balance) X(countersteer) \
   X(anticipation) X(tapSoftness) X(tightestTurn) X(corneringAssist) X(straightenAssist) \
   X(tyrePeakSlip) X(tyreShape) X(rearTyreRound) X(camberGrip) X(rollSize) X(tractionSlip) \
@@ -123,4 +125,4 @@ void stepBike(Bike& bike, const Input& input, const Config& cfg, double dt, doub
   X(fuelCut) X(roadFront) X(roadRear) X(bodyFront) X(bodyRear) X(bodyFrontRate) X(bodyRearRate) \
   X(wheelFront) X(wheelRear) X(wheelFrontRate) X(wheelRearRate) X(load) X(airborne) X(slide) X(slideRate) X(wobble) X(wobbleRate) \
   X(slip) X(bend) X(traction) X(push) X(wheelie) X(wheelieRate) X(wheelieLimited) \
-  X(stoppieLimited) X(gripLimited) X(touchingRail) X(frontSlide) X(frontSlip) X(barPush) X(kick) X(fallen)
+  X(stoppieLimited) X(gripLimited) X(touchingRail) X(frontSlide) X(frontSlip) X(barTorque) X(frontRoom) X(barPush) X(kick) X(fallen)

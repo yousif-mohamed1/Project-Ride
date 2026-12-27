@@ -87,7 +87,8 @@ export const bikeConfig = {
   tyreGrip: 1.4,          // total grip, shared between cornering, braking and power
   maxLean: 52,            // degrees, up to about 200 km/h
   maxLeanFast: 46,        // degrees at 300 km/h
-  rollHeight: 0.9,        // how hard the bike is to tip over (bigger = lazier)
+  bodyRoll: 5,            // radians/s^2 the rider can roll the bike without the front tyre: body, knees and the back tyre
+  armDelay: 0.03,         // s until the arms push as hard as the rider wants
   hangOff: 0.055,         // m the rider's body moves the total weight to the inside at full lean
   // Low-speed gradient: [km/h, limit]. Values in between are blended, and above the
   // last speed these do nothing. RIDE 5 leans about 50 degrees in a 46 km/h hairpin.
@@ -103,7 +104,7 @@ export const bikeConfig = {
   rollFlip: 115,          // from one side to the other, holding the opposite key
   riderStrength: 270,     // Nm against the spinning front wheel. Fits the turn-in at 300 km/h in RIDE 5
   balance: 12,            // how tightly the bike follows the rider (lower = heavier, lazier)
-  countersteer: 0.25,     // how much countersteering first pushes the bike the wrong way (1 = real)
+  countersteer: 0.45,     // part of the countersteering you see in the path of the bike (1 = all, the rider's body does nothing)
   anticipation: 0.7,      // 0..1, how much of the following delay is removed
   tapSoftness: 1.5,       // above 1, a short tap of the key gives only a small lean
   tightestTurn: 0.25,     // 1 / smallest turning radius in metres

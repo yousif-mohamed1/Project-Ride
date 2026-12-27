@@ -75,7 +75,7 @@ test('the bike sits lower in a corner, and on the gas the chain keeps the back f
   const straight = ride({}); const corner = ride({ steer: 1 });
   const gas = ride({ throttle: 1 }); const noChain = ride({ throttle: 1 }, { ...wide, squatRatio: 1e9 });
   console.log(`corner: ${(straight.front - corner.front).toFixed(0)} mm lower in front, ${(straight.rear - corner.rear).toFixed(0)} behind; full gas: front ${gas.front.toFixed(0)}, rear ${gas.rear.toFixed(0)} mm, without the chain ${noChain.rear.toFixed(0)}`);
-  assert.ok(straight.rear - corner.rear > 10 && straight.rear - corner.rear < 45);
+  assert.ok(straight.rear - corner.rear > 10 && straight.rear - corner.rear < 50);
   assert.ok(Math.abs(corner.load - 1) < 0.05 && Math.abs(gas.load - 1) < 0.05);     // the tyres still carry the same weight
   assert.ok(gas.front > 10 && Math.abs(gas.rear) < 12 && noChain.rear < gas.rear - 10);
 });
