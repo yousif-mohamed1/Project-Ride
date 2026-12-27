@@ -83,6 +83,22 @@ double leanFor(double turn, const Config& cfg) {
   return turn == 0 ? 0 : sign(turn) * (low + high) / 2;
 }
 
+// How far the front wheel touches the road behind the steering axis. When the nose dives the fork
+// stands steeper and this gets shorter, so the bike steers quicker. On the gas it gets longer.
+static double trailNow(const Bike& bike, const Config& cfg) {
+  const double nose = ((bike.bodyFront - bike.wheelFront) - (bike.bodyRear - bike.wheelRear)) / cfg.wheelbase;
+  return most(0.3 * cfg.trail, cfg.trail + nose * cfg.wheelRadius / square(cos(cfg.casterAngle * RAD)));
+}
+
+// The bars push back when the front brakes in a corner, in Nm. A leaned tyre touches the road
+// beside the middle of the wheel. The brake pulls there, and that turns the bars into the corner,
+// which lifts the bike up. (The weight and the sideways force also work on the bars, but in a
+// steady corner those two almost cancel each other.) brake: front brake force in newtons.
+static double barsPushBack(const Bike& bike, double brake, const Config& cfg) {
+  const double beside = (2 * cfg.tyreRound - cfg.rearTyreRound) * sin(std::abs(bike.lean));
+  return brake * beside * cos(cfg.casterAngle * RAD);
+}
+
 // Balance. A bike is an upside-down pendulum: gravity pulls it further over,
 // and turning pushes it back up. The rider balances the two by steering.
 // Returns the sideways acceleration in m/s^2 (positive = right).
@@ -100,7 +116,10 @@ static double stepLean(Bike& bike, double steer, double curvature, const Config&
     cfg.maxLean + (cfg.maxLeanFast - cfg.maxLean) * clamp((speed - 55) / 28, 0, 1),
     lookUp(kmh, cfg.slowLean));
   const double leanLimit = least(topLean * RAD, leanFor(maxSideways / GRAVITY, cfg));
-  const double ridden = sign(steer) * pow(std::abs(steer), cfg.tapSoftness) * leanLimit;
+  double ridden = sign(steer) * pow(std::abs(steer), cfg.tapSoftness) * leanLimit;
+  // Braking makes the bike want to stand up, so the same push on the bars gives less lean. The
+  // player has to answer that by pushing more.
+  if (ridden * bike.lean > 0) ridden = sign(ridden) * most(0, std::abs(ridden) - bike.barPush * cfg.standUp * RAD);
   const double roadLean = cfg.corneringAssist * leanFor(square(speed) * curvature / GRAVITY, cfg);
   const double straighten = (1 - std::abs(steer))
     * clamp(atan(-bike.heading * speed * cfg.straightenAssist / GRAVITY), -25 * RAD, 25 * RAD);
@@ -122,7 +141,7 @@ static double stepLean(Bike& bike, double steer, double curvature, const Config&
   // and a quick flip suffers more than a calm turn-in.
   const double gyroscope = cfg.frontWheelInertia * speed / cfg.wheelRadius * pace * RAD;
   const double rollRate = least(pace / (1 + gyroscope / cfg.riderStrength), lookUp(kmh, cfg.slowRollRate))
-    * (1 - 0.6 * inTheAir);
+    * (1 - 0.6 * inTheAir) * clamp(cfg.trail / trailNow(bike, cfg), 0.75, 1.35);
   const double rollStep = rollRate * RAD * dt;
   const double riderMove = clamp(target - bike.riderLean, -rollStep, rollStep);
   bike.riderLean += riderMove;
@@ -342,6 +361,23 @@ static TyreForce stepBackTyre(Bike& bike, double throttle, double engineForce, d
   return {drive, sideways};
 }
 
+// The front tyre steers the bike, and in a corner it also brakes: both with the same rubber.
+// turning, braking: what is asked, compared with the weight on it. grip: the most it can give.
+// A tyre that brakes needs more sideways slip for the same corner. The rider gives it by turning
+// the bars further, but a moment late, and until then the front runs a little wide.
+struct FrontTyre { double sideways, extra; };       // what it gives, and the extra slip it needs
+static FrontTyre frontTyre(const Bike& bike, double turning, double braking, double grip, const Config& cfg) {
+  if (turning < 1e-3) return {0, 0};
+  const double alone = slipFor(least(turning / grip, 0.985), cfg);              // rolling freely
+  const double both = sqrt(square(turning) + square(braking));
+  const double total = slipFor(least(both / grip, 0.985), cfg);
+  const double extra = most(0, total * turning / both - alone);
+  const double across = alone + bike.frontSlip;
+  const double along = total * braking / both;
+  const double slip = sqrt(square(across) + square(along)) + 1e-9;
+  return {tyreGrip(slip, cfg) * grip / cfg.tyreGrip * across / slip, extra};
+}
+
 // Rolling resistance of the tyres, compared with the weight. It grows with speed, because the
 // rubber is squeezed more often. Measured by K. Cooper, printed in Cossalter's book.
 double rollingResistance(double kmh, const Config& cfg) {
@@ -379,7 +415,9 @@ void stepBike(Bike& bike, const Input& input, const Config& cfg, double dt, doub
   const double frontShare = cfg.cgToRear / cfg.wheelbase;
   bike.push += (bike.acceleration - bike.push) * (1 - exp(-dt / 0.03));
   const double wind = 0.5 * cfg.airDensity * cfg.dragArea * square(bike.speed);   // pushes on the rider, high up
-  const double moved = (cfg.mass * bike.push + wind) * cfg.cgHeight / cfg.wheelbase;
+  // A leaned bike has its weight lower, so less of it moves.
+  const double height = cfg.cgHeight * cos(bike.lean);
+  const double moved = (cfg.mass * bike.push + wind) * height / cfg.wheelbase;
   const double rearLoad = clamp(pressing * (1 - frontShare) + moved, 0.03 * pressing, pressing);
   const double frontLoad = pressing - rearLoad;
   // Water: the faster you hit a puddle, the less time it has to get out of the way, until the
@@ -434,7 +472,7 @@ void stepBike(Bike& bike, const Input& input, const Config& cfg, double dt, doub
   // 3. Brakes. The best split follows the weight: hard braking on a dry road leaves almost
   //    nothing for the back wheel, but in the rain it does a real part of the work.
   //    The rider stops squeezing when the back wheel lifts, and ABS when the front would slide.
-  const double stoppieForce = pressing * (1 - frontShare) * cfg.wheelbase / cfg.cgHeight;
+  const double stoppieForce = pressing * (1 - frontShare) * cfg.wheelbase / height;
   const double turning = std::abs(turnFor(bike.lean, cfg));
   const double wantedBrake = least(brake * cfg.maxBrakeForce, stoppieForce);
   const double rearBrake = bike.speed > 0.5 ? least(0.8 * wantedBrake * rearLoad / pressing,
@@ -456,7 +494,7 @@ void stepBike(Bike& bike, const Input& input, const Config& cfg, double dt, doub
 
   // 4. The engine turns the back wheel, and only the back wheel pushes the bike. More push than
   //    the weight can hold down lifts the front, and the rider does not let it go over.
-  const double wheelieForce = pressing * cfg.cgToRear / cfg.cgHeight;
+  const double wheelieForce = pressing * cfg.cgToRear / height;
   // Part of the torque goes into spinning up the wheel and the engine itself. In a low gear the
   // engine turns many times for each turn of the wheel, so there it costs the most.
   const bool linked = !clutch && bike.shiftTimer == 0 && joined > clutchRpm;
@@ -476,14 +514,18 @@ void stepBike(Bike& bike, const Input& input, const Config& cfg, double dt, doub
   // The path of the bike: each end turns as much as its own tyre holds. A front that slides
   // runs wide, and so does a back that has stepped out.
   double held = 1;
+  const FrontTyre tyre = frontTyre(bike, turning, frontBrake / most(frontLoad, 1), frontGrip, cfg);
+  bike.frontSlip += (tyre.extra - bike.frontSlip) * (1 - exp(-dt / cfg.steerDelay));
   if (turning > 0.05) {
-    const double front = sqrt(most(0, square(frontGrip) - square(frontBrake / most(frontLoad, 1)))) / turning
-      * (1 - bike.frontSlide);
+    const double front = tyre.sideways / turning * (1 - bike.frontSlide);
     const double rear = std::abs(back.sideways) / (rearLoad * turning);
     held = frontShare * least(front, 1) + (1 - frontShare) * least(rear, 1);
   }
   const double sideways = wantedSideways * held;
   bike.sideways = sideways;
+  // Turning the bars a little more is how the rider gives the front tyre more slip.
+  bike.steerAngle += sign(bike.lean) * bike.frontSlip;
+  bike.barPush += (barsPushBack(bike, frontBrake, cfg) - bike.barPush) * (1 - exp(-dt / 0.05));
 
   // 5. Air drag grows with speed squared.
   const double drag = wind;

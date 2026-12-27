@@ -78,6 +78,8 @@ export const bikeConfig = {
   casterAngle: 24,      // degrees the fork leans back
   trail: 0.09,          // m the tyre touches the road behind the steering axis
   steerInertia: 0.45,   // kg m^2 of fork and wheel turning with the bars
+  standUp: 0.1,         // degrees the bike stands up for each Nm the brake turns the bars (0 = brakes never change your line)
+  steerDelay: 0.25,     // s until the rider has steered enough for a front tyre that also brakes
   steeringDamper: 6.8,  // Nm for each radian per second. 0 = the bars shake for a long time
   frontStiffness: 10,   // how hard the front tyre pulls straight, for each radian and newton of weight
 
