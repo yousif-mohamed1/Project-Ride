@@ -6,7 +6,7 @@ const $ = (id) => document.getElementById(id);
 
 export function createDashboard() {
   const el = Object.fromEntries(
-    ['speed', 'gear', 'rpm', 'rpmFill', 'hint', 'lean', 'tyres', 't100', 't200', 'top'].map((id) => [id, $(id)]),
+    ['speed', 'gear', 'rpm', 'rpmFill', 'hint', 'lean', 'leanMark', 'tyres', 't100', 't200', 'top'].map((id) => [id, $(id)]),
   );
   let timer = 0;
   let times = {};
@@ -53,7 +53,9 @@ export function createDashboard() {
     return '';
   }
 
-  function draw(bike, cfg) {
+  // steer: -1..1, where the mouse is. The mark in the middle = no lean.
+  function draw(bike, cfg, steer = 0) {
+    el.leanMark.style.left = `${50 + 50 * steer}%`;
     el.speed.textContent = Math.round(bike.speed * 3.6);
     el.gear.textContent = bike.gear;
     el.lean.textContent = Math.round(Math.abs(bike.lean) * 180 / Math.PI);

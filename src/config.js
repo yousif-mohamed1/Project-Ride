@@ -196,3 +196,12 @@ export const wetConfig = {
   rollIn: 36,             // a rider is gentler in the rain
   rollFlip: 88,
 };
+
+// Steering with the mouse. The lean follows the mouse evenly, and the player chooses how much the
+// bike helps in the menu. The keyboard never gets help.
+const mouseHelp = (corneringAssist, straightenAssist) => ({ tapSoftness: 1, corneringAssist, straightenAssist });
+export const mouseConfig = {
+  off: mouseHelp(0, 0),
+  light: mouseHelp(0.33, 0.8),     // hands off the mouse, it still runs wide
+  strong: mouseHelp(0.9, 1.5),     // hands off the mouse, it still gets round the bend
+};

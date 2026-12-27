@@ -4,5 +4,6 @@ export default {
   build: { license: { fileName: 'licenses.md' }, target: 'esnext' },
   worker: { format: 'es' },
   optimizeDeps: { entries: 'index.html' },
-  server: { watch: { ignored: ['**/tools/**', '**/books/**', '**/native/**', '**/tests/**'] } },
+  // A plain address: on some PCs Windows refuses the newer kind (::1) that "localhost" can mean.
+  server: { host: '127.0.0.1', watch: { ignored: ['**/tools/**', '**/books/**', '**/native/**', '**/tests/**'] } },
 };

@@ -43,7 +43,7 @@ The graphics are still simple on purpose: the physics came first.
 |---|---|
 | W / Up | Throttle |
 | S / Down | Brake |
-| A / D or Left / Right | Lean |
+| A / D or Left / Right, or the mouse | Lean. Choose keyboard or mouse in the menu; the mouse has steering assist Off, Light or Strong |
 | Shift (held) | Half throttle or half brake |
 | Space (held) | Lift a wheel. With gas in a low gear: a wheelie. With the brake: the back wheel. Full (W or S) climbs, half (Shift) holds, letting go brings it down |
 | F (held) | Clutch: rev the engine freely, let go to launch |
@@ -82,7 +82,7 @@ You need [Node.js](https://nodejs.org).
 - `src/rain.js`: the rain
 - `src/cars.js`: draws the cars, vans and trucks
 - `src/sparks.js`: sparks from scraping metal
-- `src/input.js`: keyboard
+- `src/input.js`: keyboard and mouse
 - `src/engine.js`: our own engine sound: cylinders, pipes, air box and supercharger
 - `src/synth.js`: mixes the engine with wind, tyres and passing cars
 - `src/recording.js`: plays the recorded engine at any rpm

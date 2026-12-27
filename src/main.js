@@ -1,5 +1,5 @@
 // The game loop: read input -> physics -> draw.
-import { bikeConfig, wetConfig, feelConfig, soundConfig } from './config.js';
+import { bikeConfig, wetConfig, mouseConfig, feelConfig, soundConfig } from './config.js';
 import { createBike, stepBike, shift, startCrash, stepCrash } from './physics.js';
 import { roadCurvature, groundUnder } from './road.js';
 import { createTraffic, CARS } from './traffic.js';
@@ -33,6 +33,10 @@ function applyOptions() {
   const wet = options.road === 'wet';
   cfg = { ...(wet ? wetConfig : bikeConfig), crashes: options.crashes === 'off' ? 0 : 1 };
   if (options.crashes === 'hard') Object.assign(cfg, { tractionSlip: 1, pitchControl: 0, abs: 0 });       // all electronics switched off
+  const mouse = options.steering === 'mouse';
+  if (mouse) Object.assign(cfg, mouseConfig[options.assist]);
+  input.useMouse(mouse, options.sensitivity);
+  document.getElementById('leanBar').hidden = !mouse;
   if (trafficFor !== options.traffic + options.road) {
     trafficFor = options.traffic + options.road;
     fillRoad();
@@ -60,6 +64,7 @@ function getUp() {
     bodyFrontRate: 0, bodyRearRate: 0, wheelFrontRate: 0, wheelRearRate: 0 });
   previous = { ...bike };
   crash = null;
+  input.centre();
 }
 
 function fallStep() {
@@ -77,14 +82,15 @@ function restart() {
   crash = null;
   bike = newBike();
   previous = { ...bike };
+  input.centre();
   fillRoad();
   dashboard.reset();
 }
 
 const menu = createMenu(options, {
   onChange: applyOptions,
-  onPlay: () => { input.enable(true); sound.pause(false); },
-  onPause: () => { input.enable(false); sound.pause(true); },
+  onPlay: () => { input.enable(true); holdMouse(); sound.pause(false); },
+  onPause: () => { input.enable(false); document.exitPointerLock(); sound.pause(true); },
   onRestart: restart,
 });
 // The keys change the same choices, so the menu always shows the truth.
@@ -97,6 +103,16 @@ const input = createInput({
   onReset: () => (crash ? getUp() : restart()),
 });
 applyOptions();
+
+// While you steer with the mouse the game keeps the pointer, so it cannot leave the window.
+// After Esc the system refuses this for about a second, so we ask again.
+function holdMouse() {
+  if (menu.open || options.steering !== 'mouse' || document.pointerLockElement) return;
+  const again = () => setTimeout(holdMouse, 300);
+  document.getElementById('view').requestPointerLock({ unadjustedMovement: true })?.catch(again);
+}
+// The pointer is free again (Esc, or another window): pause.
+document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement) menu.pause(); });
 
 let lastTime = performance.now();
 let waiting = 0;        // real time not yet simulated
@@ -147,7 +163,7 @@ function frame(now) {
     view.bodyFront = view.bodyRear = groundUnder(now.riderDistance, 0, 0).front;
   }
   scene.draw(view, menu.open && bike.speed > 0 ? 0 : dt);     // paused: hold the picture still
-  dashboard.draw(bike, cfg);
+  dashboard.draw(bike, cfg, input.steer);
   sound.update(bike, input, options.camera === 'Helmet', options.road === 'wet', traffic.cars);
   requestAnimationFrame(frame);
 }

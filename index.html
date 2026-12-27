@@ -18,6 +18,22 @@
     <form id="options">
       <h1>Moto Game</h1>
       <fieldset>
+        <legend>Steering</legend>
+        <label><input type="radio" name="steering" value="keyboard"><span>Keyboard</span></label>
+        <label><input type="radio" name="steering" value="mouse"><span>Mouse</span></label>
+      </fieldset>
+      <fieldset id="assistChoice" hidden>
+        <legend>Steering assist</legend>
+        <label><input type="radio" name="assist" value="off"><span>Off</span></label>
+        <label><input type="radio" name="assist" value="light"><span>Light</span></label>
+        <label><input type="radio" name="assist" value="strong"><span>Strong</span></label>
+      </fieldset>
+      <fieldset id="sensitivityChoice" hidden>
+        <legend>Mouse sensitivity</legend>
+        <input type="range" name="sensitivity" min="10" max="150" step="5" aria-label="Mouse sensitivity">
+        <span id="sensitivityText"></span>
+      </fieldset>
+      <fieldset>
         <legend>Road</legend>
         <label><input type="radio" name="road" value="dry"><span>Dry</span></label>
         <label><input type="radio" name="road" value="wet"><span>Wet, raining</span></label>
@@ -59,7 +75,7 @@
         <button type="submit" id="play">Play</button>
         <button type="button" id="restart" hidden>Restart</button>
       </div>
-      <p id="keys"><b>W</b> gas &nbsp; <b>S</b> brake &nbsp; <b>A</b>/<b>D</b> lean &nbsp; <b>E</b>/<b>Q</b> gears &nbsp; <b>Shift</b> half gas/brake<br>
+      <p id="keys"><b>W</b> gas &nbsp; <b>S</b> brake &nbsp; <span id="leanKeys"><b>A</b>/<b>D</b> lean</span> &nbsp; <b>E</b>/<b>Q</b> gears &nbsp; <b>Shift</b> half gas/brake<br>
         <b>F</b> clutch &nbsp; <b>Space</b> + gas or brake: lift a wheel &nbsp; <b>R</b> restart &nbsp; <b>C</b> camera &nbsp; <b>T</b> road<br>
         <b>M</b> sound &nbsp; <b>F11</b> full screen &nbsp; <b>Esc</b> this menu</p>
     </form>
@@ -72,6 +88,7 @@
   </div>
   <div id="dash">
     <div id="hint"></div>
+    <div id="leanBar" hidden><div id="leanMark"></div></div>
     <div id="rpmBar"><div id="rpmFill"></div></div>
     <div id="readout">
       <div id="gear">1</div>

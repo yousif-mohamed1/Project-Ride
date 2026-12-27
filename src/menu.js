@@ -4,10 +4,12 @@ const SAVED = 'moto-game-options';
 
 // What the player chose last time, or these the first time.
 export function loadOptions() {
-  const options = { road: 'dry', traffic: 'light', crashes: 'on', camera: 'Chase', shake: 'on', engine: 'own', volume: 80 };
+  const options = { road: 'dry', traffic: 'light', crashes: 'on', camera: 'Chase', shake: 'on', engine: 'own', volume: 80,
+    steering: 'keyboard', assist: 'light', sensitivity: 50 };
   try {
     const saved = JSON.parse(localStorage.getItem(SAVED));
     for (const key in options) if (typeof saved?.[key] === typeof options[key]) options[key] = saved[key];
+    if (!['off', 'light', 'strong'].includes(options.assist)) options.assist = 'light';
   } catch { /* nothing saved, or damaged: use the normal ones */ }
   return options;
 }
@@ -19,17 +21,23 @@ export function createMenu(options, { onChange, onPlay, onPause, onRestart }) {
   let open = true;
   let ready = false;
   let started = false;
+  let pausedAt = 0;
 
   const save = () => localStorage.setItem(SAVED, JSON.stringify(options));
 
   // Show the current choices in the menu.
   function show() {
-    for (const key of ['road', 'traffic', 'crashes', 'camera', 'shake', 'engine']) {
+    for (const key of ['road', 'traffic', 'crashes', 'camera', 'shake', 'engine', 'steering', 'assist']) {
       const choice = [...form.elements[key]].find((button) => button.value === options[key]);
       if (choice) choice.checked = true;
     }
     form.elements.volume.value = options.volume;
     $('volumeText').textContent = `${options.volume}%`;
+    form.elements.sensitivity.value = options.sensitivity;
+    $('sensitivityText').textContent = `${options.sensitivity}%`;
+    const mouse = options.steering === 'mouse';
+    $('assistChoice').hidden = $('sensitivityChoice').hidden = !mouse;
+    $('leanKeys').innerHTML = mouse ? '<b>Mouse</b> lean' : '<b>A</b>/<b>D</b> lean';
   }
 
   function setOpen(value) {
@@ -50,8 +58,15 @@ export function createMenu(options, { onChange, onPlay, onPause, onRestart }) {
     onPlay();
   }
 
+  function pause() {
+    if (open || !started) return;
+    pausedAt = performance.now();
+    setOpen(true);
+    onPause();
+  }
+
   form.addEventListener('input', ({ target }) => {
-    options[target.name] = target.name === 'volume' ? Number(target.value) : target.value;
+    options[target.name] = target.type === 'range' ? Number(target.value) : target.value;
     show();
     save();
     onChange();
@@ -60,12 +75,14 @@ export function createMenu(options, { onChange, onPlay, onPause, onRestart }) {
   $('restart').addEventListener('click', () => { onRestart(); play(); });
   addEventListener('keydown', (event) => {
     if (event.code !== 'Escape' || event.repeat || !started) return;
-    if (open) play();
-    else { setOpen(true); onPause(); }
+    // One press of Esc can also let go of the mouse, which pauses first. Do not undo that.
+    if (!open) pause();
+    else if (performance.now() - pausedAt > 300) play();
   });
 
   return {
     get open() { return open; },
+    pause,
     // part: 0..1
     loading(part, text) {
       $('loadingFill').style.transform = `scaleX(${part})`;

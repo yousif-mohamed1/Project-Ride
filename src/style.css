@@ -7,6 +7,8 @@ body { margin: 0; overflow: hidden; background: #05070d; color: #f2f4f8; font-fa
 #records span { display: inline-block; min-width: 80px; font-weight: 600; }
 #dash { bottom: 20px; left: 50%; transform: translateX(-50%); width: min(560px, calc(100vw - 32px)); }
 #hint { height: 24px; text-align: center; font-weight: 700; color: #ffb02e; }
+#leanBar { position: relative; height: 4px; margin: 6px auto 12px; width: 60%; border-radius: 2px; background: linear-gradient(90deg, #ffffff40 49.5%, #fff 49.5% 50.5%, #ffffff40 50.5%); }
+#leanMark { position: absolute; left: 50%; top: -5px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: #ffb02e; }
 #rpmBar { height: 12px; background: #ffffff26; border-radius: 6px; overflow: hidden; }
 #rpmFill { height: 100%; background: #38d9a9; transform-origin: left; transform: scaleX(0); }
 #rpmFill.shift { background: #ff4040; }
@@ -37,7 +39,7 @@ body.inMenu :is(#help, #records, #dash), body:has(#loading:not([hidden])) :is(#h
 #options label input:checked + span { background: #ffb02e; color: #05070d; font-weight: 700; }
 #options input:focus-visible + span, #options button:focus-visible, #options input[type=range]:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 #options input[type=range] { flex: 1; accent-color: #ffb02e; }
-#volumeText { width: 48px; text-align: right; font-variant-numeric: tabular-nums; }
+#volumeText, #sensitivityText { width: 48px; text-align: right; font-variant-numeric: tabular-nums; }
 #buttons { display: flex; gap: 12px; margin: 24px 0; }
 #buttons button { flex: 1; padding: 14px; border: 0; border-radius: 6px; font-family: inherit; font-size: 20px; font-weight: 700; cursor: pointer; background: #ffffff2e; color: inherit; }
 #buttons #play { flex: 2; background: #38d9a9; color: #05070d; }

@@ -1,4 +1,4 @@
-// Keyboard -> smooth throttle and brake. A key is on/off, but a real wrist is not,
+// Keyboard and mouse -> smooth throttle, brake and lean. A key is on/off, but a real wrist is not,
 // so the values ramp up and down quickly instead of jumping.
 // We use physical key positions (event.code), so it also works on an Arabic layout.
 
@@ -14,11 +14,19 @@ export function rampSteer(value, target, dt) {
   return value + Math.max(-step, Math.min(step, target - value));
 }
 
+// The mouse sets the lean directly: hold it still and the lean stays. counts: how far it moved.
+// At sensitivity 50, about 1200 counts from the middle is full lean (4 cm with a usual mouse).
+export function moveMouse(value, counts, sensitivity) {
+  return Math.max(-1, Math.min(1, value + counts * sensitivity / 60000));
+}
+
 export function createInput({ onShift, onReset, onCamera, onMute, onWeather }) {
   const held = new Set();
   const input = { throttle: 0, brake: 0, steer: 0, pull: false, clutch: false };
 
   let on = false;      // keys do nothing while the menu is open
+  let mouse = false;   // steer with the mouse instead of A and D
+  let sensitivity = 50;
 
   addEventListener('keydown', (event) => {
     if (!on) return;
@@ -35,12 +43,21 @@ export function createInput({ onShift, onReset, onCamera, onMute, onWeather }) {
   });
   addEventListener('keyup', (event) => held.delete(event.code));
   addEventListener('blur', () => held.clear());
+  addEventListener('mousemove', (event) => {
+    if (on && mouse) input.steer = moveMouse(input.steer, event.movementX, sensitivity);
+  });
 
   const approach = (value, target, dt, up = RAMP_UP) => target > value
     ? Math.min(target, value + up * dt)
     : Math.max(target, value - RAMP_DOWN * dt);
 
   input.enable = (value) => { on = value; held.clear(); };
+  input.useMouse = (value, speed) => {
+    if (mouse !== value) input.steer = 0;
+    mouse = value;
+    sensitivity = speed;
+  };
+  input.centre = () => { input.steer = 0; };     // after a fall or a restart
 
   input.update = (dt) => {
     // Holding Shift gives half throttle or half brake, for the middle of a corner.
@@ -52,7 +69,7 @@ export function createInput({ onShift, onReset, onCamera, onMute, onWeather }) {
     input.throttle = approach(input.throttle, throttle, dt, input.clutch ? BLIP_UP : RAMP_UP);
     const right = held.has('KeyD') || held.has('ArrowRight') ? 1 : 0;
     const left = held.has('KeyA') || held.has('ArrowLeft') ? 1 : 0;
-    input.steer = rampSteer(input.steer, right - left, dt);
+    if (!mouse) input.steer = rampSteer(input.steer, right - left, dt);
     input.brake = approach(input.brake, brake, dt);
   };
   return input;
