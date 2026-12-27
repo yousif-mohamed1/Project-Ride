@@ -33,9 +33,9 @@ function applyOptions() {
   const wet = options.road === 'wet';
   cfg = { ...(wet ? wetConfig : bikeConfig), crashes: options.crashes === 'off' ? 0 : 1 };
   if (options.crashes === 'hard') Object.assign(cfg, { tractionSlip: 1, pitchControl: 0, abs: 0 });       // all electronics switched off
-  const mouse = options.steering === 'mouse';
+  const mouse = options.steering !== 'keyboard';
   if (mouse) Object.assign(cfg, mouseConfig[options.assist]);
-  input.useMouse(mouse, options.sensitivity);
+  input.steerWith(options.steering, options.sensitivity);
   document.getElementById('leanBar').hidden = !mouse;
   if (trafficFor !== options.traffic + options.road) {
     trafficFor = options.traffic + options.road;
@@ -107,7 +107,7 @@ applyOptions();
 // While you steer with the mouse the game keeps the pointer, so it cannot leave the window.
 // After Esc the system refuses this for about a second, so we ask again.
 function holdMouse() {
-  if (menu.open || options.steering !== 'mouse' || document.pointerLockElement) return;
+  if (menu.open || options.steering === 'keyboard' || document.pointerLockElement) return;
   const again = () => setTimeout(holdMouse, 300);
   document.getElementById('view').requestPointerLock({ unadjustedMovement: true })?.catch(again);
 }

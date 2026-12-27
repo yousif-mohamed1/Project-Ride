@@ -20,12 +20,22 @@ export function moveMouse(value, counts, sensitivity) {
   return Math.max(-1, Math.min(1, value + counts * sensitivity / 60000));
 }
 
+// The lean the player asks for, -1..1. steering: 'keyboard', 'mouse' or 'both'. With both, the
+// keys push from where the mouse is, and a short tap gives only a small lean, as on the keyboard.
+export function mixSteer(steering, keys, mouse) {
+  if (steering === 'keyboard') return keys;
+  if (steering === 'mouse') return mouse;
+  return Math.max(-1, Math.min(1, mouse + Math.sign(keys) * Math.abs(keys) ** 1.5));
+}
+
 export function createInput({ onShift, onReset, onCamera, onMute, onWeather }) {
   const held = new Set();
   const input = { throttle: 0, brake: 0, steer: 0, pull: false, clutch: false };
 
   let on = false;      // keys do nothing while the menu is open
-  let mouse = false;   // steer with the mouse instead of A and D
+  let steering = 'keyboard';
+  let keys = 0;        // -1..1, from A and D
+  let mouse = 0;       // -1..1, where the mouse is
   let sensitivity = 50;
 
   addEventListener('keydown', (event) => {
@@ -44,7 +54,7 @@ export function createInput({ onShift, onReset, onCamera, onMute, onWeather }) {
   addEventListener('keyup', (event) => held.delete(event.code));
   addEventListener('blur', () => held.clear());
   addEventListener('mousemove', (event) => {
-    if (on && mouse) input.steer = moveMouse(input.steer, event.movementX, sensitivity);
+    if (on && steering !== 'keyboard') mouse = moveMouse(mouse, event.movementX, sensitivity);
   });
 
   const approach = (value, target, dt, up = RAMP_UP) => target > value
@@ -52,12 +62,12 @@ export function createInput({ onShift, onReset, onCamera, onMute, onWeather }) {
     : Math.max(target, value - RAMP_DOWN * dt);
 
   input.enable = (value) => { on = value; held.clear(); };
-  input.useMouse = (value, speed) => {
-    if (mouse !== value) input.steer = 0;
-    mouse = value;
+  input.centre = () => { keys = mouse = input.steer = 0; };     // after a fall or a restart
+  input.steerWith = (value, speed) => {
+    if (steering !== value) input.centre();
+    steering = value;
     sensitivity = speed;
   };
-  input.centre = () => { input.steer = 0; };     // after a fall or a restart
 
   input.update = (dt) => {
     // Holding Shift gives half throttle or half brake, for the middle of a corner.
@@ -69,7 +79,8 @@ export function createInput({ onShift, onReset, onCamera, onMute, onWeather }) {
     input.throttle = approach(input.throttle, throttle, dt, input.clutch ? BLIP_UP : RAMP_UP);
     const right = held.has('KeyD') || held.has('ArrowRight') ? 1 : 0;
     const left = held.has('KeyA') || held.has('ArrowLeft') ? 1 : 0;
-    if (!mouse) input.steer = rampSteer(input.steer, right - left, dt);
+    keys = rampSteer(keys, right - left, dt);
+    input.steer = mixSteer(steering, keys, mouse);
     input.brake = approach(input.brake, brake, dt);
   };
   return input;

@@ -198,7 +198,7 @@ export const wetConfig = {
 };
 
 // Steering with the mouse. The lean follows the mouse evenly, and the player chooses how much the
-// bike helps in the menu. The keyboard never gets help.
+// bike helps in the menu. Steering with only the keyboard gets no help.
 const mouseHelp = (corneringAssist, straightenAssist) => ({ tapSoftness: 1, corneringAssist, straightenAssist });
 export const mouseConfig = {
   off: mouseHelp(0, 0),

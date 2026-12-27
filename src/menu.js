@@ -10,6 +10,7 @@ export function loadOptions() {
     const saved = JSON.parse(localStorage.getItem(SAVED));
     for (const key in options) if (typeof saved?.[key] === typeof options[key]) options[key] = saved[key];
     if (!['off', 'light', 'strong'].includes(options.assist)) options.assist = 'light';
+    if (!['keyboard', 'mouse', 'both'].includes(options.steering)) options.steering = 'keyboard';
   } catch { /* nothing saved, or damaged: use the normal ones */ }
   return options;
 }
@@ -35,9 +36,9 @@ export function createMenu(options, { onChange, onPlay, onPause, onRestart }) {
     $('volumeText').textContent = `${options.volume}%`;
     form.elements.sensitivity.value = options.sensitivity;
     $('sensitivityText').textContent = `${options.sensitivity}%`;
-    const mouse = options.steering === 'mouse';
+    const mouse = options.steering !== 'keyboard';
     $('assistChoice').hidden = $('sensitivityChoice').hidden = !mouse;
-    $('leanKeys').innerHTML = mouse ? '<b>Mouse</b> lean' : '<b>A</b>/<b>D</b> lean';
+    $('leanKeys').innerHTML = { keyboard: '<b>A</b>/<b>D</b> lean', mouse: '<b>Mouse</b> lean', both: '<b>Mouse</b> + <b>A</b>/<b>D</b> lean' }[options.steering];
   }
 
   function setOpen(value) {

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bikeConfig, wetConfig, mouseConfig } from '../src/config.js';
 import { createBike, stepBike } from '../src/physics.js';
-import { moveMouse } from '../src/input.js';
+import { moveMouse, mixSteer } from '../src/input.js';
 
 const DT = 1 / 240;
 const DEG = 180 / Math.PI;
@@ -28,6 +28,15 @@ test('the mouse moves the lean evenly, both ways, and stops at full lean', () =>
   assert.equal(moveMouse(0.9, 5000, 50), 1);
   assert.ok(Math.abs(moveMouse(moveMouse(0.2, 300, 80), -300, 80) - 0.2) < 1e-12);
   assert.ok(moveMouse(0, 100, 100) > moveMouse(0, 100, 50));
+});
+
+test('keyboard, mouse, or both together', () => {
+  assert.equal(mixSteer('keyboard', 0.5, 0.9), 0.5);
+  assert.equal(mixSteer('mouse', 0.5, 0.9), 0.9);
+  assert.equal(mixSteer('both', 0, 0.4), 0.4, 'no key: the lean of the mouse');
+  assert.ok(mixSteer('both', 0.5, 0.4) > 0.7 && mixSteer('both', -0.5, 0.4) < 0.1, 'a key pushes from there');
+  assert.equal(mixSteer('both', 1, 0.4), 1);
+  assert.ok(Math.abs(mixSteer('both', -1, 0.4) + 0.6) < 1e-12);
 });
 
 test('a mouse that is held still holds the lean still', () => {

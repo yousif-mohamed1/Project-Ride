@@ -43,7 +43,7 @@ The graphics are still simple on purpose: the physics came first.
 |---|---|
 | W / Up | Throttle |
 | S / Down | Brake |
-| A / D or Left / Right, or the mouse | Lean. Choose keyboard or mouse in the menu; the mouse has steering assist Off, Light or Strong |
+| A / D or Left / Right, or the mouse | Lean. Choose keyboard, mouse or both in the menu; with the mouse you get steering assist Off, Light or Strong |
 | Shift (held) | Half throttle or half brake |
 | Space (held) | Lift a wheel. With gas in a low gear: a wheelie. With the brake: the back wheel. Full (W or S) climbs, half (Shift) holds, letting go brings it down |
 | F (held) | Clutch: rev the engine freely, let go to launch |
