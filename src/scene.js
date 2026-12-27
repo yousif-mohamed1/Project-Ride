@@ -148,7 +148,7 @@ export function createScene(canvas, cfg, feel) {
     rain.lines.visible = wet;
     scene.fog.density = wet ? WET_FOG : DRY_FOG;
   }
-  return { draw, nextCamera: cameras.next, chooseCamera: cameras.choose, setWet };
+  return { draw, nextCamera: cameras.next, chooseCamera: cameras.choose, setWet, setPaint: bike.setPaint };
 }
 
 // What shiny things mirror: a dim sky, and one row of warm lamps.

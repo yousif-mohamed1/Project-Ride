@@ -57,6 +57,7 @@ export function createSound(cfg, settings, workletUrl) {
   let paused = true;     // silent until Play is pressed
   let level = 0;
   let recorded = 0;
+  let voice = null;
   const setLevel = () => volume.gain.setTargetAtTime(muted ? 0 : level, context.currentTime, 0.02);
 
   const ready = Promise.all([
@@ -65,6 +66,7 @@ export function createSound(cfg, settings, workletUrl) {
   ]).then(([recording]) => {
     node = new AudioWorkletNode(context, 'bike-sound', { outputChannelCount: [2], processorOptions: { settings, recording } });
     node.connect(volume);
+    if (voice) node.port.postMessage({ voice });
     return Boolean(recording);
   }).catch((error) => console.error('No sound:', error));
 
@@ -81,6 +83,13 @@ export function createSound(cfg, settings, workletUrl) {
     setVolume(value) { level = value; setLevel(); },
     // Play the private recording instead of our own engine, if it is there.
     useRecording(value) { recorded = value ? 1 : 0; },
+    // Another bike from the garage.
+    useBike(numbers, engineVoice) {
+      cfg = numbers;
+      if (voice === engineVoice) return;
+      voice = engineVoice;
+      node?.port.postMessage({ voice });
+    },
     pause(value) {
       paused = value;
       if (paused) context.suspend(); else wake();

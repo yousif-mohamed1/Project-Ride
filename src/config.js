@@ -173,8 +173,7 @@ export const bikeConfig = {
 };
 
 // The same bike on a wet road. Only what is different is written here.
-export const wetConfig = {
-  ...bikeConfig,
+export const wetRoad = {
   tyreGrip: 0.95,         // about two thirds of a dry road
   maxBrakeForce: 2100,    // fits RIDE 5 on its wet road
   // Measured on a real motorcycle (Klinger 2024): a wet tyre bites as fast as a dry one, but
@@ -196,6 +195,7 @@ export const wetConfig = {
   rollIn: 36,             // a rider is gentler in the rain
   rollFlip: 88,
 };
+export const wetConfig = { ...bikeConfig, ...wetRoad };
 
 // Steering with the mouse. The lean follows the mouse evenly, and the player chooses how much the
 // bike helps in the menu. Steering with only the keyboard gets no help.

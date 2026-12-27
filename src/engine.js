@@ -40,10 +40,14 @@ function delay(rate, seconds) {
   };
 }
 
-export function createEngine(rate) {
-  const pipes = PIPES.map((length) => delay(rate, length / SOUND_SPEED));
-  const collector = delay(rate, 2 * COLLECTOR / SOUND_SPEED);        // there and back
-  const body = BODY.map(([hz, sharpness, gain]) => ({ filter: bandPass(rate, hz, sharpness), gain }));
+// voice: charger 1 = supercharger whine, 0 = none. pipes: their length, longer = deeper.
+// fires: when each cylinder fires, in parts of a cycle. Uneven = a growl.
+const NORMAL = { charger: 1, pipes: 1, fires: [0, 0.25, 0.5, 0.75] };
+
+export function createEngine(rate, { charger, pipes: size, fires } = NORMAL) {
+  const pipes = PIPES.map((length) => delay(rate, size * length / SOUND_SPEED));
+  const collector = delay(rate, size * 2 * COLLECTOR / SOUND_SPEED);        // there and back
+  const body = BODY.map(([hz, sharpness, gain]) => ({ filter: bandPass(rate, hz / size, sharpness), gain }));
   const intake = bandPass(rate, 520, 1.4); const intakeAir = bandPass(rate, 1500, 0.8);
   const chirpLow = bandPass(rate, 1900, 4); const chirpHigh = bandPass(rate, 3300, 5);
   const amount = (hz) => 1 - Math.exp(-2 * Math.PI * hz / rate);
@@ -83,7 +87,7 @@ export function createEngine(rate) {
 
       let gas = 0; let breath = 0;
       for (let c = 0; c < 4; c++) {
-        let since = turn - c / 4 - late[c];
+        let since = turn - fires[c] - late[c];
         since -= Math.floor(since);
         // Between two bangs of this cylinder: choose how strong the next one is.
         if (since > 0.5 && ready[c]) {
@@ -120,7 +124,7 @@ export function createEngine(rate) {
       const roar = burning * (0.35 + 0.65 * revsNow) * (0.5 * intake(gas) + 0.16 * intakeAir(noise * breath));
 
       // Supercharger: a whine from its gears, and a chirp when the gas closes.
-      boost += (revsNow * revsNow * (0.25 + 0.75 * burning) - boost) * 6 / rate;
+      boost += (charger * revsNow * revsNow * (0.25 + 0.75 * burning) - boost) * 6 / rate;
       gears += rpm / 60 * GEAR_TEETH / rate;
       if (gears >= 1) gears -= Math.floor(gears);
       const whine = boost * 0.045 * (Math.sin(2 * Math.PI * gears + 2 * wander) + 0.4 * Math.sin(4 * Math.PI * gears));

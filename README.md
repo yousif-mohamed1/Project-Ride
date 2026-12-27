@@ -28,8 +28,9 @@ You need 64-bit Windows 10 or 11. The game is made and tested on a laptop with a
 
 ## What is in the game
 
-- **Real bike physics.** Engine, clutch, gearbox, suspension, wind and tyres, calculated 240 times a second in C++. 0-100 km/h takes about 2.5 seconds and the top speed is about 312 km/h.
+- **Real bike physics.** Engine, clutch, gearbox, suspension, wind and tyres, calculated 240 times a second in C++. The fastest bike does 0-100 km/h in about 2.5 seconds and goes a little over 310 km/h.
 - **Real leaning.** The bike turns because it leans, up to 52 degrees. You steer with the keyboard, the mouse or both. Steering help is only for the mouse, and you can switch it off.
+- **A garage** with three bikes (a supercharged 1000, a superbike 1000 and a sport 600), soft or hard suspension, gearing and engine power. The menu measures every set-up with the real physics.
 - **Tyres that let go.** Brake too hard in a deep lean and the front washes out. Too much gas and the back slides.
 - **Crashes.** Low sides, high sides and hits, with the bike and the rider sliding apart.
 - **Traffic.** Cars, vans and trucks that keep their distance, brake, signal and change lanes.
@@ -52,7 +53,7 @@ The graphics are still simple on purpose: the physics came first.
 | F (held) | Clutch: rev the engine freely, let go to launch |
 | E / Q | Gear up / down, as many times as you like |
 | C | Change camera: chase, low, helmet |
-| Esc | Menu: pause, road, camera, sound |
+| Esc | Menu: pause, steering, garage, road, camera, sound |
 | T | Road wet / dry |
 | M | Sound on / off |
 | R | Restart, or get up after a crash |
@@ -81,6 +82,7 @@ You need [Node.js](https://nodejs.org).
 - `native/check.cpp`: the same physics as a normal Windows program, to prove it does not need the window
 - `src/physics.wasm`: the compiled C++. Never edit it, build it
 - `src/physics.js`, `src/road.js`: pass numbers to the C++
+- `src/garage.js`: the three bikes and their set-ups
 - `src/menu.js`: loading screen, menu and options
 - `src/rain.js`: the rain
 - `src/cars.js`: draws the cars, vans and trucks
@@ -129,7 +131,7 @@ your own `sounds/engine.wav` and `sounds/engine.json` in the folder. No recordin
 - What sliding and falling off feels like: Code, "A Twist of the Wrist"
 - How to build an engine sound: Farnell, "Designing Sound", the chapter about cars
 - Glare and fog: Akenine-Möller, Haines and Hoffman, "Real-Time Rendering", 3rd edition
-- Our own estimates: grip on wet asphalt (0.95), the speed where a motorcycle tyre floats (130 km/h), and how much water the front tyre clears (40%), the rider's strength (270 Nm), weight (75 kg) and how far and fast the body moves, the fork's inertia, trail and front tyre stiffness (chosen to give the wobble in the book), the lift and the height of the wind (0.03 and 0.05 m), how tyres warm up and what heat does to their grip, the air behind cars, and side gusts
+- Our own estimates: the numbers of the superbike 1000 and the sport 600 (typical for their class, not one real model), grip on wet asphalt (0.95), the speed where a motorcycle tyre floats (130 km/h), and how much water the front tyre clears (40%), the rider's strength (270 Nm), weight (75 kg) and how far and fast the body moves, the fork's inertia, trail and front tyre stiffness (chosen to give the wobble in the book), the lift and the height of the wind (0.03 and 0.05 m), how tyres warm up and what heat does to their grip, the air behind cars, and side gusts
 
 ## License
 

@@ -38,7 +38,7 @@ export function createSynth(rate, volumes = {}, recording = null) {
   const glide = { rpm: 0.018, load: 0.025, speed: 0.1, slip: 0.04, scrape: 0.03, cut: 0.006, helmet: 0.1, wet: 0.2, off: 0.15, carsLeft: 0.03, carsRight: 0.03 };
   for (const key in glide) glide[key] = 1 - Math.exp(-1 / (glide[key] * rate));
 
-  const own = createEngine(rate);
+  let own = createEngine(rate);
   const bright = lowPass(); const bottom = lowPass();
   const air = [0, 1].map(() => ({ a: lowPass(), b: lowPass(), low: lowPass(), hiss: bandPass(rate, 1300, 0.6) }));
   const splash = [0, 1].map(() => bandPass(rate, 3200, 0.7));
@@ -129,6 +129,8 @@ export function createSynth(rate, volumes = {}, recording = null) {
   return {
     render,
     set(values) { Object.assign(goal, values); },
+    // Another bike: another engine.
+    setVoice(voice) { own = createEngine(rate, voice); },
     // A shift: a short bang from the exhaust.
     bang(strength) { pop = Math.max(pop, strength); },
   };

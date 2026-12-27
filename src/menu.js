@@ -1,11 +1,14 @@
-// The loading screen and the menu: Play, options, and pause.
+// The loading screen and the menu: Play, options, the garage, and pause.
+import { measure } from './garage.js';
+
 const $ = (id) => document.getElementById(id);
 const SAVED = 'moto-game-options';
 
 // What the player chose last time, or these the first time.
 export function loadOptions() {
   const options = { road: 'dry', traffic: 'light', crashes: 'on', camera: 'Chase', shake: 'on', engine: 'own', volume: 80,
-    steering: 'keyboard', assist: 'light', sensitivity: 50 };
+    steering: 'keyboard', assist: 'light', sensitivity: 50,
+    bike: 'super', suspension: 'normal', gearing: 'normal', power: 'normal' };
   try {
     const saved = JSON.parse(localStorage.getItem(SAVED));
     for (const key in options) if (typeof saved?.[key] === typeof options[key]) options[key] = saved[key];
@@ -26,9 +29,23 @@ export function createMenu(options, { onChange, onPlay, onPause, onRestart }) {
 
   const save = () => localStorage.setItem(SAVED, JSON.stringify(options));
 
+  // What the chosen bike and set-up can do. Measured with the real physics, once for each set-up.
+  const measured = {};
+  function showNumbers() {
+    const key = [options.bike, options.gearing, options.power].join();
+    const { power, to100, top } = measured[key] ??= measure(options);
+    $('bikeNumbers').textContent = `${power} hp    0-100 in ${to100.toFixed(1)} s    ${top} km/h`;
+  }
+  function showGarage(value) {
+    $('garage').hidden = !value;
+    $('settings').hidden = value;
+    if (value) showNumbers();
+    $(value ? 'back' : 'openGarage').focus();
+  }
+
   // Show the current choices in the menu.
   function show() {
-    for (const key of ['road', 'traffic', 'crashes', 'camera', 'shake', 'engine', 'steering', 'assist']) {
+    for (const key of ['road', 'traffic', 'crashes', 'camera', 'shake', 'engine', 'steering', 'assist', 'bike', 'suspension', 'gearing', 'power']) {
       const choice = [...form.elements[key]].find((button) => button.value === options[key]);
       if (choice) choice.checked = true;
     }
@@ -47,6 +64,7 @@ export function createMenu(options, { onChange, onPlay, onPause, onRestart }) {
     document.body.classList.toggle('inMenu', open);
     if (!open) { document.activeElement?.blur(); return; }
     show();
+    showGarage(false);
     $('play').textContent = started ? 'Continue' : 'Play';
     $('restart').hidden = !started;
     $('play').focus();
@@ -69,10 +87,13 @@ export function createMenu(options, { onChange, onPlay, onPause, onRestart }) {
   form.addEventListener('input', ({ target }) => {
     options[target.name] = target.type === 'range' ? Number(target.value) : target.value;
     show();
+    if (!$('garage').hidden) showNumbers();
     save();
     onChange();
   });
   form.addEventListener('submit', (event) => { event.preventDefault(); play(); });
+  $('openGarage').addEventListener('click', () => showGarage(true));
+  $('back').addEventListener('click', () => showGarage(false));
   $('restart').addEventListener('click', () => { onRestart(); play(); });
   addEventListener('keydown', (event) => {
     if (event.code !== 'Escape' || event.repeat || !started) return;

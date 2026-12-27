@@ -1,5 +1,5 @@
 // The game loop: read input -> physics -> draw.
-import { bikeConfig, wetConfig, mouseConfig, feelConfig, soundConfig } from './config.js';
+import { bikeConfig, mouseConfig, feelConfig, soundConfig } from './config.js';
 import { createBike, stepBike, shift, startCrash, stepCrash } from './physics.js';
 import { roadCurvature, groundUnder } from './road.js';
 import { createTraffic, CARS } from './traffic.js';
@@ -8,6 +8,7 @@ import { createScene } from './scene.js';
 import { createDashboard } from './dashboard.js';
 import { createSound } from './sound.js';
 import workletUrl from './soundWorklet.js?worker&url';
+import { makeConfig, chosenBike } from './garage.js';
 import { createMenu, loadOptions } from './menu.js';
 
 const STEP = 1 / 240;   // physics always runs at 240 steps per second
@@ -22,6 +23,7 @@ let previous = { ...bike };
 let crash = null;         // where the bike and the rider are after a fall
 let crashBefore = null;
 let traffic = createTraffic(0);
+let ridden = '';          // the bike and set-up the times on screen are for
 let trafficFor = '';      // the choices this traffic was made for
 const dashboard = createDashboard();
 const scene = createScene(document.getElementById('view'), cfg, feel);
@@ -31,12 +33,18 @@ const label = (id, text) => { document.getElementById(id).textContent = text; };
 // Use the choices from the menu.
 function applyOptions() {
   const wet = options.road === 'wet';
-  cfg = { ...(wet ? wetConfig : bikeConfig), crashes: options.crashes === 'off' ? 0 : 1 };
+  cfg = { ...makeConfig(options), crashes: options.crashes === 'off' ? 0 : 1 };
   if (options.crashes === 'hard') Object.assign(cfg, { tractionSlip: 1, pitchControl: 0, abs: 0 });       // all electronics switched off
   const mouse = options.steering !== 'keyboard';
   if (mouse) Object.assign(cfg, mouseConfig[options.assist]);
   input.steerWith(options.steering, options.sensitivity);
   document.getElementById('leanBar').hidden = !mouse;
+  // Times belong to one bike and one set-up.
+  const garage = [options.bike, options.gearing, options.power].join();
+  if (garage !== ridden) { ridden = garage; dashboard.reset(); }
+  const { paint, voice } = chosenBike(options);
+  scene.setPaint(paint);
+  sound.useBike(cfg, voice);
   if (trafficFor !== options.traffic + options.road) {
     trafficFor = options.traffic + options.road;
     fillRoad();

@@ -6,8 +6,9 @@ registerProcessor('bike-sound', class extends AudioWorkletProcessor {
     super();
     const synth = createSynth(sampleRate, processorOptions.settings, processorOptions.recording);
     this.port.onmessage = ({ data }) => {
+      if (data.voice) synth.setVoice(data.voice);
       if (data.bang) synth.bang(data.bang);
-      synth.set(data.state);
+      if (data.state) synth.set(data.state);
     };
     this.synth = synth;
   }

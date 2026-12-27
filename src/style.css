@@ -42,5 +42,8 @@ body.inMenu :is(#help, #records, #dash), body:has(#loading:not([hidden])) :is(#h
 #volumeText, #sensitivityText { width: 48px; text-align: right; font-variant-numeric: tabular-nums; }
 #buttons { display: flex; gap: 12px; margin: 24px 0; }
 #buttons button { flex: 1; padding: 14px; border: 0; border-radius: 6px; font-family: inherit; font-size: 20px; font-weight: 700; cursor: pointer; background: #ffffff2e; color: inherit; }
+#bikeNumbers { margin: 0 0 20px 158px; font-size: 20px; font-weight: 700; white-space: pre-wrap; color: #38d9a9; }
+#back { width: 100%; padding: 12px; border: 0; border-radius: 6px; font: inherit; font-size: 17px; cursor: pointer; background: #ffffff2e; color: inherit; }
+#garage:not([hidden]) ~ #buttons #openGarage { display: none; }
 #buttons #play { flex: 2; background: #38d9a9; color: #05070d; }
 #keys { margin: 0; opacity: .8; font-size: 14px; line-height: 1.8; }

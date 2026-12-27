@@ -17,6 +17,35 @@
   <div id="menu" hidden>
     <form id="options">
       <h1>Moto Game</h1>
+      <div id="garage" hidden>
+        <fieldset>
+          <legend>Bike</legend>
+          <label><input type="radio" name="bike" value="super"><span>Supercharged 1000</span></label>
+          <label><input type="radio" name="bike" value="litre"><span>Superbike 1000</span></label>
+          <label><input type="radio" name="bike" value="light"><span>Sport 600</span></label>
+        </fieldset>
+        <p id="bikeNumbers"></p>
+        <fieldset>
+          <legend>Suspension</legend>
+          <label><input type="radio" name="suspension" value="soft"><span>Soft</span></label>
+          <label><input type="radio" name="suspension" value="normal"><span>Normal</span></label>
+          <label><input type="radio" name="suspension" value="hard"><span>Hard</span></label>
+        </fieldset>
+        <fieldset>
+          <legend>Gearing</legend>
+          <label><input type="radio" name="gearing" value="short"><span>Quicker</span></label>
+          <label><input type="radio" name="gearing" value="normal"><span>Normal</span></label>
+          <label><input type="radio" name="gearing" value="long"><span>More top speed</span></label>
+        </fieldset>
+        <fieldset>
+          <legend>Engine</legend>
+          <label><input type="radio" name="power" value="rain"><span>Rain, 70%</span></label>
+          <label><input type="radio" name="power" value="normal"><span>Normal</span></label>
+          <label><input type="radio" name="power" value="tuned"><span>Tuned, 110%</span></label>
+        </fieldset>
+        <button type="button" id="back">Back</button>
+      </div>
+      <div id="settings">
       <fieldset>
         <legend>Steering</legend>
         <label><input type="radio" name="steering" value="keyboard"><span>Keyboard</span></label>
@@ -72,8 +101,10 @@
         <input type="range" name="volume" min="0" max="100" step="5" aria-label="Sound volume">
         <span id="volumeText"></span>
       </fieldset>
+      </div>
       <div id="buttons">
         <button type="submit" id="play">Play</button>
+        <button type="button" id="openGarage">Garage</button>
         <button type="button" id="restart" hidden>Restart</button>
       </div>
       <p id="keys"><b>W</b> gas &nbsp; <b>S</b> brake &nbsp; <span id="leanKeys"><b>A</b>/<b>D</b> lean</span> &nbsp; <b>E</b>/<b>Q</b> gears &nbsp; <b>Shift</b> half gas/brake<br>

@@ -147,5 +147,6 @@ export function createBike3D(cfg) {
     for (const wheel of wheels) wheel.rotation.x -= spin;
     tailMaterial.emissiveIntensity = 1.5;
   }
-  return { root, body, update, fall, fallenRider: rider.fall, head: rider.head, hiddenInHelmet: rider.hiddenInHelmet };
+  const setPaint = (colour) => paint.color.setHex(colour);
+  return { root, body, update, setPaint, fall, fallenRider: rider.fall, head: rider.head, hiddenInHelmet: rider.hiddenInHelmet };
 }
