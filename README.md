@@ -22,18 +22,21 @@ You need 64-bit Windows 10 or 11. The game is made and tested on a laptop with a
 | **Helmet camera** | **Crash** |
 | ![View from the helmet](images/helmet.jpg) | ![The bike slides away with sparks](images/crash.jpg) |
 
-![The menu, with road, traffic, crash and camera choices](images/menu.jpg)
+![The hairpin, with arrow boards](images/corner.jpg)
+
+![The menu, with steering, road, traffic, crash and camera choices](images/menu.jpg)
 
 ## What is in the game
 
 - **Real bike physics.** Engine, clutch, gearbox, suspension, wind and tyres, calculated 240 times a second in C++. 0-100 km/h takes about 2.5 seconds and the top speed is about 312 km/h.
-- **Real leaning.** The bike turns because it leans, up to 52 degrees. There is no steering help.
+- **Real leaning.** The bike turns because it leans, up to 52 degrees. You steer with the keyboard, the mouse or both. Steering help is only for the mouse, and you can switch it off.
 - **Tyres that let go.** Brake too hard in a deep lean and the front washes out. Too much gas and the back slides.
 - **Crashes.** Low sides, high sides and hits, with the bike and the rider sliding apart.
 - **Traffic.** Cars, vans and trucks that keep their distance, brake, signal and change lanes.
 - **A wet road** with rain, puddles, reflections and less grip.
 - **A calculated engine sound**, with a supercharger. No recordings.
-- **Three cameras:** chase, low and helmet.
+- **Corner signs** with a safe speed, and arrow boards that show the bend at night.
+- **Three cameras:** chase, low and helmet. They look into the bend.
 
 The graphics are still simple on purpose: the physics came first.
 
@@ -94,6 +97,7 @@ You need [Node.js](https://nodejs.org).
 - `src/motionBlur.js`: blur at speed
 - `src/glare.js`: the glow of bright lamps, and the final picture
 - `src/highway.js`: draws the road and lamps
+- `src/corners.js`, `src/signs.js`: find the tight corners, and draw their speed signs and arrow boards
 - `electron/main.js`: the desktop window
 - `src/dashboard.js`: speed, gear, rpm, records
 - `src/main.js`: the game loop

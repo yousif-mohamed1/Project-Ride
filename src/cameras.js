@@ -1,6 +1,7 @@
 // The three views, and everything the camera does to make speed feel fast.
 import * as THREE from 'three';
-import { roadHeight, roadSlope } from './road.js';
+import { roadHeading, roadHeight, roadSlope } from './road.js';
+import { lookAhead } from './corners.js';
 
 const FAST = 83;            // m/s (300 km/h): effects are at full strength here
 const ROAD_EDGE = 7.8;      // keep the camera inside the guard rails
@@ -48,10 +49,10 @@ export function createCameras(bike, feel) {
     turn += (view.heading - turn) * (1 - Math.exp(-11 * dt));
     pull += (THREE.MathUtils.clamp(view.acceleration * 0.05, -0.5, 0.5) - pull) * (1 - Math.exp(-4 * dt));
 
-    // A cameraman reacts late: he follows the lean, then looks where the road goes.
+    // He follows the lean a little late, and looks into the bend before the bike gets there.
     lean += (view.lean - lean) * (1 - Math.exp(-14 * dt));
-    const turnRate = view.speed > 3 ? view.sideways / view.speed : 0;
-    look += (THREE.MathUtils.clamp(turnRate * 0.5, -0.22, 0.22) - look) * (1 - Math.exp(-6 * dt));
+    const most = cam.helmet ? 0.5 : 0.35;
+    look += (THREE.MathUtils.clamp(lookAhead(view.distance, view.speed, roadHeading), -most, most) - look) * (1 - Math.exp(-5 * dt));
 
     // Look along the road, uphill and downhill.
     hill += (roadSlope(view.distance + 6 + 0.25 * view.speed) - hill) * (1 - Math.exp(-7 * dt));

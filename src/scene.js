@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { createBike3D } from './bike.js';
 import { createHighway } from './highway.js';
+import { createSigns } from './signs.js';
 import { createCameras } from './cameras.js';
 import { createMotionBlur } from './motionBlur.js';
 import { createGlare } from './glare.js';
@@ -31,6 +32,8 @@ export function createScene(canvas, cfg, feel) {
 
   const highway = createHighway(renderer.capabilities.getMaxAnisotropy());
   scene.add(highway.group);
+  const signs = createSigns(cfg, highway.place);
+  scene.add(signs.group);
 
   const cars = createCars();
   scene.add(cars.group);
@@ -113,6 +116,7 @@ export function createScene(canvas, cfg, feel) {
   // view: the bike's physics state, plus { throttle, braking }, and { crash } after a fall
   function draw(view, dt) {
     highway.update(view.distance);
+    signs.update(view.distance);
     cars.update(view.cars, highway.place, view.speed, view.behind, dt);
     if (view.crash) drawCrash(view, dt);
     else bike.update(view, dt);
