@@ -1,5 +1,5 @@
 // The other cars. They are driven by C++, in native/traffic.cpp.
-import { native, carNames, carValues, otherValues, useConfig, writeBike, readBike } from './native.js';
+import { native, carNames, carValues, otherValues, useConfig, writeBike, readBike, readGround } from './native.js';
 
 const HEIGHTS = [1.35, 2.1, 3.8];        // car, van, truck: a rider can fly over a car, not over a truck
 
@@ -43,6 +43,13 @@ export function createTraffic(count, { seed = 1 + Math.floor(Math.random() * 1e6
           }
         }
       }
+    },
+    // The air around the bike: { wake, gust }, see native/physics.hpp.
+    air(bike) {
+      writeBike(bike);
+      native.airAround();
+      const { wake, gust } = readGround();
+      return { wake, gust };
     },
     // Did the bike touch a car? Returns the speed it keeps after a crash, or -1.
     touch(bike, cfg) {

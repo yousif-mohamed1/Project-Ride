@@ -15,7 +15,9 @@ const STEP = 1 / 240;   // physics always runs at 240 steps per second
 const options = loadOptions();
 const feel = { ...feelConfig };
 let cfg = bikeConfig;     // changes when the road gets wet
-let bike = createBike();
+// The tyres are only a bit warm at the start. A few corners and brakes bring them to full grip.
+const newBike = () => Object.assign(createBike(), { frontHeat: -25, rearHeat: -25 });
+let bike = newBike();
 let previous = { ...bike };
 let crash = null;         // where the bike and the rider are after a fall
 let crashBefore = null;
@@ -51,7 +53,7 @@ function fillRoad() {
 // Back on the bike where the rider stopped, or right away with R.
 function getUp() {
   const { riderDistance: distance, riderX } = crash;
-  bike = createBike();
+  bike = newBike();
   const x = Math.max(-5.4, Math.min(5.4, riderX));
   const { front, rear } = groundUnder(distance, cfg.wheelbase, x);
   Object.assign(bike, { distance, x, roadFront: front, roadRear: rear, bodyFront: front, bodyRear: rear, wheelFront: front, wheelRear: rear,
@@ -73,7 +75,7 @@ function fallStep() {
 
 function restart() {
   crash = null;
-  bike = createBike();
+  bike = newBike();
   previous = { ...bike };
   fillRoad();
   dashboard.reset();
@@ -119,7 +121,7 @@ function frame(now) {
       continue;
     }
     previous = { ...bike };
-    stepBike(bike, input, cfg, STEP, roadCurvature(bike.distance), groundUnder(bike.distance, cfg.wheelbase, bike.x));
+    stepBike(bike, input, cfg, STEP, roadCurvature(bike.distance), { ...groundUnder(bike.distance, cfg.wheelbase, bike.x), ...traffic.air(bike) });
     dashboard.record(bike, STEP);
     traffic.step([{ distance: bike.distance, x: bike.x, speed: bike.speed, length: 2, width: 0.7 }], STEP);
     const left = traffic.touch(bike, cfg);

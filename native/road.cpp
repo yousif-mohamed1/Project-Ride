@@ -154,6 +154,13 @@ double roadHeight(double distance) {
   return height;
 }
 
+double gustAt(double distance, double speed) {
+  const double d = onLap(distance, lapLength());
+  const auto wave = [&](double length, double size, double shift) { return size * sin(2 * PI * round(lapLength() / length) / lapLength() * d + shift); };
+  const double wind = wave(410, 1.3, 0) + wave(173, 1.1, 1) + wave(61, 0.8, 2);        // m/s across the road
+  return 0.5 * 1.2 * 0.25 * speed * wind;
+}
+
 double waterAt(double distance, double x) {
   const double d = onLap(distance, WET_REPEAT);
   double water = 0;

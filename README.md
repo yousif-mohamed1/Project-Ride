@@ -26,7 +26,7 @@ You need 64-bit Windows 10 or 11. The game is made and tested on a laptop with a
 
 ## What is in the game
 
-- **Real bike physics.** Engine, clutch, gearbox, suspension, wind and tyres, calculated 240 times a second in C++. 0-100 km/h takes about 2.7 seconds and the top speed is about 314 km/h.
+- **Real bike physics.** Engine, clutch, gearbox, suspension, wind and tyres, calculated 240 times a second in C++. 0-100 km/h takes about 2.5 seconds and the top speed is about 312 km/h.
 - **Real leaning.** The bike turns because it leans, up to 52 degrees. There is no steering help.
 - **Tyres that let go.** Brake too hard in a deep lean and the front washes out. Too much gas and the back slides.
 - **Crashes.** Low sides, high sides and hits, with the bike and the rider sliding apart.
@@ -121,10 +121,11 @@ your own `sounds/engine.wav` and `sounds/engine.json` in the folder. No recordin
 - Spinning wheels as gyroscopes, balance with round tyres, and the power it takes to spin up the engine: Serway and Jewett, "Physics for Scientists and Engineers", 11th edition, chapters 10 and 11. The wheel and tyre sizes come from Sharp 2004
 - Drivers who follow each other: Treiber and Kesting, "Traffic Flow Dynamics", chapter 11 (the Intelligent Driver Model). Lane changes use MOBIL, by the same authors
 - Leaned tyres hold less: Pacejka, "Tyre and Vehicle Dynamics", 2nd edition, table 11.1
+- How hard the bike pulls and slows down: read from the dashboard of the Ninja H2 in a RIDE 5 video. Its brakes on a dry road and its weight on the wheels: MOTORRAD's tests of the real one. `tests/ride5.test.js` checks the game against the video
 - What sliding and falling off feels like: Code, "A Twist of the Wrist"
 - How to build an engine sound: Farnell, "Designing Sound", the chapter about cars
 - Glare and fog: Akenine-Möller, Haines and Hoffman, "Real-Time Rendering", 3rd edition
-- Our own estimates: grip on wet asphalt (0.95), the speed where a motorcycle tyre floats (130 km/h), and how much water the front tyre clears (40%), the rider's strength (270 Nm), weight (75 kg) and how far and fast the body moves, the fork's inertia, trail and front tyre stiffness (chosen to give the wobble in the book), and the small lift of the H2 (0.02)
+- Our own estimates: grip on wet asphalt (0.95), the speed where a motorcycle tyre floats (130 km/h), and how much water the front tyre clears (40%), the rider's strength (270 Nm), weight (75 kg) and how far and fast the body moves, the fork's inertia, trail and front tyre stiffness (chosen to give the wobble in the book), the lift and the height of the wind (0.03 and 0.05 m), how tyres warm up and what heat does to their grip, the air behind cars, and side gusts
 
 ## License
 

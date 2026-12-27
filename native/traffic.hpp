@@ -37,6 +37,11 @@ void stepTraffic(Traffic& traffic, const Obstacle* others, int otherCount, doubl
 // Returns the speed the bike keeps after a hard hit, or -1.
 double touchTraffic(Traffic& traffic, Bike& bike, const Config& cfg);
 
+// What the other cars do to the air around the bike: how fast it already moves along behind them
+// (m/s), and how hard they push the bike aside while it passes (N, positive = right).
+struct Air { double wake = 0, push = 0; };
+Air airAround(const Traffic& traffic, const Bike& bike);
+
 #define CAR_VALUES(X) \
   X(distance) X(x) X(speed) X(acceleration) X(kind) X(length) X(width) X(lane) X(signal) X(wait) \
   X(wanted) X(corner) X(look)

@@ -11,8 +11,8 @@ struct Table {
 // The numbers you can play with. Their meaning and values are in src/config.js.
 struct Config {
   double mass = 0, wheelbase = 0, cgHeight = 0, cgToRear = 0, wheelRadius = 0, airDensity = 0,
-         dragArea = 0, liftArea = 0, tyrePressure = 0, idleRpm = 0, redlineRpm = 0, launchRpm = 0,
-         engineBrakeAtRedline = 0, overRevBrake = 0, revUp = 0, revDown = 0, limiterDrop = 0,
+         dragArea = 0, liftArea = 0, tyrePressure = 0, windHeight = 0, idleRpm = 0, redlineRpm = 0, launchRpm = 0,
+         engineBrakeAtRedline = 0, overRevBrake = 0, ramAir = 0, revUp = 0, revDown = 0, limiterDrop = 0,
          clutchBite = 0, engineInertia = 0, primaryRatio = 0, finalRatio = 0,
          drivetrainEfficiency = 0, shiftTime = 0, maxBrakeForce = 0, springRate = 0,
          springDamping = 0, wheelDrop = 0, squatRatio = 0, springTravel = 0, wheelWeight = 0, tyreSpring = 0, endDamping = 0, frontLift = 0,
@@ -24,7 +24,7 @@ struct Config {
          tapSoftness = 0, tightestTurn = 0, corneringAssist = 0, straightenAssist = 0,
          tyrePeakSlip = 0, tyreShape = 0, rearTyreRound = 0, camberGrip = 0, rollSize = 0,
          tractionSlip = 0, leanSlip = 0, engineBrakeSlip = 0, wheelInertia = 0,
-         frontWheelInertia = 0, tyreRound = 0, catchSlide = 0, maxSlide = 0, waterCleared = 0,
+         frontWheelInertia = 0, tyreRound = 0, catchSlide = 0, yawDamping = 0, yawDampingFast = 0, heatLoss = 0, tyreWarmth = 0, tyreCooling = 0, tyreHeatSize = 0, loadSlip = 0, maxSlide = 0, waterCleared = 0,
          railDistance = 0, railFriction = 0, leanGripLoss = 0, crashes = 0, abs = 0, absLeanError = 0,
          fallSlide = 0, highSideKick = 0, hitCrash = 0;
   Table torqueCurve, slowLean, slowRollRate, slowCountersteer, tyreBend, puddleGrip;
@@ -83,6 +83,7 @@ struct Bike {
   double frontRoom = 1000;                      // N, sideways force the front tyre has left
   double barPush = 0;                         // Nm, how hard the front brake turns the bars, which makes the bike stand up
   double kick = 0;                            // m/s^2, how hard a tyre that grips again throws the bike up
+  double frontHeat = 0, rearHeat = 0;         // degrees each tyre is away from its best temperature
   double fallen = 0;                          // 0 = riding, 1 = low side, 2 = high side, 3 = hit something, 4 = flipped backwards, 5 = over the front
 };
 
@@ -98,6 +99,8 @@ struct Ground {
   double front = 0, rear = 0;                 // road height under each wheel
   double slope = 0;                           // how steep it is
   double waterFront = 0, waterRear = 0;       // 0..1, puddles
+  double wake = 0;                            // m/s the air here already moves along, behind another car
+  double gust = 0;                            // N of side wind, positive = to the right
 };
 
 double lookUp(double input, const Table& table);
@@ -113,8 +116,8 @@ void stepBike(Bike& bike, const Input& input, const Config& cfg, double dt, doub
 // The names of the values, in the same order as above, so the game can find them by name.
 #define CONFIG_NUMBERS(X) \
   X(mass) X(wheelbase) X(cgHeight) X(cgToRear) X(wheelRadius) X(airDensity) X(dragArea) \
-  X(liftArea) X(tyrePressure) X(idleRpm) X(redlineRpm) X(launchRpm) X(engineBrakeAtRedline) \
-  X(overRevBrake) X(revUp) X(revDown) X(limiterDrop) X(clutchBite) X(engineInertia) \
+  X(liftArea) X(tyrePressure) X(windHeight) X(idleRpm) X(redlineRpm) X(launchRpm) X(engineBrakeAtRedline) \
+  X(overRevBrake) X(ramAir) X(revUp) X(revDown) X(limiterDrop) X(clutchBite) X(engineInertia) \
   X(primaryRatio) X(finalRatio) X(drivetrainEfficiency) X(shiftTime) X(maxBrakeForce) \
   X(springRate) X(springDamping) X(wheelDrop) X(squatRatio) X(springTravel) X(wheelWeight) X(tyreSpring) X(endDamping) X(frontLift) \
   X(maxWheelie) X(rearLift) X(maxStoppie) X(liftSpeed) X(pullHelp) X(pitchSize) X(pitchControl) X(casterAngle) X(trail) X(steerInertia) X(standUp) X(armHold) X(steerDelay) X(steeringDamper) \
@@ -123,7 +126,7 @@ void stepBike(Bike& bike, const Input& input, const Config& cfg, double dt, doub
   X(rollIn) X(rollStartUntil) X(rollUp) X(rollFlip) X(riderStrength) X(balance) X(countersteer) \
   X(anticipation) X(tapSoftness) X(tightestTurn) X(corneringAssist) X(straightenAssist) \
   X(tyrePeakSlip) X(tyreShape) X(rearTyreRound) X(camberGrip) X(rollSize) X(tractionSlip) \
-  X(leanSlip) X(engineBrakeSlip) X(wheelInertia) X(frontWheelInertia) X(tyreRound) X(catchSlide) \
+  X(leanSlip) X(engineBrakeSlip) X(wheelInertia) X(frontWheelInertia) X(tyreRound) X(catchSlide) X(yawDamping) X(yawDampingFast) X(heatLoss) X(tyreWarmth) X(tyreCooling) X(tyreHeatSize) X(loadSlip) \
   X(maxSlide) X(waterCleared) X(railDistance) X(railFriction) X(leanGripLoss) X(crashes) \
   X(abs) X(absLeanError) X(fallSlide) X(highSideKick) X(hitCrash)
 #define BIKE_VALUES(X) \
@@ -132,4 +135,4 @@ void stepBike(Bike& bike, const Input& input, const Config& cfg, double dt, doub
   X(fuelCut) X(roadFront) X(roadRear) X(bodyFront) X(bodyRear) X(bodyFrontRate) X(bodyRearRate) \
   X(wheelFront) X(wheelRear) X(wheelFrontRate) X(wheelRearRate) X(load) X(airborne) X(slide) X(slideRate) X(wobble) X(wobbleRate) \
   X(slip) X(bend) X(traction) X(push) X(wheelie) X(wheelieRate) X(stoppie) X(stoppieRate) X(wheelieLimited) \
-  X(stoppieLimited) X(gripLimited) X(touchingRail) X(frontSlide) X(frontSlip) X(barTorque) X(frontRoom) X(barPush) X(kick) X(fallen)
+  X(stoppieLimited) X(gripLimited) X(touchingRail) X(frontSlide) X(frontSlip) X(barTorque) X(frontRoom) X(barPush) X(kick) X(frontHeat) X(rearHeat) X(fallen)

@@ -43,6 +43,11 @@ EXPORT(stepCrash) void fallOn(double dt) { stepCrash(crash, config, dt); }
 EXPORT(newTraffic) void fillRoad(int count, double seed, double distance, double careful) { traffic = newTraffic(count, seed, distance, careful); }
 EXPORT(stepTraffic) void moveCars(int otherCount, double dt) { stepTraffic(traffic, others, otherCount, dt); }
 EXPORT(touchTraffic) double touchCars() { return touchTraffic(traffic, bike, config); }
+EXPORT(airAround) void airAroundBike() {
+  const Air air = airAround(traffic, bike);
+  ground.wake = air.wake;
+  ground.gust = air.push + gustAt(bike.distance, bike.speed);
+}
 EXPORT(lookUp) double readTable(double value) { return lookUp(value, table); }
 EXPORT(rpmFromSpeed) double rpm(double speed, double gear, double lean) { return rpmFromSpeed(speed, gear, config, lean); }
 EXPORT(turnFor) double turn(double lean) { return turnFor(lean, config); }

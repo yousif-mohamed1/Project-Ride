@@ -62,7 +62,7 @@ test('past the balance point it flips backwards, unless you tap the brake', () =
   const letGo = (brake) => {
     let high = false;
     return ride(crashes, 70, 2, (t, bike) => {
-      high ||= bike.wheelie * DEG > 50;
+      high ||= bike.wheelie * DEG > 54;
       return [high ? 0 : 1, high && bike.wheelie > 0.3 ? brake : 0, true];
     });
   };

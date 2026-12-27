@@ -18,29 +18,33 @@ export const soundConfig = {
 export const bikeConfig = {
   // Body
   mass: 275,            // bike + rider
-  wheelbase: 1.42,      // distance between the two wheel contact points
+  wheelbase: 1.455,     // distance between the two wheel contact points. The real H2
   cgHeight: 0.62,       // height of the centre of gravity (higher = wheelies more)
-  cgToRear: 0.68,       // centre of gravity to rear wheel (smaller = wheelies more)
+  cgToRear: 0.78,       // centre of gravity to rear wheel (smaller = wheelies more)
   wheelRadius: 0.325,
 
   // Air and road
   airDensity: 1.2,
   dragArea: 0.31,       // drag coefficient x frontal area, rider tucked in. Superbikes: 0.30 to 0.35 (Cossalter)
-  sitUpDrag: 0.08,      // more when the rider sits up to brake
-  liftArea: 0.02,       // the air also lifts the bike. Most: 0.06 to 0.12 (Cossalter), but the H2 has small wings
+  sitUpDrag: 0.1,      // more when the rider sits up to brake
+  liftArea: 0.03,       // the air also lifts the front. Most: 0.06 to 0.12 (Cossalter), but the H2 has small wings
+  windHeight: 0.05,     // m above the weight where the wind pushes: at high speed the front gets light
   tyrePressure: 2.7,    // bar. Softer tyres roll harder, most of all at high speed
 
   // Engine: [rpm, torque at full throttle]. Values in between are interpolated.
-  // The peak is 228 hp, like the 2024 Kawasaki Ninja H2 (170 kW).
+  // The peak is about 260 hp. The real Ninja H2 has 231, but this is how hard the H2 in RIDE 5 pulls
+  // from 100 to 311 km/h, measured from its dashboard. For the real one, divide everything by 1.14.
   torqueCurve: [
-    [1000, 51], [2000, 68], [4000, 88], [6000, 102], [8000, 114],
-    [10000, 125], [11000, 127], [12000, 125], [13000, 122], [13500, 120], [14500, 106],
+    [1000, 58], [2000, 77], [4000, 100], [6000, 116], [8000, 130],
+    [10000, 142], [11000, 145], [12000, 142], [13000, 139], [13500, 137], [14500, 121],
   ],
   idleRpm: 1300,
   redlineRpm: 14500,
   launchRpm: 7500,      // rpm held by slipping the clutch when starting in 1st gear
-  engineBrakeAtRedline: 35, // Nm with the throttle closed. A CBR600RR measured 21; this engine is bigger
+  engineBrakeAtRedline: 28, // Nm with the throttle closed. A CBR600RR measured 21. Fits RIDE 5
   overRevBrake: 60,     // extra Nm when a low gear forces the engine past the redline
+
+  ramAir: 0.1,            // extra power at 300 km/h, from the wind pushed into the engine (0.1 = 10%)
 
   // Clutch and free revving, measured on the Ninja H2 video
   revUp: 32000,         // rpm per second on full gas with the clutch in
@@ -51,14 +55,14 @@ export const bikeConfig = {
 
   // Gearbox: a bigger ratio = more pull, less speed. Shifting at 14,000 rpm gives the
   // speeds read from the RIDE 5 dashboard: 129, 168, 206, 244 and 279 km/h.
-  gears: [2.6, 1.996, 1.628, 1.375, 1.202, 1.06],
+  gears: [2.6, 1.996, 1.628, 1.375, 1.202, 1.03],
   primaryRatio: 1.634,
   finalRatio: 3.128,
   drivetrainEfficiency: 0.96,   // chain and gears; the tyre's own loss comes from its slip
   shiftTime: 0.08,      // engine cut during a shift
 
   // Brakes
-  maxBrakeForce: 3200,
+  maxBrakeForce: 2600,  // N at full squeeze. A real H2 stops from 100 km/h in about 40 m (Motorrad: 9.6 m/s^2 at best)
 
   // Suspension
   springRate: 12.5,     // how quickly the springs push back (bigger = harder)
@@ -85,7 +89,7 @@ export const bikeConfig = {
   frontLift: 1,         // degrees they let the front rise under hard acceleration
   rearLift: 1.5,        // degrees they let the back rise under hard braking
   liftSpeed: 18,        // degrees per second a wheel climbs while the rider pulls (Space) with full gas or full brake
-  pullHelp: 300,        // Nm the rider adds by pulling on the bars, for the first few degrees
+  pullHelp: 130,        // Nm the rider adds by pulling on the bars, for the first few degrees
   pitchSize: 0.45,      // m, how far the mass is spread from front to back (bigger = tips slower)
   maxWheelie: 40,       // degrees, only when crashes are off. The balance point is about 48
   maxStoppie: 30,       // the same for the back wheel. Its balance point is about 50
@@ -143,6 +147,13 @@ export const bikeConfig = {
   wheelInertia: 0.7,      // kg m^2, the back wheel
   frontWheelInertia: 0.484, // kg m^2, measured on a Suzuki GSX-R1000 (Sharp 2004)
   tyreRound: 0.08,        // m, how round the tyres are: 0.095 at the back and 0.06 in front (Sharp 2004)
+  yawDamping: 3,          // how quickly the bike stops swinging left and right...
+  yawDampingFast: 1.5,    // ...and above 250 km/h, where a real bike weaves
+  loadSlip: 0.5,          // a tyre with more weight on it slips a little more (0 = no difference)
+  heatLoss: 0.15,         // grip a tyre loses 55 degrees below or above its best temperature
+  tyreWarmth: 55,         // degrees the best temperature is above the air
+  tyreCooling: 1,
+  tyreHeatSize: 2500,     // J for each degree. Bigger = warms up slower
   catchSlide: 8,          // how well the rider catches a slide (0 = not at all)
   maxSlide: 16,           // degrees: a rider never lets it go further
   puddleGrip: [[0, 1]],   // [km/h, grip left in a puddle]
@@ -165,6 +176,7 @@ export const bikeConfig = {
 export const wetConfig = {
   ...bikeConfig,
   tyreGrip: 0.95,         // about two thirds of a dry road
+  maxBrakeForce: 2100,    // fits RIDE 5 on its wet road
   // Measured on a real motorcycle (Klinger 2024): a wet tyre bites as fast as a dry one, but
   // runs out of grip at less slip. After that it fades slowly.
   tyrePeakSlip: 0.1,
@@ -172,6 +184,8 @@ export const wetConfig = {
   tractionSlip: 0.13,
   leanSlip: 1.4,          // more than 1: long slides you ride with the gas
   catchSlide: 6,
+  tyreWarmth: 35,         // rain tyres are made to work cold...
+  tyreCooling: 1.6,       // ...because the water cools them
   engineBrakeSlip: 0.04,  // the clutch opens early, or closing the gas would keep a slide going
   maxSlide: 32,
   // The shape is from Montini 2024. That was a car tyre, which floated at 97 km/h. 130 for a

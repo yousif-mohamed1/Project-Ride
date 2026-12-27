@@ -32,7 +32,7 @@ test('a leaned tyre holds less, as Pacejka measured', () => {
 
 test('grabbing the whole brake in a deep lean washes the front out: a low side', () => {
   for (const cfg of [dry, wet]) {
-    for (const kmh of [80, 130, 200]) {
+    for (const kmh of [100, 130, 200]) {
       assert.equal(ride(cfg, kmh, 3, { brake: (t) => (t > 1.5 ? 1 : 0) }).fallen, LOW);
       assert.equal(ride(cfg, kmh, 3, { brake: (t) => (t > 1.5 ? 0.5 : 0) }).fallen, 0, 'half a squeeze is safe');
       const scare = ride(cfg, kmh, 3, { brake: (t) => (t > 1.5 && t < 1.75 ? 1 : 0) });

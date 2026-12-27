@@ -104,13 +104,16 @@ static void moveRider(Bike& bike, const Input& input, const Config& cfg, double 
   bike.tuck += (tuck - bike.tuck) * (1 - exp(-(input.brake > 0.05 ? 7 : 3) * dt));
 }
 
-// The bike with the rider's weight where it is now.
+static double heatGrip(double heat, const Config& cfg);
+
+// The bike with the rider's weight where it is now, and the back tyre as warm as it is now.
 static Config withRider(const Bike& bike, const Config& cfg) {
   Config now = cfg;
   const double share = cfg.riderMass / cfg.mass;
   now.cgToRear -= share * bike.bodyBack;
   now.cgHeight -= share * cfg.tuckDown * bike.tuck;
   now.dragArea += cfg.sitUpDrag * (1 - bike.tuck) / 2;
+  now.tyreGrip *= heatGrip(bike.rearHeat, cfg);
   return now;
 }
 
@@ -144,11 +147,12 @@ static double barsPushBack(const Bike& bike, double brake, const Config& cfg) {
 // Balance. A bike is an upside-down pendulum: gravity pulls it further over,
 // and turning pushes it back up. The rider balances the two by steering.
 // Returns the sideways acceleration in m/s^2 (positive = right).
-static double stepLean(Bike& bike, double steer, double curvature, const Config& cfg, double dt) {
+// frontWarm: grip of the front tyre compared with the back one. gust: side wind, in newtons.
+static double stepLean(Bike& bike, double steer, double curvature, double frontWarm, double gust, const Config& cfg, double dt) {
   const double speed = bike.speed;
   // Over a crest the bike gets light, so a lean turns it less. In a dip it turns more.
   const double pressed = GRAVITY * bike.load;
-  const double maxSideways = least(cfg.tyreGrip * leanedGrip(bike.lean, cfg) * GRAVITY, square(speed) * cfg.tightestTurn);
+  const double maxSideways = least(cfg.tyreGrip * least(1, frontWarm) * leanedGrip(bike.lean, cfg) * GRAVITY, square(speed) * cfg.tightestTurn);
 
   const auto mix = [](double from, double to, double share) { return from + (to - from) * share; };
 
@@ -196,6 +200,8 @@ static double stepLean(Bike& bike, double steer, double curvature, const Config&
   const double moving = moveBody(bike.bodySide, bike.bodySideRate,
     cfg.hangOff * cfg.mass / cfg.riderMass * clamp(hang / 0.8, -1, 1), cfg, dt);
   const double fromMoving = -cfg.riderMass / cfg.mass * moving * cfg.riderHeight / (square(cfg.cgHeight) + square(cfg.rollSize));
+  // A gust pushes above the weight and tips the bike. The rider only feels it afterwards.
+  const double fromGust = gust * cfg.windHeight / cfg.mass / (square(cfg.cgHeight) + square(cfg.rollSize));
   const double wantedRoll = square(cfg.balance) * (bike.riderLean - bike.lean)
     + 2 * cfg.balance * (expectedRate - bike.leanRate) - fromMoving;
 
@@ -227,12 +233,12 @@ static double stepLean(Bike& bike, double steer, double curvature, const Config&
   // At low speed a rider moves the bike under his body instead, so its path stays calm.
   const double countersteer = -lookUp(kmh, cfg.slowCountersteer) * fromBars / lever;
   const auto limited = [&](double value) { return clamp(value, -maxSideways, maxSideways); };
-  const double sideways = limited(steadySideways + cfg.countersteer * countersteer) * pressed / GRAVITY;
+  const double sideways = limited(steadySideways + cfg.countersteer * countersteer) * pressed / GRAVITY + gust / cfg.mass;
   bike.steerAngle = speed > 0.5
     ? atan(cfg.wheelbase * limited(steadySideways + countersteer) / square(speed)) : 0;
 
   // 5. The roll itself.
-  bike.leanRate += (fromBars + clamp(fromBody, -30, 30) + fromMoving) * dt;
+  bike.leanRate += (fromBars + clamp(fromBody, -30, 30) + fromMoving + fromGust) * dt;
   bike.lean += bike.leanRate * dt;
 
   bike.sideways = sideways;
@@ -283,12 +289,14 @@ struct Tip {
 static Tip tipped(double reach, double angle, const Config& cfg) {
   const double far = sqrt(square(reach) + square(cfg.cgHeight));
   const double now = atan2(cfg.cgHeight, reach) + angle;
-  return {far * sin(now), far * cos(now), square(far) + square(cfg.pitchSize)};
+  // The wheel can roll away under the bike, so only the distance along the road counts here.
+  return {far * sin(now), far * cos(now), square(far * cos(now)) + square(cfg.pitchSize)};
 }
 
-// The push at the road, in m/s^2, that turns the bike with this acceleration.
-static double pushFor(const Tip& tip, double turning, double gravity, double lean) {
-  return (tip.inertia * turning + gravity * tip.along) / (most(tip.up, 0.2) * cos(lean));
+// The push at the road, in m/s^2, that turns the bike with this acceleration. help: what already
+// turns it, in Nm for each kilogram.
+static double pushFor(const Tip& tip, double turning, double gravity, double lean, double help) {
+  return (tip.inertia * turning + gravity * tip.along - help) / (most(tip.up, 0.2) * cos(lean));
 }
 
 // How the rider or the electronics want the lifted wheel to move, in radians/s^2.
@@ -329,8 +337,9 @@ static void revFreely(Bike& bike, double throttle, const Config& cfg, double dt)
 // spring and a damper. Over a crest the road falls away, the springs relax and the tyres
 // press less; when they stop pressing, the bike flies.
 // ground: road height under each wheel. push: acceleration and wind, which lift the front end.
-// drive: the push of the back tyre. lift: the air under the front. All three as accelerations.
-static void stepSuspension(Bike& bike, const Ground& ground, double push, double drive, double lift, const Config& cfg, double dt) {
+// drive: the push of the back tyre. lift: the air under the front. brake: the front brake. All as
+// accelerations.
+static void stepSuspension(Bike& bike, const Ground& ground, double push, double drive, double lift, double brake, const Config& cfg, double dt) {
   const double front = ground.front;
   const double rear = ground.rear;
   const double frontShare = cfg.cgToRear / cfg.wheelbase;       // part of the weight on the front wheel
@@ -346,6 +355,8 @@ static void stepSuspension(Bike& bike, const Ground& ground, double push, double
   const double heavier = 1 / cos(least(std::abs(bike.lean), 60 * RAD));
   const double down = GRAVITY * (1 + (heavier - 1) * least(bike.load, 1));
   const double lifted = lift / frontShare;
+  // The fork leans back, so the front brake also pushes along it and squeezes it (Cossalter).
+  const double diving = brake * tan(cfg.casterAngle * RAD) / frontShare;
   // Each end is a body on a spring, and a wheel with its own weight between that spring and the
   // springy tyre. So a wheel can hop over a bump while the body stays calm. Heights are measured
   // from standing still, where every spring already carries its weight.
@@ -378,7 +389,7 @@ static void stepSuspension(Bike& bike, const Ground& ground, double push, double
     return tyre;
   };
   const double tyreFront = end(bike.bodyFront, bike.bodyFrontRate, bike.wheelFront, bike.wheelFrontRate,
-    front, bike.roadFront, shift / frontShare + lifted, 0);
+    front, bike.roadFront, shift / frontShare + lifted, -diving);
   const double tyreRear = end(bike.bodyRear, bike.bodyRearRate, bike.wheelRear, bike.wheelRearRate,
     rear, bike.roadRear, -toRear, chain);
   bike.roadFront = front;
@@ -395,7 +406,7 @@ static void stepSuspension(Bike& bike, const Ground& ground, double push, double
 // rubber. engineForce: what the engine asks for (minus = engine braking). brakeForce: the
 // rear brake. load: weight on this tyre, in newtons. wet: grip here compared with the rest.
 // Returns the drive and the sideways force it really gives.
-struct TyreForce { double drive, sideways; };
+struct TyreForce { double drive, sideways, heat; };       // heat: what the slipping rubber wastes, in watts
 static TyreForce stepBackTyre(Bike& bike, double throttle, double engineForce, double brakeForce,
                               double load, double wet, double spinning, const Config& cfg, double dt) {
   const double speed = most(bike.speed, 3);
@@ -428,9 +439,11 @@ static TyreForce stepBackTyre(Bike& bike, double throttle, double engineForce, d
   const double drive = force * bike.slip / speed;
   const double sideways = force * across;
 
-  // 4. If it cannot hold the back in the corner, the back moves out until it can.
+  // 4. If it cannot hold the back in the corner, the back moves out until it can. The faster you go,
+  //    the longer it swings before it is calm again: the weave of a fast motorcycle.
+  const double calm = cfg.yawDamping + (cfg.yawDampingFast - cfg.yawDamping) * clamp((bike.speed - 30) / 40, 0, 1);
   const double missing = turning + 0.012 * sin(bike.travelled * 0.35) - sideways / load;
-  bike.slideRate += (GRAVITY * missing / cfg.wheelbase - cfg.catchSlide * bike.slide - 3 * bike.slideRate) * dt;
+  bike.slideRate += (GRAVITY * missing / cfg.wheelbase - cfg.catchSlide * bike.slide - calm * bike.slideRate) * dt;
   // Rolling a bike with spinning wheels also twists it a little towards that side.
   const double twist = (cfg.frontWheelInertia + cfg.wheelInertia) * bike.speed / cfg.wheelRadius * bike.leanRate;
   // A light back tyre does not make the bike itself any lighter, so this has a limit.
@@ -451,7 +464,7 @@ static TyreForce stepBackTyre(Bike& bike, double throttle, double engineForce, d
   const double beyond = std::abs(bike.slide) - cfg.maxSlide * RAD;
   if (beyond > 0 && cfg.crashes == 0) bike.slideRate -= (sign(bike.slide) * beyond * 300 + 12 * bike.slideRate) * dt;
   bike.slide += bike.slideRate * dt;
-  return {drive, sideways};
+  return {drive, sideways, force * square(total) * bike.speed};
 }
 
 // The front tyre steers the bike, and in a corner it also brakes: both with the same rubber.
@@ -469,6 +482,27 @@ static FrontTyre frontTyre(const Bike& bike, double turning, double braking, dou
   const double along = total * braking / both;
   const double slip = sqrt(square(across) + square(along)) + 1e-9;
   return {tyreGrip(slip, cfg) * grip / cfg.tyreGrip * across / slip, extra};
+}
+
+// Rubber grips best when it is warm. frontHeat and rearHeat are degrees from its best temperature.
+static double heatGrip(double heat, const Config& cfg) {
+  return 1 - cfg.heatLoss * least(1.5, square(heat / 55));
+}
+
+// Slipping and rolling warm the rubber, the air and the road cool it down.
+static void stepHeat(double& heat, double slipping, double load, const Bike& bike, const Config& cfg, double dt) {
+  const double warming = 0.5 * slipping + 0.02 * load * bike.speed;           // W
+  const double cooling = (heat + cfg.tyreWarmth) * (6 + 0.35 * bike.speed) * cfg.tyreCooling;
+  heat += (warming - cooling) / cfg.tyreHeatSize * dt;
+}
+
+// The same tyre with more weight on it needs a little more slip for the same share of its grip.
+static Config loaded(const Config& cfg, double load, double normal) {
+  Config tyre = cfg;
+  const double more = pow(clamp(load / normal, 0.3, 2.2), cfg.loadSlip);
+  tyre.tyrePeakSlip *= more;
+  tyre.tractionSlip *= cfg.tractionSlip < 1 ? more : 1;
+  return tyre;
 }
 
 // Rolling resistance of the tyres, compared with the weight. It grows with speed, because the
@@ -503,17 +537,21 @@ void stepBike(Bike& bike, const Input& input, const Config& still, double dt, do
   const double throttle = input.throttle * (still.pitchControl != 0 ? 1 - clamp(brake, 0, 1) : 1);
   const bool clutch = input.clutch != 0;
   const double weight = cfg.mass * GRAVITY;
-  const double wantedSideways = stepLean(bike, input.steer, curvature, cfg, dt);
+  const double frontWarm = heatGrip(bike.frontHeat, still) / heatGrip(bike.rearHeat, still);
+  const double wantedSideways = stepLean(bike, input.steer, curvature, frontWarm, ground.gust, cfg, dt);
 
   // Weight on each tyre. Gas moves it to the back, braking to the front.
   const double lift = 0.5 * cfg.airDensity * cfg.liftArea * square(bike.speed);   // air under the bike takes weight off
   const double pressing = most(weight * bike.load - lift, 1);
   const double frontShare = cfg.cgToRear / cfg.wheelbase;
   bike.push += (bike.acceleration - bike.push) * (1 - exp(-dt / 0.03));
-  const double wind = 0.5 * cfg.airDensity * cfg.dragArea * square(bike.speed);   // pushes on the rider, high up
+  // Behind a truck the air already moves along with it, so there is less wind.
+  const double wind = 0.5 * cfg.airDensity * cfg.dragArea * square(most(0, bike.speed - ground.wake));
   // A leaned bike has its weight lower, so less of it moves.
   const double height = cfg.cgHeight * cos(bike.lean);
-  const double moved = (cfg.mass * bike.push + wind) * height / cfg.wheelbase;
+  // The wind pushes a little above the weight and lifts the front, so both take weight off the front.
+  const double tilt = wind * cfg.windHeight + lift * (cfg.wheelbase - cfg.cgToRear);        // Nm
+  const double moved = ((cfg.mass * bike.push + wind) * height + tilt) / cfg.wheelbase;
   double rearLoad = clamp(pressing * (1 - frontShare) + moved, 0.03 * pressing, pressing);
   // A wheel in the air carries nothing.
   rearLoad += (pressing - rearLoad) * clamp(bike.wheelie / 0.1, 0, 1);
@@ -523,7 +561,7 @@ void stepBike(Bike& bike, const Input& input, const Config& still, double dt, do
   // tyre floats on it. The front tyre clears part of the water for the back one.
   const auto puddle = [&](double water) { return 1 - (1 - lookUp(bike.speed * 3.6, cfg.puddleGrip)) * water; };
   const double leaned = leanedGrip(bike.lean, cfg);
-  const double frontGrip = cfg.tyreGrip * leaned * puddle(ground.waterFront);
+  const double frontGrip = cfg.tyreGrip * frontWarm * leaned * puddle(ground.waterFront);
 
   // 1. Engine speed. In 1st gear the clutch slips so we can pull away.
   const double wheelRpm = rpmFromSpeed(bike.speed, bike.gear, cfg, bike.lean);
@@ -559,7 +597,8 @@ void stepBike(Bike& bike, const Input& input, const Config& still, double dt, do
     // The rev limiter fades the power out around the redline. A plain on/off switch would flip
     // every step while the back tyre spins, and shake the whole bike.
     const double limiter = clamp((cfg.redlineRpm + 100 - bike.rpm) / 200, 0, 1);
-    const double pull = throttle * limiter * lookUp(bike.rpm, cfg.torqueCurve);
+    // The front of the bike catches the wind and pushes extra air into the engine: ram air.
+    const double pull = throttle * limiter * lookUp(bike.rpm, cfg.torqueCurve) * (1 + cfg.ramAir * square(bike.speed / 83));
     const bool clutchClosed = wheelRpm > cfg.idleRpm;
     const double resistance = clutchClosed
       ? most(1 - throttle, overRev) * cfg.engineBrakeAtRedline * (bike.rpm / cfg.redlineRpm)
@@ -576,8 +615,8 @@ void stepBike(Bike& bike, const Input& input, const Config& still, double dt, do
   const double toFront = cfg.wheelbase - cfg.cgToRear;
   const bool lifting = input.pull != 0;
   const double stoppieForce = !lifting && cfg.pitchControl == 0 ? INFINITY : cfg.mass * most(0, pushFor(tipped(toFront, bike.stoppie, cfg),
-    wantedTurn(lifting && bike.wheelie == 0, brake, bike.stoppie, bike.stoppieRate, cfg.rearLift, cfg.maxStoppie, bike, cfg), gravity, bike.lean));
-  const double hardest = cfg.maxBrakeForce * (lifting || cfg.pitchControl == 0 ? 1 + 0.5 * clamp(brake - 0.5, 0, 0.5) : 1);
+    wantedTurn(lifting && bike.wheelie == 0, brake, bike.stoppie, bike.stoppieRate, cfg.rearLift, cfg.maxStoppie, bike, cfg), gravity, bike.lean, -tilt / cfg.mass));
+  const double hardest = cfg.maxBrakeForce * (lifting || cfg.pitchControl == 0 ? 1 + clamp(brake - 0.5, 0, 0.5) : 1);
   const double turning = std::abs(turnNow(bike, cfg));
   const double wantedBrake = least(brake * hardest, stoppieForce);
   const double rearBrake = bike.speed > 0.5 ? least(0.8 * wantedBrake * rearLoad / pressing,
@@ -595,7 +634,7 @@ void stepBike(Bike& bike, const Input& input, const Config& still, double dt, do
   const double frontBrake = squeezed / most(asked, 1);
   if (cfg.crashes != 0 && bike.speed > 4) {
     // Only letting go of the brake, or less lean, brings the front back.
-    bike.frontSlide += (tooMuch > 0 ? 2 * tooMuch : -6 * bike.frontSlide) * dt;
+    bike.frontSlide += (tooMuch > 0 ? 1.1 * sqrt(tooMuch) : -6 * bike.frontSlide) * dt;
     if (bike.frontSlide > 0.3) bike.fallen = 1;
   } else bike.frontSlide = 0;
 
@@ -603,8 +642,10 @@ void stepBike(Bike& bike, const Input& input, const Config& still, double dt, do
   //    the weight can hold down lifts the front. The electronics give just enough to keep it low.
   const double wheelieForce = pressing * cfg.cgToRear / height;
   const bool pulling = lifting && throttle > 0.3 && bike.stoppie == 0;
+  // The rider pulls on the bars, which helps for the first few degrees.
+  const double pull = pulling ? cfg.pullHelp / cfg.mass * clamp(1 - bike.wheelie / (12 * RAD), 0, 1) * clamp(bike.speed * 3.6 / 30 - 0.67, 0, 1) * least(bike.load, 1) : 0;
   const double mostDrive = !pulling && cfg.pitchControl == 0 ? INFINITY : cfg.mass * most(0, pushFor(tipped(cfg.cgToRear, bike.wheelie, cfg),
-    wantedTurn(pulling, throttle, bike.wheelie, bike.wheelieRate, cfg.frontLift, cfg.maxWheelie, bike, cfg), gravity, bike.lean));
+    wantedTurn(pulling, throttle, bike.wheelie, bike.wheelieRate, cfg.frontLift, cfg.maxWheelie, bike, cfg), gravity, bike.lean, tilt / cfg.mass + pull));
   // Part of the torque goes into spinning up the wheel and the engine itself. In a low gear the
   // engine turns many times for each turn of the wheel, so there it costs the most.
   const bool linked = !clutch && bike.shiftTimer == 0 && joined > clutchRpm;
@@ -613,11 +654,10 @@ void stepBike(Bike& bike, const Input& input, const Config& still, double dt, do
   const double engineForce = torque * totalRatio(bike.gear, cfg) * cfg.drivetrainEfficiency / radius
     - spinning * bike.push;
   const TyreForce back = stepBackTyre(bike, throttle, least(engineForce, mostDrive), rearBrake, rearLoad,
-    puddle((1 - cfg.waterCleared) * ground.waterRear), spinning, cfg, dt);
-  // The rider pulls on the bars, which helps for the first few degrees.
-  const double pull = pulling ? cfg.pullHelp / cfg.mass * clamp(1 - bike.wheelie / (12 * RAD), 0, 1) * clamp(bike.speed * 3.6 / 30 - 0.67, 0, 1) * least(bike.load, 1) : 0;
-  if (bike.stoppie == 0) stepTip(bike.wheelie, bike.wheelieRate, cfg.cgToRear, back.drive / cfg.mass, pull, gravity, cfg.maxWheelie, bike.bodyFrontRate, bike, cfg, dt);
-  if (bike.wheelie == 0) stepTip(bike.stoppie, bike.stoppieRate, toFront, bike.speed > 0.3 ? (frontBrake - back.drive) / cfg.mass : 0, 0, gravity, cfg.maxStoppie, bike.bodyRearRate, bike, cfg, dt);
+    puddle((1 - cfg.waterCleared) * ground.waterRear), spinning, loaded(cfg, rearLoad, weight * (1 - frontShare)), dt);
+  stepHeat(bike.rearHeat, back.heat, rearLoad, bike, still, dt);
+  if (bike.stoppie == 0) stepTip(bike.wheelie, bike.wheelieRate, cfg.cgToRear, back.drive / cfg.mass, pull + tilt / cfg.mass, gravity, cfg.maxWheelie, bike.bodyFrontRate, bike, cfg, dt);
+  if (bike.wheelie == 0) stepTip(bike.stoppie, bike.stoppieRate, toFront, bike.speed > 0.3 ? (frontBrake - back.drive) / cfg.mass : 0, -tilt / cfg.mass, gravity, cfg.maxStoppie, bike.bodyRearRate, bike, cfg, dt);
   if (cfg.crashes != 0) {
     if (bike.wheelie > 70 * RAD) bike.fallen = 4;
     if (bike.stoppie > 60 * RAD) bike.fallen = 5;
@@ -631,7 +671,9 @@ void stepBike(Bike& bike, const Input& input, const Config& still, double dt, do
   // The path of the bike: each end turns as much as its own tyre holds. A front that slides
   // runs wide, and so does a back that has stepped out.
   double held = 1;
-  const FrontTyre tyre = frontTyre(bike, turning, frontBrake / most(frontLoad, 1), frontGrip, cfg);
+  const FrontTyre tyre = frontTyre(bike, turning, frontBrake / most(frontLoad, 1), frontGrip, loaded(cfg, frontLoad, weight * frontShare));
+  const double used = sqrt(square(turning * least(held, 1)) + square(frontBrake / most(frontLoad, 1)));
+  stepHeat(bike.frontHeat, frontLoad * used * bike.speed * slipFor(least(used / frontGrip, 0.985), cfg), frontLoad, bike, still, dt);
   bike.frontSlip += (tyre.extra - bike.frontSlip) * (1 - exp(-dt / cfg.steerDelay));
   if (turning > 0.05) {
     const double front = tyre.sideways / turning * (1 - bike.frontSlide);
@@ -670,5 +712,6 @@ void stepBike(Bike& bike, const Input& input, const Config& still, double dt, do
   stepWobble(bike, bike.wheelie > 0.01 ? 0 : frontLoad * least(bike.load, 1), cfg, dt);
   // A rider who sits further back presses on the back spring, just like speeding up does.
   const double leaningBack = GRAVITY * (still.cgToRear - cfg.cgToRear) / still.cgHeight;
-  stepSuspension(bike, ground, bike.acceleration + wind / cfg.mass + leaningBack, back.drive / cfg.mass, lift / cfg.mass, still, dt);
+  stepSuspension(bike, ground, bike.acceleration + wind / cfg.mass * (1 + cfg.windHeight / still.cgHeight) + leaningBack, back.drive / cfg.mass, lift / cfg.mass,
+    frontBrake / cfg.mass * clamp(bike.speed / 0.5, 0, 1), still, dt);
 }

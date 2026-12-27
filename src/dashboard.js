@@ -6,7 +6,7 @@ const $ = (id) => document.getElementById(id);
 
 export function createDashboard() {
   const el = Object.fromEntries(
-    ['speed', 'gear', 'rpm', 'rpmFill', 'hint', 'lean', 't100', 't200', 'top'].map((id) => [id, $(id)]),
+    ['speed', 'gear', 'rpm', 'rpmFill', 'hint', 'lean', 'tyres', 't100', 't200', 'top'].map((id) => [id, $(id)]),
   );
   let timer = 0;
   let times = {};
@@ -45,6 +45,7 @@ export function createDashboard() {
     if (tooFast(bike, cfg)) return 'BRAKE! CORNER';
     if (Math.abs(bike.slide) > 0.07) return 'SLIDING';
     if (bike.stoppie > 0.08) return `BACK WHEEL UP ${Math.round(bike.stoppie * 57.3)}°`;
+    if (bike.frontHeat < -22 && Math.abs(bike.lean) > 0.6) return 'COLD TYRES';
     if (bike.gripLimited) return 'TYRE GRIP LIMIT';
     if (bike.wheelie > 0.12) return `WHEELIE ${Math.round(bike.wheelie * 57.3)}°`;
     if (bike.wheelieLimited) return 'FRONT WHEEL LIGHT';
@@ -56,6 +57,10 @@ export function createDashboard() {
     el.speed.textContent = Math.round(bike.speed * 3.6);
     el.gear.textContent = bike.gear;
     el.lean.textContent = Math.round(Math.abs(bike.lean) * 180 / Math.PI);
+    // Front and back. They grip best at the temperature in the settings.
+    const warm = (heat) => Math.round(20 + cfg.tyreWarmth + heat);
+    el.tyres.textContent = `${warm(bike.frontHeat)} ${warm(bike.rearHeat)}`;
+    el.tyres.style.color = Math.min(bike.frontHeat, bike.rearHeat) < -22 ? '#7fb8ff' : Math.max(bike.frontHeat, bike.rearHeat) > 35 ? '#ff8a5c' : '';
     el.rpm.textContent = Math.round(bike.rpm / 100) * 100;
     el.rpmFill.style.transform = `scaleX(${Math.min(bike.rpm / cfg.redlineRpm, 1)})`;
     el.rpmFill.classList.toggle('shift', bike.rpm > cfg.redlineRpm * 0.93);

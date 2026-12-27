@@ -11,5 +11,7 @@ double roadCurvature(double distance);
 double roadHeading(double distance);                  // direction of the road in radians
 double roadSlope(double distance);                    // 0.05 climbs 5 m every 100 m
 double roadHeight(double distance);                   // with every hill, wave and bump
+// Side wind on the bike, in newtons, positive = to the right. It is the same at the same place every time.
+double gustAt(double distance, double speed);
 double waterAt(double distance, double x);            // 0 = damp road, 1 = the middle of a puddle
 Ground groundUnder(double distance, double wheelbase, double x = 0);

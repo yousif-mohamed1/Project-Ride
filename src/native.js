@@ -27,7 +27,7 @@ const tables = numbersAt(native.tablesAt(), TABLES.length * TABLE);
 const gears = numbersAt(native.gearsAt(), 9);
 const oneTable = numbersAt(native.tableAt(), TABLE);
 const input = numbersAt(native.inputAt(), 5);
-const ground = numbersAt(native.groundAt(), 5);
+const ground = numbersAt(native.groundAt(), 7);
 const bikeNames = namesAt(native.bikeNames());
 const bikeValues = numbersAt(native.bikeAt(), bikeNames.length);
 const crashNames = namesAt(native.crashNames());
@@ -83,11 +83,11 @@ export function writeInput({ throttle, brake, steer = 0, pull = false, clutch = 
   input[0] = throttle; input[1] = brake; input[2] = steer; input[3] = pull ? 1 : 0; input[4] = clutch ? 1 : 0;
 }
 
-export function writeGround({ front, rear, slope, waterFront = 0, waterRear = 0 }) {
-  ground[0] = front; ground[1] = rear; ground[2] = slope; ground[3] = waterFront; ground[4] = waterRear;
+export function writeGround({ front, rear, slope, waterFront = 0, waterRear = 0, wake = 0, gust = 0 }) {
+  ground[0] = front; ground[1] = rear; ground[2] = slope; ground[3] = waterFront; ground[4] = waterRear; ground[5] = wake; ground[6] = gust;
 }
 
 export function readGround() {
-  const [front, rear, slope, waterFront, waterRear] = ground;
-  return { front, rear, slope, waterFront, waterRear };
+  const [front, rear, slope, waterFront, waterRear, wake, gust] = ground;
+  return { front, rear, slope, waterFront, waterRear, wake, gust };
 }

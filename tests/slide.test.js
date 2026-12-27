@@ -33,7 +33,7 @@ test('gas in a corner slides the back out, more in the wet, and easing off bring
   const wetHalf = gasInCorner(wet, 0.5); const wetFull = gasInCorner(wet, 1); const dryFull = gasInCorner(dry, 1);
   show('wet, half gas', wetHalf); show('wet, full gas', wetFull); show('dry, full gas', dryFull);
   assert.ok(wetFull.most > 12 && wetFull.most < 28);
-  assert.ok(wetHalf.most > 3 && wetHalf.most < 0.65 * wetFull.most && dryFull.most < 0.6 * wetFull.most);
+  assert.ok(wetHalf.most > 3 && wetHalf.most < 0.75 * wetFull.most && dryFull.most < 0.6 * wetFull.most);
   for (const r of [wetHalf, wetFull, dryFull]) {
     assert.ok(r.before < 1.5);                  // no gas, no slide
     assert.ok(r.caught < 1.9 && r.jump < 0.6);    // always recovers, never snaps

@@ -18,13 +18,13 @@ function run({ untilKmh = Infinity, seconds = 120 }) {
   return { bike, time };
 }
 
-test('peak power is about 228 hp, like the H2', () => {
+test('peak power is about 260 hp, like the H2 in RIDE 5', () => {
   let peak = 0;
   for (let rpm = 1000; rpm <= cfg.redlineRpm; rpm += 50) {
     peak = Math.max(peak, lookUp(rpm, cfg.torqueCurve) * rpm * 2 * Math.PI / 60 / 745.7);
   }
   console.log(`peak power: ${peak.toFixed(0)} hp`);
-  assert.ok(peak > 223 && peak < 233);
+  assert.ok(peak > 252 && peak < 268);
 });
 
 test('acceleration matches the RIDE 5 dashboard', () => {

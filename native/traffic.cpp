@@ -232,3 +232,27 @@ double touchTraffic(Traffic& traffic, Bike& bike, const Config& cfg) {
   }
   return -1;
 }
+
+Air airAround(const Traffic& traffic, const Bike& bike) {
+  static const double DRAGS[] = {0.3, 0.4, 0.55};       // part of its own speed the air behind it gets
+  static const double REACH[] = {9, 13, 22};            // m until that has faded to a third
+  static const double PUSH[] = {0.012, 0.022, 0.045};   // m^2, how much its nose pushes the air aside
+  Air air;
+  for (int i = 0; i < int(traffic.count); i++) {
+    const Car& car = traffic.cars[i];
+    const int kind = int(car.kind);
+    const double across = bike.x - car.x;
+    const double beside = std::max(0.0, std::abs(across) - car.width / 2);
+    const double gap = car.distance - car.length / 2 - (bike.distance + BIKE_LENGTH / 2);
+    if (gap > -1) {
+      const double inside = std::clamp(1 - (beside - 0.2) / 1.0, 0.0, 1.0);
+      air.wake = std::max(air.wake, car.speed * DRAGS[kind] * inside * exp(-std::max(gap, 0.0) / REACH[kind]));
+    }
+    // Its nose pushes the air, and the bike, away. Behind it the air streams back in.
+    const auto near = [&](double place) { return exp(-(place / 2.5) * (place / 2.5)); };
+    const double along = bike.distance - car.distance;
+    const double shape = near(along - car.length / 2) - 0.7 * near(along + car.length / 2);
+    air.push += (across > 0 ? 1 : -1) * shape * 0.6 * PUSH[kind] * bike.speed * bike.speed * exp(-beside / 1.0);
+  }
+  return air;
+}
