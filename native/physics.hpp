@@ -26,7 +26,7 @@ struct Config {
          tractionSlip = 0, leanSlip = 0, engineBrakeSlip = 0, wheelInertia = 0,
          frontWheelInertia = 0, tyreRound = 0, catchSlide = 0, yawDamping = 0, yawDampingFast = 0, heatLoss = 0, tyreWarmth = 0, tyreCooling = 0, tyreHeatSize = 0, loadSlip = 0, maxSlide = 0, waterCleared = 0,
          railDistance = 0, railFriction = 0, leanGripLoss = 0, crashes = 0, abs = 0, absLeanError = 0,
-         fallSlide = 0, highSideKick = 0, hitCrash = 0;
+         fallSlide = 0, highSideKick = 0, hitCrash = 0, slideControl = 0;
   Table torqueCurve, slowLean, slowRollRate, slowCountersteer, tyreBend, puddleGrip;
   double gearCount = 0;
   double gears[8] = {};
@@ -128,7 +128,7 @@ void stepBike(Bike& bike, const Input& input, const Config& cfg, double dt, doub
   X(tyrePeakSlip) X(tyreShape) X(rearTyreRound) X(camberGrip) X(rollSize) X(tractionSlip) \
   X(leanSlip) X(engineBrakeSlip) X(wheelInertia) X(frontWheelInertia) X(tyreRound) X(catchSlide) X(yawDamping) X(yawDampingFast) X(heatLoss) X(tyreWarmth) X(tyreCooling) X(tyreHeatSize) X(loadSlip) \
   X(maxSlide) X(waterCleared) X(railDistance) X(railFriction) X(leanGripLoss) X(crashes) \
-  X(abs) X(absLeanError) X(fallSlide) X(highSideKick) X(hitCrash)
+  X(abs) X(absLeanError) X(fallSlide) X(highSideKick) X(hitCrash) X(slideControl)
 #define BIKE_VALUES(X) \
   X(distance) X(travelled) X(x) X(heading) X(lean) X(leanRate) X(riderLean) X(bodySide) X(bodySideRate) X(bodyBack) X(bodyBackRate) X(tuck) X(sideways) \
   X(steerAngle) X(speed) X(acceleration) X(gear) X(rpm) X(shiftTimer) X(clutch) X(clutchSlip) \

@@ -417,7 +417,12 @@ static TyreForce stepBackTyre(Bike& bike, double throttle, double engineForce, d
   // 1. Traction control and slipper clutch: electronics that ease off when it slips too much.
   //    Leaning changes how much is allowed. Half gas allows less than full gas.
   const double room = 1 + (cfg.leanSlip - 1) * square(share);
-  const double allowed = room * (engineForce > 0 ? cfg.tractionSlip * (0.3 + 0.7 * throttle) : cfg.engineBrakeSlip);
+  double allowed = room * (engineForce > 0 ? cfg.tractionSlip * (0.3 + 0.7 * throttle) : cfg.engineBrakeSlip);
+  // Slide control: measures how far the back has stepped out, and takes gas away near the angle it may have.
+  if (cfg.slideControl > 0 && engineForce > 0) {
+    const double soon = std::abs(bike.slide + 0.1 * bike.slideRate) / (cfg.slideControl * RAD);     // where it is in a moment
+    allowed *= clamp(2 - 1.5 * soon, 0.15, 1);
+  }
   const double slipping = sign(engineForce) * bike.slip / speed;
   const double cut = clamp(1 - (slipping - allowed) / (0.5 * allowed), 0, 1);
   bike.traction += (cut - bike.traction) * (1 - exp(-dt / 0.02));

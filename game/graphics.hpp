@@ -1,0 +1,115 @@
+// Draws with DirectX 12. The game hands over shapes once, and then says every frame where copies
+// of them are. The world is drawn first and smeared by the speed; the bike is drawn sharp over it.
+#pragma once
+
+#include "shapes.hpp"
+
+#include <string>
+#include <vector>
+
+// What a surface looks like. The same row of numbers as in shaders.hlsl.
+struct Look {
+  Color color;                     // how much of each colour it throws back
+  float roughness = 1;             // 0 = a mirror, 1 = chalk
+  Color glow = {0, 0, 0};          // light it gives itself
+  float metalness = 0;
+  float opacity = 1;
+  int picture = -1;                // painted over the colour
+  int roughPicture = -1;           // where water stands, for the road
+  int plain = 0;                   // 1 = always this bright, without lamps
+  float mirror = 0;                // how much of the night it mirrors
+  float fog = 1;
+  float coat = 0;                  // clear lacquer over the paint: 1 = a car
+  float line = 0;                  // 1 = the normals of the points are colours
+  int road = 0;                    // 1 = asphalt with stones and wheel tracks, 2 = another flat floor
+  int flat = 0;                    // 1 = paint on the road, too thin for a shadow
+  int spare[2] = {};
+};
+
+struct Copy {
+  Copy(const Move& m = {}, Color color = {}, float drift = 1)
+    : x{m.x.x, m.y.x, m.z.x, m.at.x}, y{m.x.y, m.y.y, m.z.y, m.at.y}, z{m.x.z, m.y.z, m.z.z, m.at.z}, color(color), drift(drift) {}
+  float x[4], y[4], z[4];
+  Color color;
+  float drift;                     // 1 = stands still in the world, 0 = moves along with us: no motion blur
+};
+
+enum class Blend { Solid, Glass, Added };      // Added: light on top of what is there
+enum class Layer { World, Bike, Unseen };       // Unseen: only in shadows and mirror images
+
+struct Lamp {
+  Vec at; float range = 0;
+  Color color = {0, 0, 0}; float decay = 2;
+  Vec along; float wide = -2;      // cosines of the cone, for a spotlight. -2 = shines everywhere
+  float size = 0;                  // m, the bigger the lamp, the softer its shadows
+  float close = 0;                 // a wide lamp does not blind what is right in front of it
+  float spare = 0; float narrow = -2;
+};
+
+// A corner of something flat on the screen, in pixels. half > 0: a box with round corners, and u, v
+// are the distance from its middle. half = 0: a letter.
+struct FlatPoint { float x, y, u, v, halfWidth, halfHeight, round, color[4]; };
+
+struct Camera {
+  Move place;                      // z points backwards, away from what it sees
+  float angle = 60;                // degrees from the bottom to the top of the picture
+};
+
+static const int MOST_LAMPS = 48;
+
+struct Scenery {                   // the light and the air of this frame
+  Camera camera;
+  Color fog, overhead, sky, ground;
+  float fogDensity = 0, mirrorTurn = 0, glare = 0;
+  float compass = 0;               // which way the road goes, so the sky stays where it is
+  Vec blur;                        // m the world moves while the shutter is open
+  Lamp lamps[MOST_LAMPS];
+  int lampCount = 0;
+  void add(const Lamp& lamp) { if (lampCount < MOST_LAMPS) lamps[lampCount++] = lamp; }
+  int night = 0, softNight = 0;    // pictures that shiny things mirror
+};
+
+class Graphics {
+ public:
+  bool open(void* window, int width, int height);         // false: this PC cannot do it
+  void resize(int width, int height);
+  void close();
+
+  int addShape(const Shape& shape);
+  int addLook(const Look& look) { looks.push_back(look); return int(looks.size()) - 1; }
+  // 4 bytes for each pixel. screenColors: true for pictures, false for measurements.
+  int addPicture(int width, int height, const unsigned char* pixels, bool screenColors, bool smaller = true);
+  void changePicture(int picture, int width, int height, const unsigned char* pixels);     // one without smaller sizes
+  // Brightness that goes far above white. levels: each half the size of the one before.
+  int addLight(int width, int height, const std::vector<std::vector<float>>& levels);
+  void load();                                            // after the last shape
+
+  bool canTrace = false;                                  // this card can trace rays of light
+  bool rays = false;                                      // do it. Off = the painted shadows and mirror images
+
+  std::vector<Look> looks;                                // may change every frame
+
+  void draw(Layer layer, Blend blend, int shape, int look, const std::vector<Copy>& copies);
+  void draw(Layer layer, Blend blend, int shape, int look, const Copy& copy);
+  // A long band: two points for each step.
+  void strip(Layer layer, Blend blend, int look, const std::vector<Vertex>& points);
+  // Two points for each line. Their normal is used as their colour.
+  void lines(Layer layer, Blend blend, int look, const std::vector<Vertex>& points);
+  void flat(int letters, const std::vector<FlatPoint>& points);        // three for each triangle
+
+  // Shows everything drawn since the last time. save: also write it to this file, as raw pixels.
+  void show(const Scenery& scenery, std::vector<unsigned char>* save = nullptr);
+  int width = 0, height = 0;
+  float graphicsTime = 0;                                 // ms the card worked on the last picture
+
+ private:
+  struct Part { Layer layer; Blend blend; int kind, shape, look; unsigned first, count; size_t points; };
+  void growTrees();
+  std::vector<Part> parts;
+  std::vector<Copy> copies;
+  std::vector<Vertex> moving;                             // points that are new every frame
+  std::vector<FlatPoint> flats;
+  int letters = 0;
+  struct Card;
+  Card* card = nullptr;
+};

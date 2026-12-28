@@ -8,3 +8,4 @@ tools/
 *.pdb
 books/
 release/
+build/
