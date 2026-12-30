@@ -15,9 +15,13 @@ let made = 0;
 // Gives the exit code of the game and the picture it wrote.
 const run = (...options) => new Promise((done, stop) => {
   const file = join(folder, `${++made}.png`);
-  spawn(game, ['--picture', file, 'width=640', 'height=360', ...options])
+  // Without a real card every picture is slow, so the ride before it is short.
+  spawn(game, ['--picture', file, 'width=640', 'height=360', 'seconds=0.1', ...options], { timeout: 60_000 })
     .on('error', stop)
-    .on('close', (code) => done({ code, picture: () => readFileSync(file) }));
+    .on('close', (code, signal) => {
+      if (signal) stop(new Error(`the game did not end within a minute: ${options.join(' ')}\n${readFileSync(`${file}.log`)}`));
+      else done({ code, picture: () => readFileSync(file) });
+    });
 });
 const picture = async (...options) => {
   const { code, picture: read } = await run('speed=100', 'distance=500', ...options);
