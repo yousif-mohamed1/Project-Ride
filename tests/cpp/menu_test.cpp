@@ -38,6 +38,48 @@ static void fewerRowsKeepTheKeysInside() {
   p.press(KEY_ENTER);
 }
 
+static void enterChangesARow() {
+  Player p;
+  p.press(KEY_DOWN, 2);
+  p.press(KEY_ENTER);
+  CHECK(p.menu.page == Menu::SETTINGS);
+  for (const int next : {MOUSE, BOTH, KEYBOARD}) {
+    p.press(KEY_ENTER);
+    CHECK(p.options.steering == next);
+  }
+  p.press(KEY_UP, 3);  // over the two buttons to the volume: a slider has no next choice
+  p.press(KEY_ENTER);
+  CHECK(p.options.volume == 80);
+  p.press(KEY_LEFT);
+  CHECK(p.options.volume == 75);
+  CHECK(p.plays == 0 && p.menu.open);
+}
+
+static void enterPressesWhatTheMousePointsAt() {
+  Player p;
+  p.press(KEY_ENTER);
+  CHECK(p.plays == 1);
+  p.menu.pause();
+  p.point(100, mainButton(5));
+  p.press(KEY_ENTER);
+  CHECK(p.quits == 1 && p.plays == 1);
+  p.point(100, mainButton(3));
+  p.press(KEY_SPACE);
+  CHECK(p.menu.page == Menu::SETTINGS && p.plays == 1);
+  // Nothing marked: the first key only shows the mark.
+  p.point(1400, 800);
+  p.press(KEY_ENTER);
+  CHECK(p.options.steering == KEYBOARD && p.plays == 1);
+  p.press(KEY_ENTER);
+  CHECK(p.options.steering == MOUSE);
+  // The arrows go on from the button under the mouse.
+  p.press(KEY_ESC);
+  p.point(100, mainButton(4));
+  p.press(KEY_DOWN);
+  p.press(KEY_ENTER);
+  CHECK(p.quits == 2);
+}
+
 static void mouseChoosesAndDrags() {
   Player p;
   p.click(100, mainButton(2));
@@ -55,6 +97,8 @@ static void mouseChoosesAndDrags() {
 
 int main() {
   fewerRowsKeepTheKeysInside();
+  enterChangesARow();
+  enterPressesWhatTheMousePointsAt();
   mouseChoosesAndDrags();
   return done();
 }

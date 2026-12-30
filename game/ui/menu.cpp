@@ -195,29 +195,44 @@ void Menu::key(int key, bool shift) {
       play();
     return;
   }
+  const bool enter = key == KEY_ENTER || key == KEY_SPACE;
+  if (!enter && key != KEY_TAB && key != KEY_UP && key != KEY_DOWN && key != KEY_LEFT && key != KEY_RIGHT) return;
   const auto all = rows();
-  const auto actions = buttons();
-  const int count = int(all.size() + actions.size());
+  const int count = int(all.size() + buttons().size());
   chosen = std::min(chosen, count - 1);  // the mouse may have taken rows away
-  if (key == KEY_ENTER || key == KEY_SPACE) {
-    const int button = chosen - int(all.size());
-    actions[size_t(std::max(0, button))].second();
-    return;
+  if (!byKeys) {                         // the keys go on from what the mouse points at
+    byKeys = true;
+    chosen = 0;
+    bool pointing = false;
+    for (const Place& place : places()) {
+      if (!place.has(mouseX, mouseY)) continue;
+      if (enter) {
+        press(place);
+        return;
+      }
+      chosen = place.item;
+      pointing = true;
+    }
+    if (!pointing && page != MAIN) return;  // nothing was marked: only show the mark
   }
   const bool button = chosen >= int(all.size());
+  if (enter && button) {
+    buttons()[size_t(chosen) - all.size()].second();
+    return;
+  }
   const bool back = key == KEY_UP || (key == KEY_TAB && shift) || (button && key == KEY_LEFT);
   if (back || key == KEY_DOWN || key == KEY_TAB || (button && key == KEY_RIGHT)) {
-    byKeys = true;
     chosen = (chosen + (back ? -1 : 1) + count) % count;
-  } else if (key == KEY_LEFT || key == KEY_RIGHT) {
-    byKeys = true;
-    const Row& row = all[size_t(chosen)];
-    const int way = key == KEY_RIGHT ? 1 : -1, value = options->*row.value;
-    if (row.choices.empty())
-      change(row, std::clamp(value + way * row.step, row.low, row.high));
-    else
-      change(row, std::clamp(value + way, 0, int(row.choices.size()) - 1));
+    return;
   }
+  const Row& row = all[size_t(chosen)];
+  const int way = key == KEY_LEFT ? -1 : 1, value = options->*row.value, last = int(row.choices.size()) - 1;
+  if (enter && !row.choices.empty())
+    change(row, value == last ? 0 : value + 1);  // Enter goes round all the choices
+  else if (!enter && row.choices.empty())
+    change(row, std::clamp(value + way * row.step, row.low, row.high));
+  else if (!enter)
+    change(row, std::clamp(value + way, 0, last));
 }
 
 void Menu::mouse(float x, float y, bool down) {
