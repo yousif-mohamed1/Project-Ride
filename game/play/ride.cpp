@@ -165,16 +165,16 @@ bool Ride::tooFast() const {
   return false;
 }
 
-std::string Ride::hint() const {
+std::string Ride::hint(const std::string& shiftUp, const std::string& restart) const {
   static const char* FALLS[] = {"", "LOW SIDE", "HIGH SIDE", "CRASH", "FLIPPED OVER", "OVER THE BARS"};
   const auto degrees = [](double angle) { return std::to_string(int(std::round(angle * 57.3))) + "\xB0"; };
-  if (bike.fallen != 0) return std::string(FALLS[int(bike.fallen)]) + "   (R: get up)";
+  if (bike.fallen != 0) return std::string(FALLS[int(bike.fallen)]) + "   (" + restart + ": get up)";
   if (bike.frontSlide > 0.03) return "FRONT SLIDING! LET GO OF THE BRAKE";
   if (bike.wheelie > 0.75) return "TOO HIGH! LET GO OF THE GAS AND TAP THE BRAKE";
   if (bike.stoppie > 0.5) return "TOO HIGH! LET GO OF THE BRAKE";
   if (bike.touchingRail != 0) return "GUARD RAIL";
   if (bike.clutch != 0) return tooFast() ? "BRAKE! CORNER" : "CLUTCH IN";
-  if (bike.rpm > cfg.redlineRpm * 0.93 && bike.gear < cfg.gearCount) return "SHIFT UP (E)";
+  if (bike.rpm > cfg.redlineRpm * 0.93 && bike.gear < cfg.gearCount) return "SHIFT UP (" + shiftUp + ")";
   if (bike.airborne != 0 && bike.speed > 10) return "IN THE AIR";
   if (tooFast()) return "BRAKE! CORNER";
   if (std::abs(bike.slide) > 0.07) return "SLIDING";

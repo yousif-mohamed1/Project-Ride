@@ -4,8 +4,10 @@
 #include <algorithm>
 #include <cmath>
 
+static const int KEY_LINES = (ACTION_COUNT + 1) / 2;  // on the page with keys
+
 std::vector<Menu::Row> Menu::rows() const {
-  if (page == MAIN) return {};
+  if (page == MAIN || page == KEYS) return {};
   if (page == GARAGE) {
     std::vector<const char*> bikes;
     for (int i = 0; i < bikeCount(); i++) bikes.push_back(bikeAt(i).name);
@@ -34,6 +36,13 @@ std::vector<std::pair<std::string, std::function<void()>>> Menu::buttons() {
   const std::pair<std::string, std::function<void()>> go = {started ? "Continue" : "Play", [this] { play(); }};
   if (page == GARAGE) return {go, {"Back", [this] { show(MAIN); }}};
   if (page == SETTINGS) return {go, {"Back", [this] { show(MAIN); }}, {"Normal settings", [this] { useNormal(); }}};
+  if (page == KEYS)
+    return {go, {"Back", [this] { show(MAIN); }}, {"Normal keys", [this] {
+                                                     options->keys = {};
+                                                     changed = swapped = -1;
+                                                     save();
+                                                     onChange();
+                                                   }}};
   std::vector<std::pair<std::string, std::function<void()>>> all = {go};
   if (started)
     all.push_back({"Restart", [this] {
@@ -42,6 +51,7 @@ std::vector<std::pair<std::string, std::function<void()>>> Menu::buttons() {
                    }});
   all.push_back({"Garage", [this] { show(GARAGE); }});
   all.push_back({"Settings", [this] { show(SETTINGS); }});
+  all.push_back({"Keys", [this] { show(KEYS); }});
   if (started)
     all.push_back({"Start menu", [this] {
                      onRestart();
@@ -57,7 +67,7 @@ void Menu::show(Page next) {
   const Page from = page;
   page = next;
   chosen = next != MAIN || from == MAIN ? 0 : (started ? 1 : 0) + int(from);
-  dragging = -1;
+  dragging = waiting = changed = swapped = -1;
 }
 
 const Measured& Menu::numbers() {
@@ -82,6 +92,7 @@ void Menu::useNormal() {
   // With the keyboard these two are not on the page.
   options->assist = normal.assist;
   options->sensitivity = normal.sensitivity;
+  options->keys = normal.keys;
   save();
   onChange();
 }
@@ -92,7 +103,7 @@ void Menu::play() {
   page = MAIN;
   held = free = byKeys = false;
   chosen = 0;
-  dragging = -1;
+  dragging = waiting = -1;
   onPlay();
 }
 
@@ -130,13 +141,21 @@ std::vector<Menu::Place> Menu::places() {
       made.push_back({from + (one + gap) * float(c % line), y, one, 42, i, c});
     }
   }
+  if (page == KEYS) {  // two columns
+    const float column = (this->wide() - 16) / 2;
+    for (int i = 0; i < ACTION_COUNT; i++) {
+      const float x = LEFT + (i < KEY_LINES ? 0 : column + 16) + 0.5f * column;
+      made.push_back({x, 180 + 52 * float(i % KEY_LINES), 0.5f * column, 42, i, 0});
+    }
+    y += 52 * float(KEY_LINES) + 40;  // and room for a line of text
+  }
   y += numbersInPanel() ? 68 : 24;
   float x = LEFT;
   const int first = buttonCount == 2 ? 2 : 1;  // how much wider Play is
   const float unit = (this->wide() - 12 * float(buttonCount - 1)) / float(buttonCount - 1 + first);
   for (int i = 0; i < buttonCount; i++) {
     const float w = i == 0 ? float(first) * unit : unit;
-    made.push_back({x, y, w, 56, int(all.size()) + i, -1});
+    made.push_back({x, y, w, 56, rowCount() + i, -1});
     x += w + 12;
   }
   return made;
@@ -144,13 +163,31 @@ std::vector<Menu::Place> Menu::places() {
 
 void Menu::press(const Place& place) {
   const auto all = rows();
-  if (place.item >= int(all.size()))
-    buttons()[size_t(place.item) - all.size()].second();
+  if (place.item >= rowCount())
+    buttons()[size_t(place.item - rowCount())].second();
+  else if (page == KEYS)
+    waiting = place.item;
   else if (place.choice >= 0)
     change(all[size_t(place.item)], place.choice);
 }
 
-void Menu::key(int key, bool shift) {
+void Menu::changeKey(int key) {
+  if (key != KEY_ESC && !KeyMap::allowed(key)) return;
+  const int action = waiting;
+  waiting = -1;
+  if (key == KEY_ESC) return;
+  swapped = options->keys.give(action, key);
+  changed = action;
+  save();
+  onChange();
+}
+
+void Menu::key(int key, bool shift, bool again) {
+  if (again && (waitsForKey() || key == KEY_ESC || key == KEY_ENTER || key == KEY_SPACE)) return;
+  if (waitsForKey()) {
+    changeKey(key);
+    return;
+  }
   if (key == KEY_ESC) {
     if (page != MAIN)
       show(MAIN);
@@ -160,8 +197,7 @@ void Menu::key(int key, bool shift) {
   }
   const bool enter = key == KEY_ENTER || key == KEY_SPACE;
   if (!enter && key != KEY_TAB && key != KEY_UP && key != KEY_DOWN && key != KEY_LEFT && key != KEY_RIGHT) return;
-  const auto all = rows();
-  const int count = int(all.size() + buttons().size());
+  const int rowsHere = rowCount(), count = rowsHere + int(buttons().size());
   chosen = std::min(chosen, count - 1);  // the mouse may have taken rows away
   if (!byKeys) {                         // the keys go on from what the mouse points at
     byKeys = true;
@@ -178,9 +214,9 @@ void Menu::key(int key, bool shift) {
     }
     if (!pointing && page != MAIN) return;  // nothing was marked: only show the mark
   }
-  const bool button = chosen >= int(all.size());
+  const bool button = chosen >= rowsHere;
   if (enter && button) {
-    buttons()[size_t(chosen) - all.size()].second();
+    buttons()[size_t(chosen - rowsHere)].second();
     return;
   }
   const bool back = key == KEY_UP || (key == KEY_TAB && shift) || (button && key == KEY_LEFT);
@@ -188,7 +224,16 @@ void Menu::key(int key, bool shift) {
     chosen = (chosen + (back ? -1 : 1) + count) % count;
     return;
   }
-  const Row& row = all[size_t(chosen)];
+  if (page == KEYS) {
+    if (enter)
+      waiting = chosen;
+    else if (key == KEY_LEFT && chosen >= KEY_LINES)
+      chosen -= KEY_LINES;
+    else if (key == KEY_RIGHT && chosen < KEY_LINES)
+      chosen = std::min(chosen + KEY_LINES, rowsHere - 1);
+    return;
+  }
+  const Row row = rows()[size_t(chosen)];
   const int way = key == KEY_LEFT ? -1 : 1, value = options->*row.value, last = int(row.choices.size()) - 1;
   if (enter && !row.choices.empty())
     change(row, value == last ? 0 : value + 1);  // Enter goes round all the choices
@@ -209,10 +254,13 @@ void Menu::mouse(float x, float y, bool down) {
     dragging = -1;
     free = false;
   }
-  if (click) free = x > panelEnd();
+  if (click) {
+    free = x > panelEnd();
+    waiting = -1;
+  }
   const auto all = rows();
   for (const Place& place : places()) {
-    const bool slider = place.item < int(all.size()) && place.choice < 0;
+    const bool slider = place.item < rowCount() && place.choice < 0;
     if (click && place.has(x, y)) {
       if (!slider) {
         press(place);

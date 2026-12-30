@@ -60,7 +60,7 @@ static void enterPressesWhatTheMousePointsAt() {
   p.press(KEY_ENTER);
   CHECK(p.plays == 1);
   p.menu.pause();
-  p.point(100, mainButton(5));
+  p.point(100, mainButton(6));
   p.press(KEY_ENTER);
   CHECK(p.quits == 1 && p.plays == 1);
   p.point(100, mainButton(3));
@@ -74,7 +74,7 @@ static void enterPressesWhatTheMousePointsAt() {
   CHECK(p.options.steering == MOUSE);
   // The arrows go on from the button under the mouse.
   p.press(KEY_ESC);
-  p.point(100, mainButton(4));
+  p.point(100, mainButton(5));
   p.press(KEY_DOWN);
   p.press(KEY_ENTER);
   CHECK(p.quits == 2);
@@ -88,12 +88,14 @@ static void normalSettingsComeBack() {
   p.options.volume = 0;
   p.options.camera = HELMET;
   p.options.rays = 0;
+  p.options.keys.give(DO_GAS, KEY_UP);
   p.menu.show(Menu::SETTINGS);
   p.press(KEY_UP, 2);
   p.press(KEY_ENTER);
   const Options normal;
   CHECK(p.options.steering == normal.steering && p.options.sensitivity == normal.sensitivity);
   CHECK(p.options.volume == normal.volume && p.options.camera == normal.camera && p.options.rays == normal.rays);
+  CHECK(p.options.keys.of(DO_GAS) == KEY_W);
   CHECK(p.options.bike == 2);  // the garage is another page
 }
 
@@ -112,11 +114,47 @@ static void mouseChoosesAndDrags() {
   CHECK(p.options.sensitivity == 150);  // let go
 }
 
+static void keysCanBeChanged() {
+  Player p;
+  int saves = 0;
+  p.menu.onSave = [&] { return ++saves > 0; };
+  KeyMap& keys = p.options.keys;
+  p.press(KEY_DOWN, 3);
+  p.press(KEY_ENTER);
+  CHECK(p.menu.page == Menu::KEYS);
+  p.menu.key(KEY_ENTER, false, true);  // Enter is still held
+  CHECK(!p.menu.waitsForKey());
+  p.press(KEY_ENTER);  // the first row: gas
+  CHECK(p.menu.waitsForKey());
+  p.press(KEY_F11);
+  CHECK(p.menu.waitsForKey());
+  p.press(KEY_ESC);
+  CHECK(!p.menu.waitsForKey() && p.menu.page == Menu::KEYS && keys.of(DO_GAS) == KEY_W && saves == 0);
+  p.press(KEY_ENTER);
+  p.press(KEY_S);  // the brake had it, so they change places
+  CHECK(keys.of(DO_GAS) == KEY_S && keys.of(DO_BRAKE) == KEY_W && saves == 1);
+  p.press(KEY_RIGHT);  // the first row of the second column: lift a wheel
+  p.press(KEY_ENTER);
+  p.press(KEY_ENTER);  // Enter can be chosen too
+  CHECK(keys.of(DO_LIFT) == KEY_ENTER);
+  p.press(KEY_LEFT);
+  p.press(KEY_UP);  // the last button: normal keys
+  p.press(KEY_ENTER);
+  CHECK(keys.of(DO_GAS) == KEY_W && keys.of(DO_BRAKE) == KEY_S && keys.of(DO_LIFT) == KEY_SPACE);
+  // With the mouse: the box of the second row, then a click beside it.
+  p.click(300, 252);
+  CHECK(p.menu.waitsForKey());
+  p.click(1400, 800);
+  CHECK(!p.menu.waitsForKey());
+  CHECK(p.plays == 0);
+}
+
 int main() {
   fewerRowsKeepTheKeysInside();
   enterChangesARow();
   enterPressesWhatTheMousePointsAt();
   mouseChoosesAndDrags();
   normalSettingsComeBack();
+  keysCanBeChanged();
   return done();
 }

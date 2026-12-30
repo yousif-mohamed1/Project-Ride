@@ -34,7 +34,8 @@ struct Ride {
   void step();                    // one physics step
   void getUp();                   // back on the bike where the rider stopped
   View view(double blend) const;  // blend: 0..1 of a step
-  std::string hint() const;
+  // The names of the keys to shift up and to get up.
+  std::string hint(const std::string& shiftUp = "E", const std::string& restart = "R") const;
 
  private:
   Bike before;

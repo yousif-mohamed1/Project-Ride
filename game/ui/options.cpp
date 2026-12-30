@@ -55,6 +55,8 @@ static void readLine(Options& options, const char* line) {
       if (!strcmp(id, bikeAt(i).id)) options.bike = i;
     return;
   }
+  for (int i = 0; i < ACTION_COUNT; i++)
+    if (isNumber && !strcmp(name, ACTIONS[i].id) && KeyMap::allowed(int(value))) options.keys.give(i, int(value));
   for (const auto& s : SAVED)
     if (isNumber && !strcmp(name, s.name) && value >= s.low && value <= s.high) options.*s.value = int(value);
 }
@@ -76,6 +78,7 @@ bool saveOptions(const Options& options, const std::wstring& path) {
   if (!file) return false;
   fprintf(file, "bike %s\n", chosenBike(options).id);
   for (const auto& s : SAVED) fprintf(file, "%s %d\n", s.name, options.*s.value);
+  for (int i = 0; i < ACTION_COUNT; i++) fprintf(file, "%s %d\n", ACTIONS[i].id, options.keys.of(i));
   const bool written = !ferror(file) && !fflush(file) && !_commit(_fileno(file));
   const bool closed = !fclose(file);
   if (written && closed && MoveFileExW(fresh.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))

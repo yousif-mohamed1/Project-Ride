@@ -25,11 +25,15 @@ static void everythingComesBack() {
   o.wet = 1;
   o.volume = 0;
   o.power = 0;
+  o.keys.give(DO_GAS, KEY_UP);
+  o.keys.give(DO_HALF, KEY_ENTER);
+  o.keys.give(DO_SOUND, KEY_R);
   for (o.bike = 0; o.bike < bikeCount(); o.bike++) {
     CHECK(saveOptions(o, FILE_NAME));
     const Options back = loadOptions(FILE_NAME);
     CHECK(back.steering == o.steering && back.assist == o.assist && back.sensitivity == o.sensitivity);
     CHECK(back.wet == o.wet && back.volume == o.volume && back.power == o.power && back.bike == o.bike);
+    for (int i = 0; i < ACTION_COUNT; i++) CHECK(back.keys.of(i) == o.keys.of(i));
   }
   CHECK(!exists(FILE_NAME + L".new"));
 }
@@ -40,6 +44,16 @@ static void aBadLineIsSkipped() {
   CHECK(o.steering == 1 && o.volume == 35 && o.camera == 2);
   CHECK(o.wet == normal.wet && o.assist == normal.assist && o.traffic == normal.traffic);
   CHECK(o.crashes == normal.crashes && o.sensitivity == normal.sensitivity);
+}
+
+static void damagedKeysNeverShareAKey() {
+  write("key.gas 31\nkey.brake oops\nkey.left 1\nkey.right 99999\nkey.clutch 31\n");
+  const Options o = loadOptions(FILE_NAME);
+  for (int a = 0; a < ACTION_COUNT; a++) {
+    CHECK(KeyMap::allowed(o.keys.of(a)));
+    for (int b = 0; b < a; b++) CHECK(o.keys.of(a) != o.keys.of(b));
+  }
+  CHECK(o.keys.of(DO_CLUTCH) == KEY_S && o.keys.of(DO_LEFT) == KEY_A);
 }
 
 static void oldFilesKeepTheirBike() {
@@ -75,6 +89,7 @@ int main() {
   everythingComesBack();
   aBadLineIsSkipped();
   oldFilesKeepTheirBike();
+  damagedKeysNeverShareAKey();
   aFailedSaveIsToldAndKeepsTheOldFile();
   CHECK(loadOptions(L"no such file").volume == Options().volume);
   DeleteFileW(FILE_NAME.c_str());

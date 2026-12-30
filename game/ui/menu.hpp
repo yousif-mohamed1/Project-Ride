@@ -16,13 +16,14 @@ class Menu {
   bool hasPad = false;  // a controller is connected
   bool saveFailed = false;
   bool free = false;  // the mouse is pulling on nothing
-  enum Page { MAIN, GARAGE, SETTINGS } page = MAIN;
+  enum Page { MAIN, GARAGE, SETTINGS, KEYS } page = MAIN;
+  bool waitsForKey() const { return waiting >= 0; }
   bool inGarage() const { return !started || page == GARAGE; }
 
   void pause();
   void play();
-  void key(int key, bool shift);
-  void draw(Screen& s, bool overRide);  // overRide: the road is behind it, not the garage
+  void key(int key, bool shift, bool again = false);  // again: Windows repeats a key that is held
+  void draw(Screen& s, bool overRide);                // overRide: the road is behind it, not the garage
   void show(Page next);
   void save();  // after a choice was changed somewhere else
   void warmUp() { numbers(); }
@@ -49,6 +50,10 @@ class Menu {
   float panelEnd() const { return LEFT + wide() + 72; }
   std::vector<Place> places();
   void press(const Place& place);
+  int rowCount() const { return page == KEYS ? ACTION_COUNT : int(rows().size()); }
+  void changeKey(int key);
+  void drawKeyRow(Screen& s, const Place& place) const;
+  void drawHelp(Screen& s) const;
   bool numbersInPanel() const { return page == GARAGE && width <= 1200; }  // no room for them beside the menu
   void useNormal();
   void change(const Row& row, int value);
@@ -58,6 +63,8 @@ class Menu {
   float mouseX = -1, mouseY = -1;
   bool held = false;
   int dragging = -1;
+  int waiting = -1;                // the action that gets the next key
+  int changed = -1, swapped = -1;  // the last change on the page with keys: these actions have another key now
   std::vector<std::pair<std::string, std::function<void()>>> buttons();
   std::map<std::vector<int>, Measured> measured;  // measured with the real physics, once for each set-up
 };

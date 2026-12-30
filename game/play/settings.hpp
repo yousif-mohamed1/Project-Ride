@@ -2,6 +2,7 @@
 #pragma once
 
 #include "native/physics.hpp"
+#include "play/keys.hpp"
 
 // How speed looks and sounds. 0 turns something off, 1 is normal, 2 is double.
 namespace feel {
@@ -19,6 +20,7 @@ struct Options {
   int wet = 0, traffic = 1, crashes = CRASHES_ON, camera = CHASE, shakeOff = 0, recorded = 0, volume = 80;
   int rays = 1;  // ray traced light, when the graphics card can do it
   int bike = 0, suspension = 1, gearing = 1, power = 1;
+  KeyMap keys;
 };
 
 // charger 1 = supercharger whine, 0 = none. pipes: their length, longer = deeper.

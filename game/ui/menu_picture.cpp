@@ -1,4 +1,5 @@
 // How the menu looks. What it does is in menu.cpp.
+#include "ui/key_names.hpp"
 #include "ui/menu.hpp"
 
 #include <algorithm>
@@ -18,7 +19,7 @@ void Menu::draw(Screen& s, bool overRide) {
   for (int i = 0; i < 30; i++)
     s.box(panelEnd() - 60 + 4 * float(i), 0, 4, s.height, 0, {NIGHT.color, 0.72f * (1 - (float(i) + 0.5f) / 30)});
   const float left = LEFT, right = left + wide();
-  static const char* TITLES[] = {"", "Garage", "Settings"};
+  static const char* TITLES[] = {"", "Garage", "Settings", "Keys"};
   if (page == MAIN) {
     const float y = s.height * 0.2f;
     s.text("PROJECT RIDE", left, y + 50, 64, 700);
@@ -35,19 +36,24 @@ void Menu::draw(Screen& s, bool overRide) {
 
   for (const Place& p : spots) {
     const bool touched = p.has(mouseX, mouseY), here = byKeys && chosen == p.item;
-    const size_t button = size_t(p.item) - all.size();
+    const int button = p.item - rowCount();
     if (page == MAIN) {
       const bool marked = here || (!byKeys && touched);
       const bool lit = marked || (!pointing && p.item == 0);  // Play, until you choose
       if (lit) s.box(p.x, p.y, p.w, 54, 6, {YELLOW.color, marked ? 1 : 0.85f});
-      s.text(actions[button].first, left, p.y + 36, 26, 700, lit ? NIGHT : WHITE);
+      s.text(actions[size_t(button)].first, left, p.y + 36, 26, 700, lit ? NIGHT : WHITE);
       continue;
     }
-    if (p.item >= int(all.size())) {
+    if (button >= 0) {
       if (here) edge(p.x, p.y, p.w, p.h);
       s.box(p.x, p.y, p.w, p.h, 6,
             button == 0 ? Ink{YELLOW.color, touched ? 1 : 0.92f} : Ink{0xffffff, touched ? 0.28f : 0.18f});
-      s.text(actions[button].first, p.x + p.w / 2, p.y + 35, 20, 700, button == 0 ? NIGHT : WHITE, 0.5f);
+      s.text(actions[size_t(button)].first, p.x + p.w / 2, p.y + 35, 20, 700, button == 0 ? NIGHT : WHITE, 0.5f);
+      continue;
+    }
+    if (page == KEYS) {
+      if (here) edge(p.x, p.y, p.w, p.h);
+      drawKeyRow(s, p);
       continue;
     }
     const Row& row = all[size_t(p.item)];
@@ -73,7 +79,7 @@ void Menu::draw(Screen& s, bool overRide) {
   }
 
   const float low = spots.back().y + spots.back().h;
-  if (inGarage() && page != SETTINGS) {  // what the chosen bike does, measured with the real physics
+  if (inGarage() && page != SETTINGS && page != KEYS) {  // what the chosen bike does, measured with the real physics
     const Measured& m = numbers();
     const std::string facts =
         number(m.power) + " hp     0-100 in " + number(m.to100, 1) + " s     " + number(m.top) + " km/h";
@@ -85,29 +91,68 @@ void Menu::draw(Screen& s, bool overRide) {
     } else
       s.text(facts, left, page == MAIN ? s.height - 150 : spots.back().y - 46, 20, 700, YELLOW);
   }
-  if (page != SETTINGS || low + 24 < s.height - 96) {  // the keys, when there is room
-    static const char* LEAN[] = {"A/D", "Mouse", "Mouse + A/D"};
-    using Help = std::vector<std::vector<std::pair<const char*, const char*>>>;
-    const Help keys = {
-        {{"W", "gas"},
-         {"S", "brake"},
-         {LEAN[options->steering], "lean"},
-         {"E/Q", "gears"},
-         {"Shift", "half gas/brake"}},
-        {{"F", "clutch"}, {"Space", "+ gas or brake: lift a wheel"}, {"R", "restart"}, {"C", "camera"}, {"T", "road"}},
-        {{"M", "sound"}, {"F11", "full screen"}, {"Esc", "this menu"}}};
-    float y = s.height - 96;
-    static const Help BUTTONS = {
-        {{"RT", "gas"}, {"LT", "brake"}, {"Left stick", "lean"}, {"A/X", "gears"}, {"LB", "clutch"}},
-        {{"RB", "+ gas or brake: lift a wheel"}, {"Y", "camera"}, {"Back", "restart"}},
-        {{"Start", "this menu"}, {"B", "back"}, {"The keys", "work too"}}};
-    for (const auto& line : hasPad ? BUTTONS : keys) {
-      float x = left;
-      for (const auto& [key, what] : line) {
-        x += s.text(key, x, y + 14, 14, 700, PALE) + 5;
-        x += s.text(what, x, y + 14, 14, 400, PALE) + 14;
-      }
-      y += 25;
+  if (page == KEYS) {
+    const auto now = [&](int action) {
+      return std::string(ACTIONS[action].name) + " is now " + keyName(options->keys.of(action)) + ".";
+    };
+    std::string line = "The arrow keys work too, while they are free. Esc is fixed.";
+    if (waitsForKey())
+      line = std::string("Press the new key for: ") + ACTIONS[waiting].name + ". Esc keeps the old one.";
+    else if (changed >= 0)
+      line = now(changed) + (swapped >= 0 ? " " + now(swapped) : "");
+    s.text(line, left, spots.back().y - 34, 14, 700, waitsForKey() || changed >= 0 ? YELLOW : PALE);
+  }
+  if (page != SETTINGS || low + 24 < s.height - 96) drawHelp(s);  // when there is room
+}
+
+void Menu::drawKeyRow(Screen& s, const Place& p) const {
+  const bool now = waiting == p.item, touched = p.has(mouseX, mouseY);
+  s.text(ACTIONS[p.item].name, p.x - p.w, p.y + 26, 17, 400);
+  s.box(p.x, p.y, p.w, p.h, 6, now ? YELLOW : Ink{0xffffff, touched ? 0.2f : 0.12f});
+  const std::string word = now ? "Press a key" : keyName(options->keys.of(p.item));
+  s.text(word, p.x + p.w / 2, p.y + 27, s.widthOf(word, 17, 700) > p.w - 8 ? 14 : 17, 700, now ? NIGHT : WHITE, 0.5f);
+}
+
+// The keys or the buttons of the controller, on as many lines as they need.
+void Menu::drawHelp(Screen& s) const {
+  const auto key = [&](Action what) { return keyName(options->keys.of(what)); };
+  const std::string lean = key(DO_LEFT) + "/" + key(DO_RIGHT);
+  using Help = std::vector<std::pair<std::string, const char*>>;
+  const Help keys = {{key(DO_GAS), "gas"},
+                     {key(DO_BRAKE), "brake"},
+                     {options->steering == KEYBOARD ? lean
+                      : options->steering == MOUSE  ? "Mouse"
+                                                    : "Mouse + " + lean,
+                      "lean"},
+                     {key(DO_GEAR_UP) + "/" + key(DO_GEAR_DOWN), "gears"},
+                     {key(DO_HALF), "half gas/brake"},
+                     {key(DO_CLUTCH), "clutch"},
+                     {key(DO_LIFT), "+ gas or brake: lift a wheel"},
+                     {key(DO_RESTART), "restart"},
+                     {key(DO_CAMERA), "camera"},
+                     {key(DO_ROAD), "road"},
+                     {key(DO_SOUND), "sound"},
+                     {"F11", "full screen"},
+                     {"Esc", "this menu"}};
+  static const Help BUTTONS = {{"RT", "gas"},    {"LT", "brake"},         {"Left stick", "lean"},
+                               {"A/X", "gears"}, {"LB", "clutch"},        {"RB", "+ gas or brake: lift a wheel"},
+                               {"Y", "camera"},  {"Back", "restart"},     {"Start", "this menu"},
+                               {"B", "back"},    {"The keys", "work too"}};
+  const Help& help = hasPad ? BUTTONS : keys;
+  std::vector<std::pair<float, int>> spots;  // where each one starts, and on which line
+  float x = 0;
+  int line = 0;
+  for (const auto& [name, what] : help) {
+    const float w = s.widthOf(name, 14, 700) + 5 + s.widthOf(what, 14, 400);
+    if (x > 0 && x + w > wide()) {
+      x = 0;
+      line++;
     }
+    spots.push_back({LEFT + x, line});
+    x += w + 14;
+  }
+  for (size_t i = 0; i < help.size(); i++) {
+    const float at = spots[i].first, y = s.height - 32 - 25 * float(line - spots[i].second);
+    s.text(help[i].second, at + s.text(help[i].first, at, y, 14, 700, PALE) + 5, y, 14, 400, PALE);
   }
 }

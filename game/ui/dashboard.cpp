@@ -1,4 +1,5 @@
 #include "ui/dashboard.hpp"
+#include "ui/key_names.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -15,14 +16,15 @@ void drawDashboard(Screen& s, const Ride& ride, const Options& options, bool mut
     return s.text(words, x, y, size, weight, ink, align);
   };
   float x = 20;
-  const auto next = [&](const char* key, const std::string& what) {
+  const auto key = [&](Action what) { return keyName(options.keys.of(what)); };
+  const auto next = [&](const std::string& key, const std::string& what) {
     x += text(key, x, 30, 14, 700) + 4;
     x += text(what, x, 30, 14, 400) + 14;
   };
   next("Esc", "menu and keys");
-  next("C", std::string("camera: ") + CAMERAS[options.camera]);
-  next("T", std::string("road: ") + (options.wet ? "wet" : "dry"));
-  next("M", std::string("sound: ") + (muted ? "off" : "on"));
+  next(key(DO_CAMERA), std::string("camera: ") + CAMERAS[options.camera]);
+  next(key(DO_ROAD), std::string("road: ") + (options.wet ? "wet" : "dry"));
+  next(key(DO_SOUND), std::string("sound: ") + (muted ? "off" : "on"));
 
   const auto record = [&](const char* name, const std::string& value, float y) {
     text(value, s.width - 20, y, 15, 600, WHITE, 1);
@@ -33,7 +35,7 @@ void drawDashboard(Screen& s, const Ride& ride, const Options& options, bool mut
   record("Top", number(ride.top) + " km/h", 80);
 
   const float all = 600 * s.grow, middle = s.width / 2, left = middle - all / 2, low = s.height - 20;
-  text(ride.hint(), middle, low - 102, 16, 700, YELLOW, 0.5f);
+  text(ride.hint(key(DO_GEAR_UP), key(DO_RESTART)), middle, low - 102, 16, 700, YELLOW, 0.5f);
   if (options.steering != KEYBOARD) {
     // Where the mouse is. The mark in the middle = no lean.
     s.box(middle - 168, low - 90, 336, 4, 2, {0xffffff, 0.25f});

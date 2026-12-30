@@ -101,6 +101,7 @@ void Game::build() {
 void Game::applyOptions() {
   graphics.rays = graphics.canTrace && options.rays;
   ride.cfg = rideConfig(options);
+  ride.controls.map = options.keys;
   ride.controls.steerWith(options.steering, options.sensitivity);
   // Times belong to one bike and one set-up.
   const int garage = options.bike * 9 + options.gearing * 3 + options.power;
@@ -290,18 +291,13 @@ void Game::key(int key, bool down, bool again) {
     return;
   }
   if (menu.open) {
-    if (down) menu.key(key, GetKeyState(VK_SHIFT) < 0);
+    if (down) menu.key(key, GetKeyState(VK_SHIFT) < 0, again);
     return;
   }
   ride.controls.held[key] = down;
   if (!down || again) return;
   if (key == KEY_ESC) menu.pause();
-  if (key == KEY_E) act(DO_GEAR_UP);
-  if (key == KEY_Q) act(DO_GEAR_DOWN);
-  if (key == KEY_R) act(DO_RESTART);
-  if (key == KEY_M) act(DO_SOUND);
-  if (key == KEY_C) act(DO_CAMERA);
-  if (key == KEY_T) act(DO_ROAD);
+  if (const int what = options.keys.actionOf(key); what >= 0) act(Action(what));
 }
 
 void Game::act(Action what) {
@@ -327,6 +323,7 @@ void Game::act(Action what) {
       menu.save();
       applyOptions();
       break;
+    default: break;  // only while the key is held: Controls does it
   }
 }
 
@@ -339,7 +336,7 @@ void Game::usePad() {
   if (GetForegroundWindow() != window) return;
   if (menu.open) {
     for (const int key : pad.menuKeys())
-      if (menu.open) menu.key(key, false);
+      if (menu.open && (key == KEY_ESC || !menu.waitsForKey())) menu.key(key, false);
     return;
   }
   ride.controls.pad = {pad.gas, pad.brake, pad.lean, pad.held(PAD_LB), pad.held(PAD_RB)};

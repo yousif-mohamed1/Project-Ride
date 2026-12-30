@@ -273,7 +273,7 @@ Picture makeFonts(std::vector<::Font>& fonts) {
     GetTextMetricsW(screen, &about);
     font.ascent = float(about.tmAscent);
     for (int code = 32; code < 256; code++) {
-      if (code > 126 && code != 0xB0) continue;
+      if (code > 126 && code < 0xA1) continue;  // no letters there
       const MAT2 straight = {{0, 1}, {0, 0}, {0, 0}, {0, 1}};
       GLYPHMETRICS m;
       const DWORD size = GetGlyphOutlineW(screen, UINT(code), GGO_GRAY8_BITMAP, &m, 0, nullptr, &straight);

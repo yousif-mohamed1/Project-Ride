@@ -77,6 +77,10 @@ The rider is still a simple figure, and the road is always at night.
 | R | Restart, or get up after a crash |
 | F11 | Full screen |
 
+You can choose other keys under **Keys** in the menu.
+
+A controller works too, if Windows knows it as an Xbox controller: right and left trigger for gas and brake, left stick to lean, A / X for the gears, LB for the clutch, RB to lift a wheel, Y for the camera, Back to restart and Start for the menu.
+
 On a wet road, use half gas (Shift) in corners, or the back slides out.
 
 ## Build it yourself
