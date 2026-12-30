@@ -5,9 +5,8 @@
   "type": "module",
   "scripts": {
     "start": "electron .",
-    "game": "node game/build.mjs",
     "test": "node --test tests/*.test.js",
-    "build": "node native/build.mjs",
+    "build": "cmake --preset release && cmake --build --preset release",
     "exe": "vite build && electron-builder --win portable --publish never"
   },
   "dependencies": {

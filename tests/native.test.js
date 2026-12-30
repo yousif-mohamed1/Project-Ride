@@ -12,9 +12,9 @@ import { createBike, stepBike, shift } from '../src/physics.js';
 import { configNumbers } from '../src/native.js';
 import { roadCurvature, groundUnder } from '../src/road.js';
 
-const program = fileURLToPath(new URL('../native/check.exe', import.meta.url));
+const program = fileURLToPath(new URL('../build/native_check.exe', import.meta.url));
 
-test('the Windows program and the game window ride exactly the same', { skip: !existsSync(program) && 'run "npm run build" first' }, () => {
+test('the Windows program and the game window ride exactly the same', { skip: !existsSync(program) && 'build the game first' }, () => {
   let seed = 7;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const numbers = [...configNumbers(bikeConfig), ...configNumbers(wetConfig)];

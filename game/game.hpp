@@ -1,15 +1,15 @@
 // Everything the game is made of.
 #pragma once
 
-#include "cars.hpp"
-#include "drops.hpp"
-#include "garage.hpp"
-#include "highway.hpp"
-#include "menu.hpp"
-#include "motorcycle.hpp"
-#include "night.hpp"
-#include "sound.hpp"
-#include "views.hpp"
+#include "world/cars.hpp"
+#include "world/drops.hpp"
+#include "world/garage.hpp"
+#include "world/highway.hpp"
+#include "ui/menu.hpp"
+#include "world/motorcycle.hpp"
+#include "world/night.hpp"
+#include "sound/sound.hpp"
+#include "world/views.hpp"
 
 #include <windows.h>
 

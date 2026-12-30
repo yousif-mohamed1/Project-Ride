@@ -11,8 +11,8 @@ import { roadHeading } from '../src/road.js';
 import { configNumbers } from '../src/native.js';
 import { moveMouse, mixSteer, rampSteer } from '../src/input.js';
 
-const program = fileURLToPath(new URL('../game/check.exe', import.meta.url));
-const skip = !existsSync(program) && 'run "npm run game" first';
+const program = fileURLToPath(new URL('../build/game_check.exe', import.meta.url));
+const skip = !existsSync(program) && 'build the game first';
 const lines = skip ? [] : execFileSync(program).toString().trim().split('\n').map((line) => line.trim().split(' '));
 const all = (name) => lines.filter((line) => line[0] === name).map((line) => line.slice(1).map(Number));
 
