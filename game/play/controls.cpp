@@ -29,7 +29,10 @@ static double approach(double value, double target, double dt, double up = RAMP_
   return target > value ? std::min(target, value + up * dt) : std::max(target, value - RAMP_DOWN * dt);
 }
 
-void Controls::release() { std::fill(held, held + KEY_COUNT, false); }
+void Controls::release() {
+  std::fill(held, held + KEY_COUNT, false);
+  pad = {};
+}
 void Controls::enable(bool value) {
   on = value;
   release();
@@ -49,12 +52,14 @@ void Controls::update(double dt) {
   const double full = held[KEY_SHIFT_LEFT] || held[KEY_SHIFT_RIGHT] ? 0.5 : 1;
   const double throttle = held[KEY_W] || held[KEY_UP] ? full : 0;
   const double brake = held[KEY_S] || held[KEY_DOWN] ? full : 0;
-  input.pull = held[KEY_SPACE];
-  input.clutch = held[KEY_F];
-  input.throttle = approach(input.throttle, throttle, dt, input.clutch ? BLIP_UP : RAMP_UP);
-  input.brake = approach(input.brake, brake, dt);
+  input.pull = held[KEY_SPACE] || pad.lift;
+  input.clutch = held[KEY_F] || pad.clutch;
+  keyGas = approach(keyGas, throttle, dt, input.clutch ? BLIP_UP : RAMP_UP);
+  keyBrake = approach(keyBrake, brake, dt);
+  input.throttle = std::max(keyGas, pad.gas);
+  input.brake = std::max(keyBrake, pad.brake);
   const int right = held[KEY_D] || held[KEY_RIGHT];
   const int left = held[KEY_A] || held[KEY_LEFT];
   keys = rampSteer(keys, right - left, dt);
-  input.steer = mixSteer(steering, keys, mouse);
+  input.steer = std::clamp(mixSteer(steering, keys, mouse) + pad.lean, -1.0, 1.0);
 }

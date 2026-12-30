@@ -31,7 +31,7 @@ endif()
 add_library(physics OBJECT native/physics.cpp native/road.cpp native/crash.cpp native/traffic.cpp)
 
 # The rules of the ride. They know nothing about Windows either.
-add_library(rules OBJECT game/play/settings.cpp game/play/controls.cpp game/play/corners.cpp game/play/ride.cpp)
+add_library(rules OBJECT game/play/settings.cpp game/play/controls.cpp game/play/pad.cpp game/play/corners.cpp game/play/ride.cpp)
 
 # The programs for the graphics card.
 set(SHADERS "${CMAKE_SOURCE_DIR}/game/render/shaders.hlsl")
@@ -80,7 +80,7 @@ enable_testing()
 
 # Every tests/cpp/<name>_test.cpp is a small program of its own.
 file(GLOB CPP_TESTS CONFIGURE_DEPENDS tests/cpp/*_test.cpp)
-file(GLOB OPTIONS CONFIGURE_DEPENDS game/ui/options.cpp game/ui/menu.cpp)
+file(GLOB OPTIONS CONFIGURE_DEPENDS game/ui/options.cpp game/ui/menu.cpp game/ui/xinput.cpp)
 foreach(test ${CPP_TESTS})
   cmake_path(GET test STEM name)
   add_executable(${name} "${test}" ${OPTIONS})

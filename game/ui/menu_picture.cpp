@@ -87,7 +87,8 @@ void Menu::draw(Screen& s, bool overRide) {
   }
   if (page != SETTINGS || low + 24 < s.height - 96) {  // the keys, when there is room
     static const char* LEAN[] = {"A/D", "Mouse", "Mouse + A/D"};
-    const std::vector<std::vector<std::pair<const char*, const char*>>> keys = {
+    using Help = std::vector<std::vector<std::pair<const char*, const char*>>>;
+    const Help keys = {
         {{"W", "gas"},
          {"S", "brake"},
          {LEAN[options->steering], "lean"},
@@ -96,7 +97,11 @@ void Menu::draw(Screen& s, bool overRide) {
         {{"F", "clutch"}, {"Space", "+ gas or brake: lift a wheel"}, {"R", "restart"}, {"C", "camera"}, {"T", "road"}},
         {{"M", "sound"}, {"F11", "full screen"}, {"Esc", "this menu"}}};
     float y = s.height - 96;
-    for (const auto& line : keys) {
+    static const Help BUTTONS = {
+        {{"RT", "gas"}, {"LT", "brake"}, {"Left stick", "lean"}, {"A/X", "gears"}, {"LB", "clutch"}},
+        {{"RB", "+ gas or brake: lift a wheel"}, {"Y", "camera"}, {"Back", "restart"}},
+        {{"Start", "this menu"}, {"B", "back"}, {"The keys", "work too"}}};
+    for (const auto& line : hasPad ? BUTTONS : keys) {
       float x = left;
       for (const auto& [key, what] : line) {
         x += s.text(key, x, y + 14, 14, 700, PALE) + 5;

@@ -9,6 +9,7 @@
 #include "ui/loading.hpp"
 #include "ui/menu.hpp"
 #include "ui/options.hpp"
+#include "ui/xinput.hpp"
 #include "world/motorcycle.hpp"
 #include "world/night.hpp"
 #include "sound/sound.hpp"
@@ -23,6 +24,7 @@ struct Game {
   Options options;
   Ride ride;
   Menu menu;
+  Pad pad;
   Sound sound;
   Highway highway;
   Garage garage;
@@ -49,6 +51,8 @@ struct Game {
   void picture(double blend, float dt, std::vector<unsigned char>* save = nullptr);
   void frame();
   void key(int key, bool down, bool again);
+  void usePad();
+  void act(Action what);
   void holdMouse(bool value);
   void fullScreen();
 };

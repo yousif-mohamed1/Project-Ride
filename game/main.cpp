@@ -277,6 +277,7 @@ void Game::frame() {
   const double dt = std::min(std::chrono::duration<double>(now - last).count(), 0.1);
   last = now;
   time += dt;
+  usePad();
   if (!menu.open)
     for (waiting += dt; waiting >= STEP; waiting -= STEP) ride.step();
   picture(waiting / STEP, float(dt));
@@ -295,25 +296,58 @@ void Game::key(int key, bool down, bool again) {
   ride.controls.held[key] = down;
   if (!down || again) return;
   if (key == KEY_ESC) menu.pause();
-  if (key == KEY_E && !ride.down) shift(ride.bike, 1, ride.cfg);
-  if (key == KEY_Q && !ride.down) shift(ride.bike, -1, ride.cfg);
-  if (key == KEY_R) {
-    if (ride.down)
-      ride.getUp();
-    else
-      ride.restart(options);
+  if (key == KEY_E) act(DO_GEAR_UP);
+  if (key == KEY_Q) act(DO_GEAR_DOWN);
+  if (key == KEY_R) act(DO_RESTART);
+  if (key == KEY_M) act(DO_SOUND);
+  if (key == KEY_C) act(DO_CAMERA);
+  if (key == KEY_T) act(DO_ROAD);
+}
+
+void Game::act(Action what) {
+  switch (what) {
+    case DO_GEAR_UP:
+    case DO_GEAR_DOWN:
+      if (!ride.down) shift(ride.bike, what == DO_GEAR_UP ? 1 : -1, ride.cfg);
+      break;
+    case DO_RESTART:
+      if (ride.down)
+        ride.getUp();
+      else
+        ride.restart(options);
+      break;
+    case DO_SOUND: muted = sound.toggleMute(); break;
+    // These change the same choices, so the menu always shows the truth.
+    case DO_CAMERA:
+      options.camera = (options.camera + 1) % 3;
+      menu.save();
+      break;
+    case DO_ROAD:
+      options.wet = !options.wet;
+      menu.save();
+      applyOptions();
+      break;
   }
-  if (key == KEY_M) muted = sound.toggleMute();
-  // These change the same choices, so the menu always shows the truth.
-  if (key == KEY_C) {
-    options.camera = (options.camera + 1) % 3;
-    menu.save();
+}
+
+// The controller, once for every picture.
+void Game::usePad() {
+  pad.update(time);
+  menu.hasPad = pad.connected;
+  ride.controls.pad = {};
+  if (pad.lost) menu.pause();  // the battery is empty, or the cable came out
+  if (GetForegroundWindow() != window) return;
+  if (menu.open) {
+    for (const int key : pad.menuKeys())
+      if (menu.open) menu.key(key, false);
+    return;
   }
-  if (key == KEY_T) {
-    options.wet = !options.wet;
-    menu.save();
-    applyOptions();
-  }
+  ride.controls.pad = {pad.gas, pad.brake, pad.lean, pad.held(PAD_LB), pad.held(PAD_RB)};
+  if (pad.pressed(PAD_A)) act(DO_GEAR_UP);
+  if (pad.pressed(PAD_X)) act(DO_GEAR_DOWN);
+  if (pad.pressed(PAD_Y)) act(DO_CAMERA);
+  if (pad.pressed(PAD_BACK)) act(DO_RESTART);
+  if (pad.pressed(PAD_START)) menu.pause();
 }
 
 // While you steer with the mouse the game keeps the pointer, so it cannot leave the window.
@@ -412,6 +446,7 @@ int main() {
   it.hidden = test;
   if (!test) {
     it.options = loadOptions(optionsFile());
+    it.pad.read = readPad;
     it.menu.onSave = [] { return saveOptions(it.options, optionsFile()); };
   }
 

@@ -13,6 +13,7 @@ class Menu {
   std::function<void()> onChange, onPlay, onPause, onRestart, onQuit;
   std::function<bool()> onSave;  // keep the choices. false: it did not work
   bool open = true, started = false, hasRecording = false, canTrace = false;
+  bool hasPad = false;  // a controller is connected
   bool saveFailed = false;
   bool free = false;  // the mouse is pulling on nothing
   enum Page { MAIN, GARAGE, SETTINGS } page = MAIN;
