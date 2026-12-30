@@ -92,7 +92,9 @@ target_link_libraries(engine_test PRIVATE ole32 avrt uuid)
 
 find_program(NODE node)
 if(NOT NODE)
-  message(STATUS "Node.js is missing, so there are no tests. The game does not need it.")
+  # Only the tests need it, so the game still builds. But nobody may think that everything was tested.
+  add_test(NAME node_is_missing COMMAND "${CMAKE_COMMAND}" -E echo "Install Node.js from nodejs.org: most tests need it.")
+  set_tests_properties(node_is_missing PROPERTIES FAIL_REGULAR_EXPRESSION "Node.js")
   return()
 endif()
 file(GLOB TESTS CONFIGURE_DEPENDS tests/*.test.js)
