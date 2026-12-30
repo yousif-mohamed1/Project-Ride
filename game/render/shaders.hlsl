@@ -10,11 +10,12 @@ cbuffer Frame : register(b1) {
   row_major float4x4 toView, toScreen, fromScreen;      // world -> camera -> screen, and screen -> camera
   float3 eye; float fogDensity;
   float3 fogColor; float mirrorTurn;
-  float3 skyLight; float time;
+  float3 skyLight; float clouds;                        // how far the clouds have drifted
   float3 groundLight; int lampCount;
   float3 overhead; int nightPicture;
   float3 movement; int softNightPicture;                // for the motion blur, seen from the camera
   float2 screen; float glareStrength; float compass;
+  float drops; float3 unusedNumbers;                    // 0..1, again and again: the age of the rings that rain makes
   Lamp lamps[48];
 };
 StructuredBuffer<Copy> copies : register(t0, space1);
@@ -115,7 +116,7 @@ float3 skyAt(float3 way) {
     float s, c;
     sincos(compass, s, c);
     const float2 flat = float2(c * way.x - s * way.z, s * way.x + c * way.z);
-    const float2 at = flat / (way.y + 0.12) * 1.3 + time * 0.004;
+    const float2 at = flat / (way.y + 0.12) * 1.3 + clouds;
     const float thick = 0.55 * cloudy(at) + 0.28 * cloudy(at * 2.3 + 5) + 0.17 * cloudy(at * 5.1 + 9);
     const float rain = fogDensity > 0.005;                             // no gaps in a rain cloud
     const float cloud = lerp(smoothstep(0.42, 0.75, thick), 0.75 + 0.5 * thick, rain) * saturate(way.y * 8);
@@ -251,7 +252,7 @@ float2 rings(float2 at) {
     for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
       const float2 c = cell + float2(x, y);
       const float3 r = frac(sin(float3(dot(c, float2(127.1, 311.7)), dot(c, float2(269.5, 183.3)), dot(c, float2(419.2, 371.9)))) * 43758.5453);
-      const float age = frac(time * 1.7 + r.z + layer * 0.5);
+      const float age = frac(drops + r.z + layer * 0.5);
       const float2 off = place - c - r.xy;
       const float far = length(off), wave = far - age * 1.1;
       tilt += off / max(far, 1e-3) * sin(wave * 26) * exp(-wave * wave * 60) * (1 - age) * (1 - age);

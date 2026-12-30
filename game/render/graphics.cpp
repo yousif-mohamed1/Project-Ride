@@ -33,7 +33,7 @@ struct FrameNumbers {  // the same as Frame in shaders.hlsl
   Color fog;
   float mirrorTurn;
   Color sky;
-  float time;
+  float clouds;
   Color ground;
   int lampCount;
   Color overhead;
@@ -43,6 +43,7 @@ struct FrameNumbers {  // the same as Frame in shaders.hlsl
   float screen[2];
   float glare;
   float compass;
+  float drops, unused[3];
   Lamp lamps[MOST_LAMPS];
 };
 
@@ -667,6 +668,9 @@ void Graphics::show(const Scenery& s, std::vector<unsigned char>* save) {
   f.glare = s.glare;
   f.compass = s.compass;
   f.lampCount = s.lampCount;
+  // Worked out here, because the card counts too roughly for a long ride.
+  f.clouds = float(s.time * 0.004);
+  f.drops = float(std::fmod(s.time * 1.7, 1.0));
   memcpy(f.lamps, s.lamps, sizeof f.lamps);
   const UINT64 numbers = put(&f, sizeof f), copyAt = put(copies.data(), copies.size() * sizeof(Copy)),
                lookAt = put(looks.data(), looks.size() * sizeof(Look));

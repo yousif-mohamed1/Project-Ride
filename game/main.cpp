@@ -175,6 +175,7 @@ void Game::picture(double blend, float dt, std::vector<unsigned char>* save) {
   const View view = ride.view(blend);
   const float real = dt;
   if (menu.open && ride.bike.speed > 0) dt = 0;  // paused: hold the picture still
+  airTime += dt;
   const float speed = float(view.speed), heading = float(view.heading);
   const float vx = std::sin(heading) * speed, vz = -std::cos(heading) * speed;
   highway.layOut(view.distance);
@@ -228,6 +229,7 @@ void Game::picture(double blend, float dt, std::vector<unsigned char>* save) {
     s.fog = light(0x2b2f3d);
     s.overhead = light(0x070b16);
   }
+  s.time = airTime;
   s.compass = float(std::remainder(roadHeading(view.distance), 6.283185307));
   s.glare = feel::glare;
   s.blur = normalize({std::sin(heading), float(roadSlope(view.distance)), -std::cos(heading)}) *

@@ -32,6 +32,7 @@ struct Game {
   bool muted = false, loaded = false, mouseHeld = false;
   bool hidden = false;  // for tests: no window on the screen
   double time = 0;
+  double airTime = 0;             // the same, but it stands still while the game is paused
   float curtain = 0, turned = 0;  // black over the picture, 0..1. How far the garage was turned with the mouse
   bool inGarage = false;
   bool alone = false;                                      // the bike without its rider

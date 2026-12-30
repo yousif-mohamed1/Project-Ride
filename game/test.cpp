@@ -49,6 +49,8 @@ int testRide(Game& game, int count, wchar_t** words) {
   game.menu.show(Menu::Page(int(number(L"page", 0))));  // 1 = garage, 2 = settings
   game.turned = float(number(L"turned", 0) / 57.3);
 
+  game.airTime = number(L"time", 0);  // s, for the clouds and the rain
+
   Controls& c = game.ride.controls;
   c.on = true;
   c.steering = o.steering;
