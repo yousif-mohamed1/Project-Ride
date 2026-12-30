@@ -355,13 +355,15 @@ static void makeS1000RR(Config& c) {
 }
 
 static const BikeChoice BIKES[] = {
-    {makeSuper, 0xc4161c, {1, 1, {0, 0.25, 0.5, 0.75}}},
-    {makeLitre, 0x1450c8, {0, 1.12, {0, 0.375, 0.625, 0.75}}, 1},  // uneven firing: a deep growl
-    {makeLight, 0xe8b80c, {0, 0.8, {0, 0.25, 0.5, 0.75}}, 1},
-    {makeH2R, 0x7d8187, {1.35, 1.1, {0, 0.25, 0.5, 0.75}, 1}, 0, 0.95f, 0x1c9a2c, true},
-    {makeS1000RR, 0x6f8294, {0, 0.95, {0, 0.25, 0.5, 0.75}, 0, 9000}, 1, 0.6f},
+    {"supercharged-1000", makeSuper, 0xc4161c, {1, 1, {0, 0.25, 0.5, 0.75}}},
+    {"superbike-1000", makeLitre, 0x1450c8, {0, 1.12, {0, 0.375, 0.625, 0.75}}, 1},  // uneven firing: a deep growl
+    {"sport-600", makeLight, 0xe8b80c, {0, 0.8, {0, 0.25, 0.5, 0.75}}, 1},
+    {"ninja-h2r", makeH2R, 0x7d8187, {1.35, 1.1, {0, 0.25, 0.5, 0.75}, 1}, 0, 0.95f, 0x1c9a2c, true},
+    {"s-1000-rr", makeS1000RR, 0x6f8294, {0, 0.95, {0, 0.25, 0.5, 0.75}, 0, 9000}, 1, 0.6f},
 };
-const BikeChoice& chosenBike(const Options& options) { return BIKES[options.bike]; }
+int bikeCount() { return int(std::size(BIKES)); }
+const BikeChoice& bikeAt(int place) { return BIKES[place]; }
+const BikeChoice& chosenBike(const Options& options) { return bikeAt(options.bike); }
 
 Config makeConfig(const Options& options) {
   const Config normal = normalBike();

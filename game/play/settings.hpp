@@ -30,6 +30,7 @@ struct Voice {
 };
 
 struct BikeChoice {
+  const char* id;  // the name in the saved options. Never change it
   void (*change)(Config&);
   unsigned paint;
   Voice voice;
@@ -38,6 +39,8 @@ struct BikeChoice {
   unsigned frame = 0x202327;
   bool slick = false;  // race tyres without grooves
 };
+int bikeCount();
+const BikeChoice& bikeAt(int place);
 const BikeChoice& chosenBike(const Options& options);
 
 Config makeConfig(const Options& options);  // the bike, its set-up and the road

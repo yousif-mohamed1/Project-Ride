@@ -1,63 +1,8 @@
 // What the menu does. How it looks is in menu_picture.cpp.
 #include "ui/menu.hpp"
 
-#include <windows.h>
-#include <shlobj.h>
-
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
-#include <cstring>
-
-// The choices are kept in a small text file: a name and a number on each line.
-static const struct {
-  const char* name;
-  int Options::* value;
-  int low, high;
-} SAVED[] = {{"steering", &Options::steering, 0, 2},
-             {"assist", &Options::assist, 0, 2},
-             {"sensitivity", &Options::sensitivity, 10, 150},
-             {"wet", &Options::wet, 0, 1},
-             {"traffic", &Options::traffic, 0, 2},
-             {"crashes", &Options::crashes, 0, 2},
-             {"camera", &Options::camera, 0, 2},
-             {"shakeOff", &Options::shakeOff, 0, 1},
-             {"recorded", &Options::recorded, 0, 1},
-             {"volume", &Options::volume, 0, 100},
-             {"rays", &Options::rays, 0, 1},
-             {"bike", &Options::bike, 0, 4},
-             {"suspension", &Options::suspension, 0, 2},
-             {"gearing", &Options::gearing, 0, 2},
-             {"power", &Options::power, 0, 2}};
-
-static std::wstring optionsFile(bool make) {
-  wchar_t folder[MAX_PATH] = {};
-  if (FAILED(SHGetFolderPathW(nullptr, CSIDL_LOCAL_APPDATA, nullptr, 0, folder))) return L"";
-  const std::wstring mine = std::wstring(folder) + L"\\Project Ride";
-  if (make) CreateDirectoryW(mine.c_str(), nullptr);
-  return mine + L"\\options.txt";
-}
-
-Options loadOptions() {
-  Options options;
-  if (FILE* file = _wfopen(optionsFile(false).c_str(), L"r")) {
-    char name[32];
-    int value;
-    while (fscanf(file, "%31s %d", name, &value) == 2) {
-      for (const auto& s : SAVED)
-        if (!strcmp(name, s.name) && value >= s.low && value <= s.high) options.*s.value = value;
-    }
-    fclose(file);
-  }
-  return options;
-}
-
-void saveOptions(const Options& options) {
-  if (FILE* file = _wfopen(optionsFile(true).c_str(), L"w")) {
-    for (const auto& s : SAVED) fprintf(file, "%s %d\n", s.name, options.*s.value);
-    fclose(file);
-  }
-}
 
 std::vector<Menu::Row> Menu::rows() const {
   if (page == MAIN) return {};
@@ -120,9 +65,11 @@ const Measured& Menu::numbers() {
 void Menu::change(const Row& row, int value) {
   if (options->*row.value == value) return;
   options->*row.value = value;
-  saveOptions(*options);
+  if (dragging < 0) save();  // a slider is saved when you let go
   onChange();
 }
+
+void Menu::save() { saveFailed = onSave && !onSave(); }
 
 void Menu::play() {
   open = false;
@@ -242,6 +189,7 @@ void Menu::mouse(float x, float y, bool down) {
   const bool click = down && !held;
   held = down;
   if (!down) {
+    if (dragging >= 0) save();
     dragging = -1;
     free = false;
   }

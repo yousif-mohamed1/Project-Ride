@@ -7,14 +7,13 @@
 #include <functional>
 #include <map>
 
-Options loadOptions();
-void saveOptions(const Options& options);
-
 class Menu {
  public:
   Options* options = nullptr;
   std::function<void()> onChange, onPlay, onPause, onRestart, onQuit;
+  std::function<bool()> onSave;  // keep the choices. false: it did not work
   bool open = true, started = false, hasRecording = false, canTrace = false;
+  bool saveFailed = false;
   bool free = false;  // the mouse is pulling on nothing
   enum Page { MAIN, GARAGE, SETTINGS } page = MAIN;
   bool inGarage() const { return !started || page == GARAGE; }
@@ -24,6 +23,7 @@ class Menu {
   void key(int key, bool shift);
   void draw(Screen& s, bool overRide);  // overRide: the road is behind it, not the garage
   void show(Page next);
+  void save();  // after a choice was changed somewhere else
   void warmUp() { numbers(); }
   float width = 1536, height = 864;  // of the last picture
   // The mouse, in the sizes of Screen. held: the button is down.

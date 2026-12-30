@@ -307,11 +307,11 @@ void Game::key(int key, bool down, bool again) {
   // These change the same choices, so the menu always shows the truth.
   if (key == KEY_C) {
     options.camera = (options.camera + 1) % 3;
-    saveOptions(options);
+    menu.save();
   }
   if (key == KEY_T) {
     options.wet = !options.wet;
-    saveOptions(options);
+    menu.save();
     applyOptions();
   }
 }
@@ -410,7 +410,10 @@ int main() {
   SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
   static Game it;
   it.hidden = test;
-  if (!test) it.options = loadOptions();
+  if (!test) {
+    it.options = loadOptions(optionsFile());
+    it.menu.onSave = [] { return saveOptions(it.options, optionsFile()); };
+  }
 
   WNDCLASSEXW kind = {};
   kind.cbSize = sizeof kind;

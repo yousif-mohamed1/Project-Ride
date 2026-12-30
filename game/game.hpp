@@ -8,6 +8,7 @@
 #include "ui/dashboard.hpp"
 #include "ui/loading.hpp"
 #include "ui/menu.hpp"
+#include "ui/options.hpp"
 #include "world/motorcycle.hpp"
 #include "world/night.hpp"
 #include "sound/sound.hpp"

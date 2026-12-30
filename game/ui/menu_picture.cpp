@@ -24,6 +24,7 @@ void Menu::draw(Screen& s, bool overRide) {
     s.box(left + 3, y + 72, 90, 5, 2, YELLOW);
   } else
     s.text(TITLES[page], left, 138, 44, 700);
+  if (saveFailed) s.text("Your settings could not be saved. They stay until you quit.", left, 60, 17, 700, YELLOW);
   const auto edge = [&](float x, float top, float w, float h) {
     s.box(x - 4, top - 4, w + 8, h + 8, 9, WHITE);
     s.box(x - 1.5f, top - 1.5f, w + 3, h + 3, 7, {0x05070d});
