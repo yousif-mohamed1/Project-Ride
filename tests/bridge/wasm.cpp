@@ -1,11 +1,11 @@
-// The door between the C++ and the game window. The window shares this memory: it writes the
+// The door between the C++ and the tests that run in node. They share this memory: a test writes the
 // settings, the bike and the keys here, calls a function, and reads the bike back.
 
-#include "crash.hpp"
-#include "physics.hpp"
-#include "road.hpp"
-#include "traffic.hpp"
-#include "tyre.hpp"
+#include "native/crash.hpp"
+#include "native/road.hpp"
+#include "native/traffic.hpp"
+#include "native/tyre.hpp"
+#include "play/controls.hpp"
 
 #define EXPORT(name) extern "C" __attribute__((export_name(#name)))
 
@@ -17,6 +17,8 @@ static Table table;
 static Crash crash;
 static Traffic traffic;
 static Obstacle others[MOST_OBSTACLES];
+static Options options;
+static Measured measured;
 
 #define NAME(value) #value " "
 EXPORT(configNames) const char* configNames() { return CONFIG_NUMBERS(NAME); }
@@ -27,7 +29,7 @@ EXPORT(carNames) const char* carNames() { return CAR_VALUES(NAME); }
 EXPORT(configAt) void* configAt() { return &config; }
 EXPORT(tablesAt) void* tablesAt() { return &config.torqueCurve; }
 EXPORT(gearsAt) void* gearsAt() { return &config.gearCount; }
-EXPORT(bikeAt) void* bikeAt() { return &bike; }
+EXPORT(bikeAt) void* bikeMemory() { return &bike; }
 EXPORT(inputAt) void* inputAt() { return &input; }
 EXPORT(groundAt) void* groundAt() { return &ground; }
 EXPORT(tableAt) void* tableAt() { return &table; }
@@ -72,3 +74,27 @@ EXPORT(waterAt) double water(double distance, double x) { return waterAt(distanc
 EXPORT(groundUnder) void under(double distance, double wheelbase, double x) {
   ground = groundUnder(distance, wheelbase, x);
 }
+
+EXPORT(chooseBike) void chooseBike(int bike, int wet, int suspension, int gearing, int power) {
+  options = {};
+  options.bike = bike;
+  options.wet = wet;
+  options.suspension = suspension;
+  options.gearing = gearing;
+  options.power = power;
+}
+EXPORT(makeConfig) void useBike() { config = makeConfig(options); }
+EXPORT(rideWithMouse) void rideWithMouse(int assist) {
+  options.steering = MOUSE;
+  options.assist = assist;
+  config = rideConfig(options);
+}
+EXPORT(measure) void measureBike() { measured = measure(options); }
+EXPORT(measuredPower) double measuredPower() { return measured.power; }
+EXPORT(measuredTo100) double measuredTo100() { return measured.to100; }
+EXPORT(measuredTop) double measuredTop() { return measured.top; }
+EXPORT(rampSteer) double ramp(double value, double target, double dt) { return rampSteer(value, target, dt); }
+EXPORT(moveMouse) double mouse(double value, double counts, double sensitivity) {
+  return moveMouse(value, counts, sensitivity);
+}
+EXPORT(mixSteer) double mix(int steering, double keys, double mouse) { return mixSteer(steering, keys, mouse); }

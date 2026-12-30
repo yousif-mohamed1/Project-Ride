@@ -1,9 +1,9 @@
 // Wind, the cars' air, and warm tyres.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bikeConfig, wetConfig } from '../src/config.js';
-import { createBike, stepBike, leanFor } from '../src/physics.js';
-import { createTraffic } from '../src/traffic.js';
+import { bikeConfig, wetConfig } from './bridge/bikes.js';
+import { createBike, stepBike, leanFor } from './bridge/physics.js';
+import { createTraffic } from './bridge/traffic.js';
 
 const DT = 1 / 240;
 const open = { ...bikeConfig, railDistance: 1e9 };

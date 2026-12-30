@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bikeConfig as cfg } from '../src/config.js';
-import { createBike, stepBike, shift, rpmFromSpeed, lookUp } from '../src/physics.js';
+import { bikeConfig as cfg } from './bridge/bikes.js';
+import { createBike, stepBike, shift, rpmFromSpeed, lookUp } from './bridge/physics.js';
 
 const DT = 1 / 240;
 const KMH = 3.6;

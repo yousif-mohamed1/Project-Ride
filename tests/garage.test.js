@@ -1,25 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bikeConfig, wetConfig } from '../src/config.js';
-import { BIKES, SETUPS, makeConfig, measure } from '../src/garage.js';
-import { createBike, stepBike } from '../src/physics.js';
-import { groundUnder } from '../src/road.js';
-import { createSynth } from '../src/synth.js';
+import { BIKES, SETUPS, makeConfig, measure } from './bridge/bikes.js';
+import { createBike, stepBike } from './bridge/physics.js';
+import { groundUnder } from './bridge/road.js';
 
 const DT = 1 / 240;
 
-test('the first bike with a normal set-up is exactly the bike we tuned', () => {
-  assert.deepEqual(makeConfig({ bike: 'super', road: 'dry' }), bikeConfig);
-  assert.deepEqual(makeConfig({ bike: 'super', road: 'wet' }), wetConfig);
-  assert.deepEqual(makeConfig({ bike: 'nothing', gearing: 'constructor', road: 'dry' }), bikeConfig, 'a damaged choice');
-});
-
 test('each bike is like its class', () => {
-  const [big, litre, light] = ['super', 'litre', 'light'].map((bike) => measure({ bike }));
-  console.log(big, litre, light);
+  const [big, litre, light, h2r, bmw] = BIKES.map((bike) => measure({ bike }));
+  console.log(big, litre, light, h2r, bmw);
   assert.ok(litre.power > 195 && litre.power < 220 && light.power > 110 && light.power < 130);
   assert.ok(big.to100 < litre.to100 && litre.to100 < light.to100 && light.to100 < 3.5);
   assert.ok(big.top > litre.top && litre.top > 290 && light.top > 245 && light.top < 280);
+  // What the makers of the two real bikes say.
+  assert.ok(Math.abs(h2r.power - 306) < 2, 'Kawasaki: 228 kW');
+  assert.ok(h2r.top > 330 && h2r.top < 380, 'between the 330 of the record books and the 380 Kawasaki talks about');
+  assert.ok(Math.abs(bmw.power - 206.5) < 2, 'BMW: 154 kW');
+  assert.ok(Math.abs(bmw.top - 303) < 6, 'BMW: 303 km/h');
+  assert.ok(h2r.to100 < 3.3 && bmw.to100 < 3.3);
 });
 
 test('the lighter the bike, the quicker it flips from side to side', () => {
@@ -35,7 +33,7 @@ test('the lighter the bike, the quicker it flips from side to side', () => {
 });
 
 test('short gears trade top speed for pull, and more power is quicker', () => {
-  for (const bike in BIKES) {
+  for (const bike of BIKES) {
     const [short, normal, long] = ['short', 'normal', 'long'].map((gearing) => measure({ bike, gearing }));
     assert.ok(short.top < normal.top && normal.top < long.top);
     const [rain, tuned] = ['rain', 'tuned'].map((power) => measure({ bike, power }));
@@ -54,11 +52,11 @@ test('soft springs dive more than hard ones, and every set-up rides the bumps wi
     }
     return -lowest * 1000;
   };
-  for (const bike in BIKES) {
-    const mm = Object.keys(SETUPS.suspension).map((s) => dive(bike, s));
+  for (const bike of BIKES) {
+    const mm = SETUPS.suspension.map((s) => dive(bike, s));
     console.log(`${bike}: nose dive soft, normal, hard: ${mm.map((v) => v.toFixed(0)).join(', ')} mm`);
     assert.ok(mm[0] > mm[1] + 2 && mm[1] > mm[2] + 2);
-    for (const suspension in SETUPS.suspension) {
+    for (const suspension of SETUPS.suspension) {
       const cfg = { ...makeConfig({ bike, suspension, road: 'dry' }), railDistance: 1e9 };
       const g = groundUnder(0, cfg.wheelbase);
       const b = { ...createBike(), speed: 50, gear: 5, bodyFront: g.front, bodyRear: g.rear, wheelFront: g.front, wheelRear: g.rear, roadFront: g.front, roadRear: g.rear };
@@ -68,17 +66,5 @@ test('soft springs dive more than hard ones, and every set-up rides the bumps wi
         assert.ok(Math.abs(b.bodyFront - b.wheelFront) < 0.13 && Number.isFinite(b.bodyRear));
       }
     }
-  }
-});
-
-test('every engine makes a healthy sound, about as loud as the others', () => {
-  for (const { voice } of Object.values(BIKES)) {
-    const synth = createSynth(48000);
-    synth.setVoice(voice);
-    synth.set({ rpm: 9000, load: 1, recorded: 0 });
-    const left = new Float32Array(48000); const right = new Float32Array(48000);
-    synth.render(left, right);
-    const loud = Math.sqrt(left.slice(24000).reduce((sum, v) => sum + v * v, 0) / 24000);
-    assert.ok(loud > 0.1 && loud < 0.3 && left.every((v) => Math.abs(v) <= 1), `${loud}`);
   }
 });

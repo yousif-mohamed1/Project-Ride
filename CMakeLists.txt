@@ -62,18 +62,16 @@ set_target_properties(game PROPERTIES OUTPUT_NAME ProjectRide)
 target_link_libraries(game PRIVATE rules physics d3d12 dxgi gdiplus gdi32 user32 shell32 ole32 avrt uuid)
 target_link_options(game PRIVATE -s -mwindows -Wl,--subsystem,windows)
 
-# The numbers of the game and of the physics, for the tests.
-add_executable(game_check game/tools/check.cpp)
-target_link_libraries(game_check PRIVATE rules physics)
+# Rides that were recorded, for tests/native.test.js.
 add_executable(native_check native/check.cpp)
 target_link_libraries(native_check PRIVATE physics)
 
-# The same physics for the tests that run in node.
+# The same physics and rules for the tests that run in node.
 add_custom_command(OUTPUT "${CMAKE_BINARY_DIR}/physics.wasm"
   COMMAND "${ZIG}" c++ -std=c++20 -O2 -Wall -Wextra -s -fno-exceptions -target wasm32-wasi -mexec-model=reactor
-    native/physics.cpp native/road.cpp native/crash.cpp native/traffic.cpp native/wasm.cpp -o "${CMAKE_BINARY_DIR}/physics.wasm"
+    -I. -Igame "$<TARGET_PROPERTY:physics,SOURCES>" "$<TARGET_PROPERTY:rules,SOURCES>" tests/bridge/wasm.cpp -o "${CMAKE_BINARY_DIR}/physics.wasm"
   WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
-  DEPENDS $<TARGET_OBJECTS:physics> native/wasm.cpp VERBATIM)
+  DEPENDS $<TARGET_OBJECTS:physics> $<TARGET_OBJECTS:rules> tests/bridge/wasm.cpp VERBATIM COMMAND_EXPAND_LISTS)
 add_custom_target(wasm ALL DEPENDS "${CMAKE_BINARY_DIR}/physics.wasm")
 
 enable_testing()

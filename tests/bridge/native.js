@@ -1,14 +1,13 @@
-// Loads the C++ physics (native/*.cpp, compiled into physics.wasm) and talks to it.
+// Loads the C++ of the game, compiled into build/physics.wasm, and talks to it.
 // C++ and JavaScript share one block of memory, where every value is a double.
+import { readFile } from 'node:fs/promises';
 
-async function load() {
-  const file = new URL('../build/physics.wasm', import.meta.url);
-  if (file.protocol !== 'file:') return (await fetch(file)).arrayBuffer();
-  const disk = 'node:fs/promises';                      // the tests run without a window
-  return (await import(/* @vite-ignore */ disk)).readFile(file);
-}
-
-const { instance } = await WebAssembly.instantiate(await load(), {});
+const file = await readFile(new URL('../../build/physics.wasm', import.meta.url)).catch(() => {
+  throw new Error('build/physics.wasm is missing, so there is nothing to test. Run "npm test", which builds it first.');
+});
+// The C++ library asks for a few things of the system. The physics never uses them.
+const system = new Proxy({}, { get: (_, name) => () => { throw new Error(`the physics called ${String(name)}`); } });
+const { instance } = await WebAssembly.instantiate(file, { wasi_snapshot_preview1: system });
 export const native = instance.exports;
 native._initialize();
 
@@ -56,7 +55,20 @@ export function useConfig(cfg) {
   gears.set([cfg.gears?.length ?? 0, ...cfg.gears ?? []]);
 }
 
-// The settings as the C++ sees them, for the tests.
+// The settings the C++ has just made, as an object.
+export function readConfig() {
+  current = null;
+  const cfg = {};
+  configNames.forEach((name, i) => { cfg[name] = config[i]; });
+  TABLES.forEach((name, i) => {
+    const table = tables.slice(i * TABLE, (i + 1) * TABLE);
+    cfg[name] = Array.from({ length: table[0] }, (_, at) => [table[1 + 2 * at], table[2 + 2 * at]]);
+  });
+  cfg.gears = [...gears.slice(1, 1 + gears[0])];
+  return cfg;
+}
+
+// The settings as the C++ sees them.
 export function configNumbers(cfg) {
   useConfig(cfg);
   return [...config, ...tables, ...gears];

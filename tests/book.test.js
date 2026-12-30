@@ -1,8 +1,8 @@
 // Checks against numbers printed in V. Cossalter, "Motorcycle Dynamics", 2nd edition.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bikeConfig as cfg, wetConfig as wet } from '../src/config.js';
-import { createBike, stepBike, rollingResistance, rpmFromSpeed } from '../src/physics.js';
+import { bikeConfig as cfg, wetConfig as wet } from './bridge/bikes.js';
+import { createBike, stepBike, rollingResistance, rpmFromSpeed } from './bridge/physics.js';
 
 const DT = 1 / 240;
 const DEG = 180 / Math.PI;

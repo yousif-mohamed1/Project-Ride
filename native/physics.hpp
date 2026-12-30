@@ -10,7 +10,7 @@ struct Table {
   double points[16][2] = {};  // [input, output]
 };
 
-// The numbers you can play with. Their meaning and values are in src/config.js.
+// The numbers you can play with. Their meaning and values are in game/play/settings.cpp.
 struct Config {
   double mass = 0, wheelbase = 0, cgHeight = 0, cgToRear = 0, wheelRadius = 0, airDensity = 0, dragArea = 0,
          liftArea = 0, tyrePressure = 0, windHeight = 0, idleRpm = 0, redlineRpm = 0, launchRpm = 0,

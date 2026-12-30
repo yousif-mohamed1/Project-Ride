@@ -1,5 +1,5 @@
-// The game window and a normal Windows program must give the same ride. This is what lets the
-// C++ move to another engine later without changing how the bike feels.
+// The tests here ride in a wasm build of the physics, the game is a Windows program. Both must give the
+// same ride, or these tests would say nothing about the game.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -7,14 +7,15 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { bikeConfig, wetConfig } from '../src/config.js';
-import { createBike, stepBike, shift } from '../src/physics.js';
-import { configNumbers } from '../src/native.js';
-import { roadCurvature, groundUnder } from '../src/road.js';
+import { bikeConfig, wetConfig } from './bridge/bikes.js';
+import { createBike, stepBike, shift } from './bridge/physics.js';
+import { configNumbers } from './bridge/native.js';
+import { roadCurvature, groundUnder } from './bridge/road.js';
 
 const program = fileURLToPath(new URL('../build/native_check.exe', import.meta.url));
 
-test('the Windows program and the game window ride exactly the same', { skip: !existsSync(program) && 'build the game first' }, () => {
+test('the Windows program and the wasm of the tests ride exactly the same', () => {
+  assert.ok(existsSync(program), 'build/native_check.exe is missing. Run "npm test", which builds it first.');
   let seed = 7;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const numbers = [...configNumbers(bikeConfig), ...configNumbers(wetConfig)];

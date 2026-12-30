@@ -1,4 +1,4 @@
-// All the numbers you can play with. Change one and run "npm run game" again.
+// All the numbers you can play with. Change one and start play.bat again.
 // Units: metres, kilograms, seconds, newtons (N), newton-metres (Nm).
 #include "play/settings.hpp"
 

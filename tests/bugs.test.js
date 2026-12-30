@@ -1,8 +1,8 @@
 // Problems that were found and fixed once. They must never come back.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bikeConfig, wetConfig } from '../src/config.js';
-import { createBike, stepBike } from '../src/physics.js';
+import { bikeConfig, wetConfig } from './bridge/bikes.js';
+import { createBike, stepBike } from './bridge/physics.js';
 
 const DT = 1 / 240;
 const open = { ...bikeConfig, railDistance: 1e9 };

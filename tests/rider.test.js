@@ -1,9 +1,9 @@
 // The rider weighs 75 kg and moves: to the inside, back, forwards and down. That changes the bike.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bikeConfig } from '../src/config.js';
-import { createBike, stepBike, shift } from '../src/physics.js';
-import { rampSteer } from '../src/input.js';
+import { bikeConfig } from './bridge/bikes.js';
+import { createBike, stepBike, shift } from './bridge/physics.js';
+import { rampSteer } from './bridge/controls.js';
 
 const DT = 1 / 240;
 const DEG = 180 / Math.PI;

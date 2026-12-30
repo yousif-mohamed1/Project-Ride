@@ -2,8 +2,8 @@
 // limiter must hold it there calmly, not switch the power on and off every step.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bikeConfig, wetConfig } from '../src/config.js';
-import { createBike, stepBike } from '../src/physics.js';
+import { bikeConfig, wetConfig } from './bridge/bikes.js';
+import { createBike, stepBike } from './bridge/physics.js';
 
 test('a fast slide at the rev limit does not shake the bike', () => {
   for (const [road, settings] of [['dry', bikeConfig], ['wet', wetConfig]]) {
