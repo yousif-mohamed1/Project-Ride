@@ -2,6 +2,7 @@
 // Use: ProjectRide.exe --picture picture.png name=number ...   for example: distance=500 speed=60 camera=1 wet=1
 // seed=7: other traffic. The same seed gives the same picture.
 // away=1: another window comes to the front, which pauses the ride.
+// It also writes picture.png.log, the log of this run.
 // frames=600 also measures how long each picture takes.
 #include "game.hpp"
 

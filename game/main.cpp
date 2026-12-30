@@ -1,6 +1,8 @@
 // The window and the game loop: keys -> physics -> picture and sound.
 #include "arguments.hpp"
 #include "game.hpp"
+#include "log.hpp"
+#include "version.hpp"
 
 #include <shellapi.h>
 #include <windowsx.h>
@@ -100,11 +102,19 @@ void Game::build() {
 }
 
 // Picks the traffic of the next ride.
-double Game::nextSeed() const { return seed > 0 ? seed : 1 + double(std::random_device{}() % 1000000); }
+double Game::nextSeed() const {
+  const double next = seed > 0 ? seed : 1 + double(std::random_device{}() % 1000000);
+  logLine("Traffic: seed %.0f, amount %d, bike %d, wet %d", next, options.traffic, options.bike, options.wet);
+  return next;
+}
 
 // Use the choices from the menu.
 void Game::applyOptions() {
   graphics.rays = graphics.canTrace && options.rays;
+  if (traced != graphics.rays) {
+    traced = graphics.rays;
+    logLine("Ray tracing: %s", !graphics.canTrace ? "not on this card" : graphics.rays ? "on" : "off");
+  }
   ride.cfg = rideConfig(options);
   ride.controls.map = options.keys;
   ride.controls.steerWith(options.steering, options.sensitivity);
@@ -445,6 +455,13 @@ int main() {
   wchar_t** words = CommandLineToArgvW(GetCommandLineW(), &count);
   const wchar_t* picture = pictureFile(count, words);
   const bool test = picture != nullptr;
+  if (test)  // next to the picture, never in the log of the player
+    openLog(std::wstring(picture) + L".log", L"");
+  else
+    openLog(logFolder() + L"\\log.txt", logFolder() + L"\\log.old.txt");
+  logCrashes();
+  logLine("Project Ride %s", GAME_VERSION);
+  logWindows();
   SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
   static Game it;
   it.hidden = test;
@@ -472,6 +489,7 @@ int main() {
   RECT inside;
   GetClientRect(it.window, &inside);
   if (!it.graphics.open(it.window, inside.right, inside.bottom)) {
+    logLine("Error: DirectX 12 does not work on this PC");
     if (!test)
       MessageBoxW(it.window, L"This game needs Windows 10 or newer and a graphics card with DirectX 12.",
                   L"Project Ride", MB_ICONERROR);
@@ -494,6 +512,7 @@ int main() {
         it.holdMouse(false);
         it.sound.close();
         it.graphics.close();
+        logLine("Closed by the player");
         return 0;
       }
       DispatchMessageW(&message);
@@ -505,6 +524,7 @@ int main() {
     }
     it.frame();
     if (it.graphics.lost()) {
+      logLine("Error: the graphics card stopped answering");
       it.holdMouse(false);
       it.sound.close();
       MessageBoxW(it.window,

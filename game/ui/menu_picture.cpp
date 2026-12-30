@@ -1,5 +1,6 @@
 // How the menu looks. What it does is in menu.cpp.
 #include "ui/key_names.hpp"
+#include "version.hpp"
 #include "ui/menu.hpp"
 
 #include <algorithm>
@@ -24,6 +25,7 @@ void Menu::draw(Screen& s, bool overRide) {
     const float y = s.height * 0.2f;
     s.text("PROJECT RIDE", left, y + 50, 64, 700);
     s.box(left + 3, y + 72, 90, 5, 2, YELLOW);
+    if (!started) s.text(std::string("Version ") + GAME_VERSION, s.width - 72, 48, 14, 400, PALE, 1);
   } else
     s.text(TITLES[page], left, 138, 44, 700);
   if (saveFailed) s.text("Your settings could not be saved. They stay until you quit.", left, 60, 17, 700, YELLOW);

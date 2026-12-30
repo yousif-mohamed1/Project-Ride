@@ -48,6 +48,7 @@ add_custom_target(shaders DEPENDS "${CMAKE_BINARY_DIR}/shaders.stamp")
 
 # The icon and the version of the exe.
 configure_file(game/app.rc.in app.rc @ONLY)
+configure_file(game/version.cpp.in version.cpp @ONLY)
 add_custom_command(OUTPUT "${CMAKE_BINARY_DIR}/app.res"
   COMMAND "${ZIG}" rc /:auto-includes none -- "${CMAKE_BINARY_DIR}/app.rc" "${CMAKE_BINARY_DIR}/app.res"
   DEPENDS "${CMAKE_BINARY_DIR}/app.rc" game/icon.ico VERBATIM)
@@ -55,10 +56,9 @@ add_custom_command(OUTPUT "${CMAKE_BINARY_DIR}/app.res"
 set_source_files_properties("${CMAKE_BINARY_DIR}/app.res" PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
 
 file(GLOB PARTS CONFIGURE_DEPENDS game/*.cpp game/render/*.cpp game/world/*.cpp game/ui/*.cpp game/sound/*.cpp)
-add_executable(game ${PARTS} "${CMAKE_BINARY_DIR}/app.res")
+add_executable(game ${PARTS} "${CMAKE_BINARY_DIR}/version.cpp" "${CMAKE_BINARY_DIR}/app.res")
 add_dependencies(game shaders)
 set_target_properties(game PROPERTIES OUTPUT_NAME ProjectRide)
-target_compile_definitions(game PRIVATE "GAME_VERSION=\"${PRODUCT_VERSION}\"")
 target_link_libraries(game PRIVATE rules physics d3d12 dxgi gdiplus gdi32 user32 shell32 ole32 avrt uuid)
 target_link_options(game PRIVATE -s -mwindows -Wl,--subsystem,windows)
 

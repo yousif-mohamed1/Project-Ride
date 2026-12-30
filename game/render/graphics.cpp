@@ -1,5 +1,6 @@
 #include "render/graphics.hpp"
 
+#include "log.hpp"
 #include "render/shaders.gen.hpp"
 
 #define WIDL_EXPLICIT_AGGREGATE_RETURNS  // needed to talk to DirectX with this compiler
@@ -484,6 +485,9 @@ bool Graphics::open(void* window, int w, int h) {
   if (FAILED(CreateDXGIFactory2(0, MAKE(factory)))) return false;
   IDXGIAdapter1* fast = nullptr;  // the RTX card, not the built-in one
   factory->EnumAdapterByGpuPreference(0, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE, MAKE(fast));
+  DXGI_ADAPTER_DESC1 about = {};
+  if (fast) fast->GetDesc1(&about);
+  logLine("Graphics card: %ls", about.Description);
   if (FAILED(D3D12CreateDevice(fast, D3D_FEATURE_LEVEL_12_0, MAKE(c.device)))) return false;
   D3D12_COMMAND_QUEUE_DESC queue = {};
   c.device->CreateCommandQueue(&queue, MAKE(c.queue));

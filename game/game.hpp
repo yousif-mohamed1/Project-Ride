@@ -33,7 +33,7 @@ struct Game {
   Drops drops;
   Views views;
   Night night;
-  int shadowShape = 0, touchShape = 0, shadowLook = 0, ridden = -1, trafficFor = -1;
+  int shadowShape = 0, touchShape = 0, shadowLook = 0, ridden = -1, trafficFor = -1, traced = -1;
   bool muted = false, loaded = false, mouseHeld = false;
   bool hidden = false;  // for tests: no window on the screen
   double seed = 0;      // for tests: always this traffic. 0 = another one each time
