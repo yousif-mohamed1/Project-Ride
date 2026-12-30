@@ -45,13 +45,13 @@ test('a side gust moves the bike a little and never throws it down', () => {
   assert.ok(most > 0.005 && most < 2 && Math.abs(bike.lean) * 57.3 < 0.05);
 });
 
-test('tyres warm up by riding hard, cool down on the straight, and cold ones hold less', () => {
+test('tyres warm up by riding hard, cool down on the straight, and cold or hot ones hold less', () => {
   const lean = (heat) => {
     const bike = { ...createBike(), speed: 35, gear: 4, frontHeat: heat, rearHeat: heat };
     for (let t = 0; t < 3; t += DT) { bike.speed = 35; stepBike(bike, { throttle: 0.2, brake: 0, steer: 1 }, open, DT); }
     return bike.lean * 57.3;
   };
-  assert.ok(lean(-40) < lean(0) + 0.1);
+  assert.ok(lean(-55) < lean(0) - 1 && lean(55) < lean(0) - 1);
   const bike = { ...createBike(), speed: 40, gear: 3, frontHeat: -30, rearHeat: -30 };
   let time = 0;
   for (; time < 60; time += DT) {

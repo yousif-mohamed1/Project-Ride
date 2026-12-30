@@ -59,6 +59,7 @@ EXPORT(leanFor) double lean(double turn) { return leanFor(turn, config); }
 EXPORT(cornerSpeed) double corner(double curvature) { return cornerSpeed(curvature, config); }
 EXPORT(rollingResistance) double rolling(double kmh) { return rollingResistance(kmh, config); }
 EXPORT(tyreGrip) double grip(double slip) { return tyreGrip(slip, config); }
+EXPORT(leanedGrip) double leaned(double lean) { return leanedGrip(lean, config); }
 EXPORT(slipFor) double slip(double share) { return slipFor(share, config); }
 
 EXPORT(lapLength) double lap() { return lapLength(); }

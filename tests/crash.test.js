@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bikeConfig, wetConfig } from '../src/config.js';
-import { createBike, stepBike, shift, cornerSpeed, leanFor, startCrash, stepCrash } from '../src/physics.js';
+import { createBike, stepBike, shift, cornerSpeed, leanFor, leanedGrip, startCrash, stepCrash } from '../src/physics.js';
 import { roadCurvature, groundUnder, LAP } from '../src/road.js';
 import { rampSteer } from '../src/input.js';
 
@@ -26,8 +26,8 @@ function ride(cfg, kmh, gear, { gas = () => 0, brake = () => 0, steer = () => 1 
 }
 
 test('a leaned tyre holds less, as Pacejka measured', () => {
-  const grip = (lean) => 1 / (1 + bikeConfig.leanGripLoss * (lean / 57.3) ** 2);
-  assert.ok(Math.abs(grip(52) - 0.89) < 0.01);
+  assert.equal(leanedGrip(0, bikeConfig), 1);
+  assert.ok(Math.abs(leanedGrip(52 / 57.3, bikeConfig) - 0.89) < 0.01);
 });
 
 test('grabbing the whole brake in a deep lean washes the front out: a low side', () => {

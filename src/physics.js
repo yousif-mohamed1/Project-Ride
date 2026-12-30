@@ -55,4 +55,5 @@ export function leanFor(turn, cfg) { useConfig(cfg); return native.leanFor(turn)
 export function cornerSpeed(curvature, cfg) { useConfig(cfg); return native.cornerSpeed(curvature); }
 export function rollingResistance(kmh, cfg) { useConfig(cfg); return native.rollingResistance(kmh); }
 export function tyreGrip(slip, cfg) { useConfig(cfg); return native.tyreGrip(slip); }
+export function leanedGrip(lean, cfg) { useConfig(cfg); return native.leanedGrip(lean); }
 export function slipFor(share, cfg) { useConfig(cfg); return native.slipFor(share); }
