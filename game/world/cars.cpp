@@ -108,7 +108,6 @@ void Cars::build(Graphics& g) {
 void Cars::draw(Graphics& g, const View& view, const Highway& road, float dt) {
   static const Color PAINTS[] = {light(0xd8dce2), light(0x14171c), light(0x6d747e), light(0x9aa1ab),
                                  light(0x20365c), light(0x7c1518), light(0xe9ebee), light(0x2c4a3a)};
-  static const double LANES[] = {-5.4, -1.8, 1.8, 5.4};
   time += dt;
   const bool blink = std::fmod(time, 0.7f) < 0.38f;
   std::map<std::pair<int, int>, std::vector<Copy>> all;  // copies of each shape and look
@@ -119,7 +118,7 @@ void Cars::draw(Graphics& g, const View& view, const Highway& road, float dt) {
     Move at;
     if (!road.place(at, car.distance - car.speed * view.behind, car.x)) continue;
     // Moving over, it points a little that way.
-    at = at * turnY(-std::clamp(float((LANES[int(car.lane)] - car.x) * 0.05), -0.05f, 0.05f));
+    at = at * turnY(-std::clamp(float((laneX(car.lane) - car.x) * 0.05), -0.05f, 0.05f));
     const Kind& kind = kinds[int(car.kind)];
     // The blur needs to know what moves along with us: how much slower or faster it goes than the bike.
     const float drift = std::min(1.0f, float(std::abs(1 - car.speed / std::max(view.speed, 1.0))));

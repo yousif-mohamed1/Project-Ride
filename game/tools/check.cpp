@@ -41,7 +41,7 @@ int main() {
     Bike b;
     b.speed = 100 / 3.6;
     b.gear = 3;
-    for (int i = 0; i < 2400 && b.speed > 0.1; i++) stepBike(b, {0, 1}, c, 1.0 / 240);
+    for (int i = 0; i < 2400 && b.speed > 0.1; i++) stepBike(b, {0, 1}, c, STEP);
     printf("real %.17g %.17g %.17g %.17g", m.power, m.to100, m.top, b.travelled);
     Options wet = o;
     wet.wet = 1;
@@ -54,7 +54,7 @@ int main() {
       double most = 0;
       for (int i = 0; i < 720; i++) {
         if (i < 240) r.speed = 22;
-        stepBike(r, {i < 240 ? 0.2 : 1, 0, 1}, w, 1.0 / 240);
+        stepBike(r, {i < 240 ? 0.2 : 1, 0, 1}, w, STEP);
         most = std::max(most, std::abs(r.slide) * 57.29578);
       }
       printf(" %.17g", most);
@@ -78,7 +78,7 @@ int main() {
       c.held[KEY_SHIFT_LEFT] = i % 300 > 250;
       c.held[KEY_F] = i % 77 < 9;
       c.mouseMoved(i % 60 < 30 ? 9 : -8);
-      c.update(1.0 / 240);
+      c.update(STEP);
       if (i % 16 == 0) printf("keys %.17g %.17g %.17g\n", c.input.throttle, c.input.brake, c.input.steer);
     }
   }

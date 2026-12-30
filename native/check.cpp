@@ -40,7 +40,7 @@ int main(int count, char** words) {
     for (int i = 0; i < length; i++, at += 6) {
       const Input input = {at[0], at[1], at[2], at[3], at[4]};
       if (at[5] != 0) shift(bike, int(at[5]), config);
-      stepBike(bike, input, config, 1.0 / 240, roadCurvature(bike.distance),
+      stepBike(bike, input, config, STEP, roadCurvature(bike.distance),
                groundUnder(bike.distance, config.wheelbase, bike.x));
     }
     steps += length;

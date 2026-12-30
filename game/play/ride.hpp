@@ -8,8 +8,6 @@
 
 #include <string>
 
-static const double STEP = 1.0 / 240;  // physics always runs at 240 steps per second
-
 // Everything the picture needs, blended between the last two steps so motion looks smooth.
 struct View : Bike {
   double throttle = 0, brake = 0;

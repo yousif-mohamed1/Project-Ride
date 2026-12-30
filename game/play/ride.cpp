@@ -40,7 +40,7 @@ void Ride::startRun() {
 }
 
 void Ride::getUp() {
-  const double distance = crash.rider.distance, x = std::clamp(crash.rider.x, -5.4, 5.4);
+  const double distance = crash.rider.distance, x = std::clamp(crash.rider.x, laneX(0), laneX(LANES - 1));
   const Ground ground = groundUnder(distance, cfg.wheelbase, x);
   bike = newBike();
   bike.distance = distance;

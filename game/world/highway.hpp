@@ -7,6 +7,7 @@
 
 class Highway {
  public:
+  static constexpr double LAMP_GAP = 40;       // m between two street lamps
   void build(Graphics& g, const Config& cfg);  // cfg: the bike the speed signs are for
   void layOut(double distance);                // first, every frame
   void draw(Graphics& g, bool wet, double distance);

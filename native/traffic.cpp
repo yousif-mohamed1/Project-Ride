@@ -15,8 +15,6 @@ static const double AHEAD = 560, BEHIND = 190;  // m around the bike where cars 
 
 static const double BIKE_LENGTH = 2.0, BIKE_WIDTH = 0.7;
 
-static double laneX(double lane) { return -5.4 + 3.6 * lane; }
-
 static double random(Traffic& traffic) {  // 0..1
   traffic.random = fmod(traffic.random * 16807, 2147483647);
   return traffic.random / 2147483647;
@@ -76,7 +74,7 @@ static void considerLanes(Traffic& traffic, int self, double now, const Obstacle
   double best = 0.35;
   for (const double step : {signal_to::LEFT, signal_to::RIGHT}) {
     const double lane = car.lane + step;
-    if (lane < 0 || lane > 3 || (car.kind == vehicle::TRUCK && lane < 2)) continue;  // trucks keep right
+    if (lane < 0 || lane > LANES - 1 || (car.kind == vehicle::TRUCK && lane < 2)) continue;  // trucks keep right
     const Seen front = nearest(traffic, self, laneX(lane), false, others, otherCount);
     const Seen back = nearest(traffic, self, laneX(lane), true, others, otherCount);
     if (front.gap < 4 || back.gap < 5) continue;
@@ -102,7 +100,7 @@ static void newDriver(Traffic& traffic, Car& car) {
   car.kind = luck < 0.68 ? vehicle::CAR : luck < 0.84 ? vehicle::VAN : vehicle::TRUCK;
   car.length = car.kind == vehicle::TRUCK ? 13 : car.kind == vehicle::VAN ? 5.4 : 4.5;
   car.width = car.kind == vehicle::TRUCK ? 2.5 : car.kind == vehicle::VAN ? 2.0 : 1.8;
-  car.lane = car.kind == vehicle::TRUCK ? 3 : floor(random(traffic) * 4);
+  car.lane = car.kind == vehicle::TRUCK ? LANES - 1 : floor(random(traffic) * LANES);
   // Fast lane on the left, slow lane on the right.
   car.wanted =
       (car.kind == vehicle::TRUCK ? 23 + 2 * random(traffic) : 36 - 3 * car.lane + 5 * (random(traffic) - 0.5)) *

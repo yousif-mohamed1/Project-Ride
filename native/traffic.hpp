@@ -30,6 +30,11 @@ struct Obstacle {
   double distance = 0, x = 0, speed = 0, length = 0, width = 0;
 };
 
+inline constexpr int LANES = 4;
+inline constexpr double LANE_WIDTH = 3.6;  // m
+// m right of the road's middle. Lane 0.5 is the line between the first two lanes.
+constexpr double laneX(double lane) { return LANE_WIDTH * (lane - 0.5 * (LANES - 1)); }
+
 static const int MOST_CARS = 32;
 static const int MOST_OBSTACLES = 2;
 

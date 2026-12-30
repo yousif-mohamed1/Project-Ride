@@ -1,13 +1,14 @@
 #include "world/highway.hpp"
 
 #include "native/road.hpp"
+#include "native/traffic.hpp"
 #include "render/pictures.hpp"
 
 #include <random>
 
-static const float GRID = 2;                                         // metres between road slices
-static const int DASH_EVERY = 6, LAMP_EVERY = 20, SIGN_EVERY = 150;  // in slices
-static const float BEHIND_RAIL = 9;                                  // m from the middle of the road, for the signs
+static const float GRID = 2;  // metres between road slices
+static const int DASH_EVERY = 6, LAMP_EVERY = int(Highway::LAMP_GAP / GRID), SIGN_EVERY = 150;  // in slices
+static const float BEHIND_RAIL = 9;  // m from the middle of the road, for the signs
 
 static Shape twoSided(const Shape& s) {
   Shape back = s;
@@ -107,7 +108,11 @@ void Highway::build(Graphics& g, const Config& cfg) {
   groundShape = g.addShape(floorPlane(1400, 1400));
   // Objects repeated along the road.
   objects = {
-      {g.addShape(box({0.15f, 0.01f, 4})), paint, DASH_EVERY, {-3.6f, 0, 3.6f}, 0.015f},
+      {g.addShape(box({0.15f, 0.01f, 4})),
+       paint,
+       DASH_EVERY,
+       {float(laneX(0.5)), float(laneX(1.5)), float(laneX(2.5))},
+       0.015f},
       {g.addShape(box({0.12f, 0.8f, 0.12f})), metal, 2, {-8.4f, 8.4f}, 0.4f},
       {g.addShape(cylinder(0.08f, 0.13f, 9, 32)), metal, LAMP_EVERY, {-9}, 4.5f},
       {g.addShape(box({3.6f, 0.1f, 0.1f})), metal, LAMP_EVERY, {-7.3f}, 9},

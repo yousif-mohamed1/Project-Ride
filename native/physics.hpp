@@ -3,6 +3,8 @@
 // Units: metres, kilograms, seconds, newtons. Yes/no values are 1 or 0.
 #pragma once
 
+inline constexpr double STEP = 1.0 / 240;  // s. The physics always runs at 240 steps per second
+
 struct Table {
   double count = 0;
   double points[16][2] = {};  // [input, output]

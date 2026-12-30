@@ -16,7 +16,6 @@
 
 static const float DRY_FOG = 0.0042f;  // how much of the view the fog takes per metre
 static const float WET_FOG = 0.0062f;
-static const double LAMP_GAP = 40;       // m between two street lamps
 static const float SHUTTER = 1.0f / 60;  // seconds the imaginary shutter stays open
 
 // What there is to do before the menu can open, and the ms it takes on a normal PC.
@@ -254,7 +253,7 @@ void Game::picture(double blend, float dt, std::vector<unsigned char>* save) {
   s.blur = normalize({std::sin(heading), float(roadSlope(view.distance)), -std::cos(heading)}) *
            (speed * SHUTTER * feel::motionBlur);
   // The mirrored lamps go over us from front to back as we ride, once for every real lamp.
-  s.mirrorTurn = 6.2831853f * float(std::fmod(view.distance / LAMP_GAP, 1.0));
+  s.mirrorTurn = 6.2831853f * float(std::fmod(view.distance / Highway::LAMP_GAP, 1.0));
   s.night = night.sharp;
   s.softNight = night.soft;
   // With rays every lamp is a real light. Without them only the three nearest, and the headlight.

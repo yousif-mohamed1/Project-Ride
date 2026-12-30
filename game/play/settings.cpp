@@ -413,7 +413,7 @@ Measured measure(Options options) {
   options.wet = 0;
   Config cfg = makeConfig(options);
   cfg.railDistance = 1e9;
-  const double dt = 1.0 / 240;
+  const double dt = STEP;
   Measured result;
   for (double rpm = 1000; rpm <= cfg.redlineRpm; rpm += 100) {
     result.power = std::max(result.power, lookUp(rpm, cfg.torqueCurve) * rpm * 2 * 3.141592653589793 / 60 / 745.7);
