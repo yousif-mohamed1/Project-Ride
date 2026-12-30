@@ -8,6 +8,7 @@
 #include <d3d12.h>
 #include <dxgi1_6.h>
 
+#include <cstddef>
 #include <cstring>
 
 static const int FRAMES = 2;  // the card works on one while we prepare the next
@@ -54,6 +55,22 @@ struct Thing {
   unsigned look, copy;
 };
 static const int MOST_THINGS = 8192;
+
+// The card reads these as plain rows of numbers, so shaders.hlsl must have the same rows. Change both together.
+static_assert(sizeof(Look) == 80 && offsetof(Look, opacity) == 32 && offsetof(Look, mirror) == 48 &&
+              offsetof(Look, road) == 64);
+static_assert(sizeof(Copy) == 64 && offsetof(Copy, color) == 48);
+static_assert(sizeof(Lamp) == 64 && offsetof(Lamp, color) == 16 && offsetof(Lamp, along) == 32 &&
+              offsetof(Lamp, size) == 48 && offsetof(Lamp, narrow) == 60);
+static_assert(sizeof(Vertex) == 32 && offsetof(Vertex, normal) == 12 && offsetof(Vertex, u) == 24);
+static_assert(sizeof(FlatPoint) == 44 && offsetof(FlatPoint, halfWidth) == 16 && offsetof(FlatPoint, color) == 28);
+static_assert(sizeof(Thing) == 16);
+// In a constant buffer three numbers never run over the end of a row of four.
+static_assert(offsetof(FrameNumbers, eye) == 192 && offsetof(FrameNumbers, fog) == 208 &&
+              offsetof(FrameNumbers, sky) == 224 && offsetof(FrameNumbers, ground) == 240 &&
+              offsetof(FrameNumbers, overhead) == 256 && offsetof(FrameNumbers, movement) == 272 &&
+              offsetof(FrameNumbers, screen) == 288 && offsetof(FrameNumbers, drops) == 304 &&
+              offsetof(FrameNumbers, lamps) == 320 && sizeof(FrameNumbers) == 320 + 48 * sizeof(Lamp));
 enum { SEEN = 1, SHINING = 2, CASTS = 4 };  // SHINING: gives light, so it does not cast a shadow. CASTS: it does
 
 template <class T>
@@ -792,6 +809,7 @@ void Graphics::paint(const Scenery& s, std::vector<unsigned char>* save) {
       unsigned a, b;
       float n[4];
     } values = {firstCopy, look, {x, y, z, 0}};
+    static_assert(sizeof values == 6 * 4);  // Draw in shaders.hlsl
     list->SetGraphicsRoot32BitConstants(0, 6, &values, 0);
   };
   const auto size = [&](int w, int h) {
