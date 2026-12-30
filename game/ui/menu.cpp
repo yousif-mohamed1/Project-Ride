@@ -6,11 +6,14 @@
 
 std::vector<Menu::Row> Menu::rows() const {
   if (page == MAIN) return {};
-  if (page == GARAGE)
-    return {{"Bike", &Options::bike, {"Supercharged 1000", "Superbike 1000", "Sport 600", "Ninja H2R", "S 1000 RR"}},
+  if (page == GARAGE) {
+    std::vector<const char*> bikes;
+    for (int i = 0; i < bikeCount(); i++) bikes.push_back(bikeAt(i).name);
+    return {{"Bike", &Options::bike, bikes},
             {"Suspension", &Options::suspension, {"Soft", "Normal", "Hard"}},
             {"Gearing", &Options::gearing, {"Quicker", "Normal", "More top speed"}},
             {"Engine", &Options::power, {"Rain, 70%", "Normal", "Tuned, 110%"}}};
+  }
   std::vector<Row> all = {{"Steering", &Options::steering, {"Keyboard", "Mouse", "Both"}}};
   if (options->steering != KEYBOARD) {
     all.push_back({"Steering assist", &Options::assist, {"Off", "Light", "Strong"}});

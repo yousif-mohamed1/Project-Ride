@@ -31,6 +31,7 @@ struct Voice {
 
 struct BikeChoice {
   const char* id;  // the name in the saved options. Never change it
+  const char* name;
   void (*change)(Config&);
   unsigned paint;
   Voice voice;

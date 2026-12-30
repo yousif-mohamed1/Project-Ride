@@ -74,12 +74,11 @@ void Menu::draw(Screen& s, bool overRide) {
   const float low = spots.back().y + spots.back().h;
   if (inGarage() && page != SETTINGS) {  // what the chosen bike does, measured with the real physics
     const Measured& m = numbers();
-    static const char* BIKES[] = {"Supercharged 1000", "Superbike 1000", "Sport 600", "Ninja H2R", "S 1000 RR"};
     const std::string facts =
         number(m.power) + " hp     0-100 in " + number(m.to100, 1) + " s     " + number(m.top) + " km/h";
     if (s.width > 1200) {
       const float x = s.width - 72, y = s.height - 116;
-      s.text(BIKES[options->bike], x, y, 44, 700, WHITE, 1);
+      s.text(chosenBike(*options).name, x, y, 44, 700, WHITE, 1);
       s.text(facts, x, y + 36, 20, 700, YELLOW, 1);
       s.text("Drag to look around", x, y + 66, 14, 400, PALE, 1);
     } else
