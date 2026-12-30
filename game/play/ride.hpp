@@ -42,6 +42,8 @@ struct Ride {
   Bike before;
   Crash crash, crashBefore;
   double lastT100 = 0, lastT200 = 0;
+  bool timed = true;  // this run began from a standstill
+  void startRun();
   void record();
   bool tooFast() const;
 };

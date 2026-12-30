@@ -31,7 +31,15 @@ void Ride::restart(const Options& options) {
   forgetTimes();
 }
 
-void Ride::forgetTimes() { timer = t100 = t200 = lastT100 = lastT200 = top = 0; }
+void Ride::forgetTimes() {
+  t100 = t200 = top = 0;
+  startRun();
+}
+
+void Ride::startRun() {
+  timer = lastT100 = lastT200 = 0;
+  timed = bike.speed == 0;
+}
 
 void Ride::getUp() {
   const double distance = crash.rider.distance, x = std::clamp(crash.rider.x, -5.4, 5.4);
@@ -44,6 +52,7 @@ void Ride::getUp() {
   before = bike;
   down = false;
   controls.centre();
+  startRun();
 }
 
 // After a crash: the bike and the rider bounce off the cars instead of going through them.
@@ -110,14 +119,12 @@ void Ride::step() {
 // stopping, until the next run beats the mark.
 void Ride::record() {
   const double kmh = bike.speed * 3.6;
-  if (bike.speed == 0) {
-    timer = lastT100 = lastT200 = 0;
-    return;
-  }
+  if (bike.speed == 0) return startRun();
+  top = std::max(top, kmh);
+  if (!timed) return;
   timer += STEP;
   if (kmh >= 100 && lastT100 == 0) t100 = lastT100 = timer;
   if (kmh >= 200 && lastT200 == 0) t200 = lastT200 = timer;
-  top = std::max(top, kmh);
 }
 
 View Ride::view(double blend) const {
