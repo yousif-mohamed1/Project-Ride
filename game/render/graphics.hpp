@@ -72,6 +72,7 @@ struct Scenery {  // the light and the air of this frame
   Color fog, overhead, sky, ground;
   float fogDensity = 0, mirrorTurn = 0, glare = 0;
   float compass = 0;  // which way the road goes, so the sky stays where it is
+  float rain = 0;     // 1 = it rains: the clouds have no gaps
   double time = 0;    // s, moves the clouds and the rings of the rain
   Vec blur;           // m the world moves while the shutter is open
   Lamp lamps[MOST_LAMPS];

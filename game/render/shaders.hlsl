@@ -15,7 +15,7 @@ cbuffer Frame : register(b1) {
   float3 overhead; int nightPicture;
   float3 movement; int softNightPicture;                // for the motion blur, seen from the camera
   float2 screen; float glareStrength; float compass;
-  float drops; float3 unusedNumbers;                    // 0..1, again and again: the age of the rings that rain makes
+  float drops, rain; float2 unusedNumbers;              // drops: 0..1, again and again, the age of the rings. rain: 1 = it rains
   Lamp lamps[48];
 };
 StructuredBuffer<Copy> copies : register(t0, space1);
@@ -118,8 +118,7 @@ float3 skyAt(float3 way) {
     const float2 flat = float2(c * way.x - s * way.z, s * way.x + c * way.z);
     const float2 at = flat / (way.y + 0.12) * 1.3 + clouds;
     const float thick = 0.55 * cloudy(at) + 0.28 * cloudy(at * 2.3 + 5) + 0.17 * cloudy(at * 5.1 + 9);
-    const float rain = fogDensity > 0.005;                             // no gaps in a rain cloud
-    const float cloud = lerp(smoothstep(0.42, 0.75, thick), 0.75 + 0.5 * thick, rain) * saturate(way.y * 8);
+    const float cloud = lerp(smoothstep(0.42, 0.75, thick), 0.75 + 0.5 * thick, rain) * saturate(way.y * 8);     // no gaps in a rain cloud
     const float2 star = flat / (way.y + 1) * 220;
     const float3 r = frac(sin(float3(dot(floor(star), float2(127.1, 311.7)), dot(floor(star), float2(269.5, 183.3)), dot(floor(star), float2(419.2, 371.9)))) * 43758.5453);
     const float shine = step(0.985, r.z) * saturate(1 - 3 * length(frac(star) - 0.3 - 0.4 * r.xy)) * saturate(way.y * 4 - 0.3);

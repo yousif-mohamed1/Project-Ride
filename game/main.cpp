@@ -229,6 +229,7 @@ void Game::picture(double blend, float dt, std::vector<unsigned char>* save) {
     s.fog = light(0x2b2f3d);
     s.overhead = light(0x070b16);
   }
+  s.rain = options.wet ? 1.0f : 0.0f;
   s.time = airTime;
   s.compass = float(std::remainder(roadHeading(view.distance), 6.283185307));
   s.glare = feel::glare;
