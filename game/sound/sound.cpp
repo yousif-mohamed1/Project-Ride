@@ -125,6 +125,23 @@ std::unique_ptr<Recording> loadRecording() {
   return r->samples.empty() || r->clips.empty() || r->step <= 0 || r->rate <= 0 ? nullptr : std::move(r);
 }
 
+static std::wstring nameOf(IMMDevice* speakers) {
+  wchar_t* id = nullptr;
+  if (FAILED(speakers->GetId(&id))) return L"";
+  const std::wstring name = id;
+  CoTaskMemFree(id);
+  return name;
+}
+// Has the player chosen other speakers in Windows, or plugged in headphones? Then the old ones often keep working, so
+// nothing else tells us. No speakers at all is not a change: there is nothing better to play on.
+static bool choseOthers(IMMDeviceEnumerator* list, const std::wstring& playing) {
+  IMMDevice* chosen = nullptr;
+  if (FAILED(list->GetDefaultAudioEndpoint(eRender, eConsole, &chosen))) return false;
+  const std::wstring name = nameOf(chosen);
+  chosen->Release();
+  return !name.empty() && name != playing;
+}
+
 // Runs the sound on its own thread, so a slow picture can never make it stutter.
 struct Sound::Player {
   std::unique_ptr<Recording> recording;
@@ -183,7 +200,14 @@ struct Sound::Player {
       }
       float left[128], right[128], volume = 0;
       const float glide = float(1 - exp(-1 / (0.02 * rate)));
+      const std::wstring playing = nameOf(speakers);
+      ULONGLONG looked = GetTickCount64();
       while (!stop) {
+        // Look once a second, right after the buffer was filled, so there is time for it.
+        if (GetTickCount64() - looked >= 1000) {
+          if (choseOthers(list, playing)) break;
+          looked = GetTickCount64();
+        }
         if (WaitForSingleObject(hungry, 500) != WAIT_OBJECT_0) continue;
         UINT32 waiting = 0;
         BYTE* data = nullptr;
