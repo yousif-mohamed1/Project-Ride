@@ -77,6 +77,17 @@ add_custom_command(OUTPUT "${CMAKE_BINARY_DIR}/physics.wasm"
 add_custom_target(wasm ALL DEPENDS "${CMAKE_BINARY_DIR}/physics.wasm")
 
 enable_testing()
+
+# Every tests/cpp/<name>_test.cpp is a small program of its own.
+file(GLOB CPP_TESTS CONFIGURE_DEPENDS tests/cpp/*_test.cpp)
+file(GLOB OPTIONS CONFIGURE_DEPENDS game/ui/options.cpp)
+foreach(test ${CPP_TESTS})
+  cmake_path(GET test STEM name)
+  add_executable(${name} "${test}" ${OPTIONS})
+  target_link_libraries(${name} PRIVATE rules physics)
+  add_test(NAME ${name} COMMAND ${name})
+endforeach()
+
 find_program(NODE node)
 if(NOT NODE)
   message(STATUS "Node.js is missing, so there are no tests. The game does not need it.")
