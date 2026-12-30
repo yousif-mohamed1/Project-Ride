@@ -15,7 +15,7 @@ let made = 0;
 // Gives the exit code of the game and the picture it wrote.
 const run = (...options) => new Promise((done, stop) => {
   const file = join(folder, `${++made}.png`);
-  spawn(game, [file, 'width=640', 'height=360', ...options])
+  spawn(game, ['--picture', file, 'width=640', 'height=360', ...options])
     .on('error', stop)
     .on('close', (code) => done({ code, picture: () => readFileSync(file) }));
 });

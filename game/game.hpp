@@ -50,10 +50,6 @@ struct Game {
   void build();
   void applyOptions();
   double nextSeed() const;
-  void garagePicture(float dt, std::vector<unsigned char>* save);
-  void shadows(bool down);
-  void finish(const Scenery& s, float dt, std::vector<unsigned char>* save);
-  void picture(double blend, float dt, std::vector<unsigned char>* save = nullptr);
   bool resting();
   void frame();
   void key(int key, bool down, bool again);
@@ -61,5 +57,11 @@ struct Game {
   void act(Action what);
   void holdMouse(bool value);
   void fullScreen();
+
+  // scene.cpp
+  void picture(double blend, float dt, std::vector<unsigned char>* save = nullptr);
+  void garagePicture(float dt, std::vector<unsigned char>* save);
+  void shadows(bool down);
+  void finish(const Scenery& s, float dt, std::vector<unsigned char>* save);
 };
 int testRide(Game& game, const wchar_t* picture, int count, wchar_t** words);  // test.cpp
