@@ -73,56 +73,7 @@ std::unique_ptr<Recording> loadRecording() {
     wave = readFile(folder + place + L"engine.wav");
     if (!info.empty() && !wave.empty()) break;
   }
-  if (info.empty() || wave.size() < 44 || wave.compare(0, 4, "RIFF") != 0) return nullptr;
-
-  auto r = std::make_unique<Recording>();
-  // The list of clips: {"step": 0.01, "clips": [{"kind": "idle", "start": 0, "length": 3.7, "rpm": [1254, ...]}, ...]}
-  const auto numberAfter = [&](const char* name, size_t from) {
-    const size_t at = info.find(name, from);
-    return at == std::string::npos ? 0 : strtod(info.c_str() + info.find(':', at) + 1, nullptr);
-  };
-  r->step = numberAfter("\"step\"", 0);
-  for (size_t at = 0; (at = info.find("\"kind\"", at)) != std::string::npos; at++) {
-    Recording::Clip clip;
-    const size_t open = info.find('"', info.find(':', at)) + 1;
-    clip.kind = info.substr(open, info.find('"', open) - open);
-    clip.start = numberAfter("\"start\"", at);
-    clip.length = numberAfter("\"length\"", at);
-    const char* next = info.c_str() + info.find('[', info.find("\"rpm\"", at)) + 1;
-    for (char* end;; next = end + 1) {
-      const double value = strtod(next, &end);
-      if (end == next) break;
-      clip.rpm.push_back(value);
-      if (*end != ',') break;
-    }
-    if (clip.rpm.size() > 1) r->clips.push_back(clip);
-  }
-  // The sound: 16 bit samples.
-  int channels = 1, bits = 16;
-  for (size_t at = 12; at + 8 <= wave.size();) {
-    unsigned size;
-    memcpy(&size, &wave[at + 4], 4);
-    const char* data = wave.data() + at + 8;
-    if (!wave.compare(at, 4, "fmt ")) {
-      unsigned short c, b;
-      unsigned rate;
-      memcpy(&c, data + 2, 2);
-      memcpy(&rate, data + 4, 4);
-      memcpy(&b, data + 14, 2);
-      channels = c;
-      bits = b;
-      r->rate = rate;
-    } else if (!wave.compare(at, 4, "data") && bits == 16) {
-      const size_t count = std::min(size_t(size), wave.size() - at - 8) / size_t(2 * channels);
-      for (size_t i = 0; i < count; i++) {
-        short s;
-        memcpy(&s, data + 2 * size_t(channels) * i, 2);
-        r->samples.push_back(float(s) / 32768);
-      }
-    }
-    at += 8 + size + (size & 1);
-  }
-  return r->samples.empty() || r->clips.empty() || r->step <= 0 || r->rate <= 0 ? nullptr : std::move(r);
+  return readRecording(info, wave);
 }
 
 static std::wstring nameOf(IMMDevice* speakers) {

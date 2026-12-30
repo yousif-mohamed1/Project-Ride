@@ -87,6 +87,7 @@ foreach(test ${CPP_TESTS})
   target_link_libraries(${name} PRIVATE rules physics)
   add_test(NAME ${name} COMMAND ${name})
 endforeach()
+target_sources(sound_test PRIVATE game/sound/synth.cpp game/sound/recording.cpp)
 
 find_program(NODE node)
 if(NOT NODE)

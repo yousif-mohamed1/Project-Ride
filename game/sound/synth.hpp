@@ -19,6 +19,8 @@ struct Recording {
   std::vector<float> samples;
   std::vector<Clip> clips;
 };
+// info: the text of engine.json. wave: the bytes of engine.wav. Empty when they cannot be used.
+std::unique_ptr<Recording> readRecording(const std::string& info, const std::string& wave);
 
 // What the bike is doing now.
 struct SoundState {

@@ -313,6 +313,7 @@ struct Synth::Parts {
   double turn = 0;  // position in the engine cycle, 0..1
   double pop = 0;   // a bang in the exhaust, dying away
   double time = 0, gust = 0;
+  double buzz = 0;  // position in the wave of the squeal, 0..1
 
   Parts(double rate, const Recording* recording)
       : rate(rate),
@@ -398,7 +399,9 @@ void Synth::render(float* left, float* right, int count) {
     const double blow = pow(speed, 1.25) * (1 + clamp(p.gust * 0.12, -0.25, 0.25)) * (0.75 + 0.5 * now.helmet);
     // 3. Tyres: a low hum, a squeal at the limit of grip, and metal on the guard rail.
     const double hum = 0.8 * p.road2(p.road(noise, roadCut), roadCut) * std::min(1.0, speed * 2.5);
-    const double buzz = sin(2 * PI * (840 + 25 * sin(p.time * 31)) * p.time);
+    p.buzz += (840 + 25 * sin(p.time * 31)) / rate;
+    p.buzz -= floor(p.buzz);
+    const double buzz = sin(2 * PI * p.buzz);
     const double tyre = now.slip * (0.5 * p.squeal(noise) + 0.35 * p.squeal2(noise) + 0.03 * buzz);
     const double scrape =
         now.scrape * (1.1 * p.metal(noise) + 0.8 * p.metal2(noise)) * (0.75 + 0.25 * sin(p.time * 95));
