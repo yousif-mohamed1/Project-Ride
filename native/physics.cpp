@@ -1,5 +1,5 @@
 // Motorcycle physics in C++. Nothing here knows about graphics, windows or keys,
-// so the same file works in this game today and in Unreal Engine later.
+// so the same file works in the game, in the tests and in any other engine.
 
 #include "physics.hpp"
 #include "tyre.hpp"
@@ -259,7 +259,7 @@ static void stepPosition(Bike& bike, double sideways, double curvature, const Co
   bike.x += bike.speed * sin(bike.heading) * dt;
   bike.heading += (turnRate - alongRoad * curvature) * dt;
 
-  // Guard rail: slide along it and lose speed. Real crashes come in a later idea.
+  // Guard rail: slide along it and lose speed, or fall when you hit it too hard.
   bike.touchingRail = std::abs(bike.x) >= cfg.railDistance;
   if (bike.touchingRail) {
     // How fast it goes into the rail. A gentle touch only scrapes.

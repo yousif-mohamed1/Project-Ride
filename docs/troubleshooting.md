@@ -19,5 +19,5 @@
 | "CMake and Ninja are missing" or "The compiler is missing" | Run `setup.bat`. It needs [Python](https://www.python.org) |
 | "This is zig ..., but the game is built with ..." | Move the folder `tools/zig` away and run `setup.bat` |
 | A strange error after changing branches | Delete the `build` folder and build again |
-| No tests are found | Install [Node.js](https://nodejs.org) 22 or newer, then delete `build` and build again |
+| The test `node_is_missing` fails | Install [Node.js](https://nodejs.org) 22 or newer, then delete `build` and build again |
 | The build cannot write `ProjectRide.exe` | The game is still open. Close it |

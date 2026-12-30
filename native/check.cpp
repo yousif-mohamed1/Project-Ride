@@ -1,5 +1,5 @@
 // Runs recorded rides as a normal Windows program, without the game window, and prints where
-// each one ends. tests/native.test.js compares that with what the window's version does.
+// each one ends. tests/native.test.js compares that with the same physics as WebAssembly.
 // File: number of settings, settings, then for each ride: steps, wet (0/1), start speed, gear,
 // and for each step: throttle, brake, steer, pull, clutch, gear change.
 
