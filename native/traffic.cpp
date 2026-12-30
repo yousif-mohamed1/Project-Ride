@@ -151,6 +151,11 @@ Traffic newTraffic(int count, double seed, double distance, double careful) {
   return traffic;
 }
 
+void driveCarefully(Traffic& traffic, double careful) {
+  for (Car& car : traffic.cars) car.wanted *= careful / traffic.careful;
+  traffic.careful = careful;
+}
+
 void stepTraffic(Traffic& traffic, const Obstacle* others, int otherCount, double dt) {
   const double middle = others[0].distance;
   for (int i = 0; i < int(traffic.count); i++) {

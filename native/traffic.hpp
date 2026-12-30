@@ -33,6 +33,8 @@ struct Traffic {
 };
 
 Traffic newTraffic(int count, double seed, double distance, double careful);
+// The drivers who are there now become more or less careful.
+void driveCarefully(Traffic& traffic, double careful);
 // others: the bike, or after a crash the bike and the rider.
 void stepTraffic(Traffic& traffic, const Obstacle* others, int otherCount, double dt);
 // Did the bike touch a car? A soft touch pushes it aside; a hard one sets bike.fallen.

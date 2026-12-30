@@ -30,6 +30,7 @@ struct Ride {
   Ride();
   void restart(const Options& options);
   void fillRoad(const Options& options);
+  void changeRoad(const Options& options);  // wet or dry: the drivers who are there adapt
   void forgetTimes();
   void step();                    // one physics step
   void getUp();                   // back on the bike where the rider stopped

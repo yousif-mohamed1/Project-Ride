@@ -112,10 +112,11 @@ void Game::applyOptions() {
   }
   const BikeChoice& chosen = chosenBike(options);
   bike.choose(graphics, chosen, ride.cfg.redlineRpm);
-  if (trafficFor != options.traffic * 2 + options.wet) {
-    trafficFor = options.traffic * 2 + options.wet;
+  if (trafficFor != options.traffic) {
+    trafficFor = options.traffic;
     ride.fillRoad(options);
   }
+  ride.changeRoad(options);
   if (hidden) return;
   sound.useBike(chosen.voice);
   sound.useRecording(options.recorded);

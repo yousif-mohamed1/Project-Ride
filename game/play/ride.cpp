@@ -13,11 +13,15 @@ static Bike newBike() {
 
 Ride::Ride() : bike(newBike()), traffic(newTraffic(0, 1, 0, 1)), before(bike) {}
 
+static double carefulOn(const Options& options) { return options.wet ? 0.85 : 1; }  // drivers slow down for water
+
 void Ride::fillRoad(const Options& options) {
   static const int CARS[] = {0, 14, 28};
   const double seed = 1 + double(std::random_device{}() % 1000000);
-  traffic = newTraffic(CARS[options.traffic], seed, bike.distance, options.wet ? 0.85 : 1);
+  traffic = newTraffic(CARS[options.traffic], seed, bike.distance, carefulOn(options));
 }
+
+void Ride::changeRoad(const Options& options) { driveCarefully(traffic, carefulOn(options)); }
 
 void Ride::restart(const Options& options) {
   down = false;
