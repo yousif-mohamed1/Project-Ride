@@ -25,8 +25,18 @@ struct Player {
 };
 
 // The places in the window: rows and buttons of the menu, in the sizes of Screen.
-static const float MOUSE_X = 430, FIRST_ROW = 200;
+static const float KEYBOARD_X = 260, MOUSE_X = 430, FIRST_ROW = 200;
 static float mainButton(int i) { return 864 * 0.2f + 130 + 60 * float(i) + 20; }
+
+static void fewerRowsKeepTheKeysInside() {
+  Player p;
+  p.options.steering = MOUSE;
+  p.menu.show(Menu::SETTINGS);
+  p.press(KEY_UP);                 // from the first row to the last button
+  p.click(KEYBOARD_X, FIRST_ROW);  // takes away two rows
+  CHECK(p.options.steering == KEYBOARD);
+  p.press(KEY_ENTER);
+}
 
 static void mouseChoosesAndDrags() {
   Player p;
@@ -44,6 +54,7 @@ static void mouseChoosesAndDrags() {
 }
 
 int main() {
+  fewerRowsKeepTheKeysInside();
   mouseChoosesAndDrags();
   return done();
 }

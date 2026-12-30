@@ -198,6 +198,7 @@ void Menu::key(int key, bool shift) {
   const auto all = rows();
   const auto actions = buttons();
   const int count = int(all.size() + actions.size());
+  chosen = std::min(chosen, count - 1);  // the mouse may have taken rows away
   if (key == KEY_ENTER || key == KEY_SPACE) {
     const int button = chosen - int(all.size());
     actions[size_t(std::max(0, button))].second();
