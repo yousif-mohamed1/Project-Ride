@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cstring>
 #include <functional>
+#include <random>
 
 static const float DRY_FOG = 0.0042f;  // how much of the view the fog takes per metre
 static const float WET_FOG = 0.0062f;
@@ -89,7 +90,7 @@ void Game::build() {
       holdMouse(false);
       sound.pause(true);
     };
-    menu.onRestart = [this] { ride.restart(options); };
+    menu.onRestart = [this] { ride.restart(options, nextSeed()); };
     menu.onQuit = [this] { DestroyWindow(window); };
     loaded = true;
     applyOptions();
@@ -97,6 +98,9 @@ void Game::build() {
   });
   show();
 }
+
+// Picks the traffic of the next ride.
+double Game::nextSeed() const { return seed > 0 ? seed : 1 + double(std::random_device{}() % 1000000); }
 
 // Use the choices from the menu.
 void Game::applyOptions() {
@@ -114,7 +118,7 @@ void Game::applyOptions() {
   bike.choose(graphics, chosen, ride.cfg.redlineRpm);
   if (trafficFor != options.traffic) {
     trafficFor = options.traffic;
-    ride.fillRoad(options);
+    ride.fillRoad(options, nextSeed());
   }
   ride.changeRoad(options);
   if (hidden) return;
@@ -312,7 +316,7 @@ void Game::act(Action what) {
       if (ride.down)
         ride.getUp();
       else
-        ride.restart(options);
+        ride.restart(options, nextSeed());
       break;
     case DO_SOUND: muted = sound.toggleMute(); break;
     // These change the same choices, so the menu always shows the truth.

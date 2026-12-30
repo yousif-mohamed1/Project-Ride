@@ -36,6 +36,7 @@ struct Game {
   int shadowShape = 0, touchShape = 0, shadowLook = 0, ridden = -1, trafficFor = -1;
   bool muted = false, loaded = false, mouseHeld = false;
   bool hidden = false;  // for tests: no window on the screen
+  double seed = 0;      // for tests: always this traffic. 0 = another one each time
   double time = 0;
   double airTime = 0;             // the same, but it stands still while the game is paused
   float curtain = 0, turned = 0;  // black over the picture, 0..1. How far the garage was turned with the mouse
@@ -45,6 +46,7 @@ struct Game {
 
   void build();
   void applyOptions();
+  double nextSeed() const;
   void garagePicture(float dt, std::vector<unsigned char>* save);
   void shadows(bool down);
   void finish(const Scenery& s, float dt, std::vector<unsigned char>* save);

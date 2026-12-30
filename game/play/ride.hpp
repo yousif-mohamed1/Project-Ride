@@ -28,8 +28,9 @@ struct Ride {
   double timer = 0, t100 = 0, t200 = 0, top = 0;  // t100, t200: 0 = not yet
 
   Ride();
-  void restart(const Options& options);
-  void fillRoad(const Options& options);
+  // seed: picks the traffic. The same seed and the same keys give the same ride again.
+  void restart(const Options& options, double seed = 1);
+  void fillRoad(const Options& options, double seed = 1);
   void changeRoad(const Options& options);  // wet or dry: the drivers who are there adapt
   void forgetTimes();
   void step();                    // one physics step

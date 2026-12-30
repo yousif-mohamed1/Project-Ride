@@ -1,5 +1,6 @@
 // Rides by itself without showing a window, and writes pictures, so we can check the game.
 // Use: ProjectRide.exe --picture picture.png name=number ...   for example: distance=500 speed=60 camera=1 wet=1
+// seed=7: other traffic. The same seed gives the same picture.
 // away=1: another window comes to the front, which pauses the ride.
 // frames=600 also measures how long each picture takes.
 #include "game.hpp"
@@ -15,6 +16,7 @@ int testRide(Game& game, const wchar_t* picture, int count, wchar_t** words) {
       if (!std::wstring(words[i]).compare(0, start.size(), start)) return _wtof(words[i] + start.size());
     return usual;
   };
+  game.seed = number(L"seed", 1);
   Options& o = game.options;
   o.camera = int(number(L"camera", 0));
   o.wet = int(number(L"wet", 0));
@@ -31,7 +33,7 @@ int testRide(Game& game, const wchar_t* picture, int count, wchar_t** words) {
   game.alone = number(L"alone", 0) > 0;
   o.rays = int(number(L"rays", 1));
   game.screen.resize(game.graphics);
-  game.ride.restart(o);
+  game.ride.restart(o, game.seed);
   Bike& bike = game.ride.bike;
   const double wanted = number(L"speed", 0) / 3.6;
   bike.distance = number(L"distance", 0);
@@ -44,7 +46,7 @@ int testRide(Game& game, const wchar_t* picture, int count, wchar_t** words) {
   bike.bodyRear = bike.wheelRear = bike.roadRear = ground.rear;
   o.traffic = int(number(L"traffic", 0));
   game.applyOptions();
-  game.ride.fillRoad(o);
+  game.ride.fillRoad(o, game.seed);
   game.menu.open = number(L"menu", 0) > 0;
   game.menu.started = number(L"menu", 0) > 1;
   if (number(L"away", 0) > 0) {  // the player looks at another window: the ride must pause
