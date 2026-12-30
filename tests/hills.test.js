@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bikeConfig as cfg } from '../src/config.js';
-import { createBike, stepBike } from '../src/physics.js';
-import { roadHeight, roadSlope, groundUnder, LAP } from '../src/road.js';
+import { bikeConfig as cfg } from './bridge/bikes.js';
+import { createBike, stepBike } from './bridge/physics.js';
+import { roadHeight, roadSlope, groundUnder, LAP } from './bridge/road.js';
 
 const DT = 1 / 240;
 const KMH = 3.6;

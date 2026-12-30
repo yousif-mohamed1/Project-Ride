@@ -1,9 +1,9 @@
 // Steering with the mouse, and how much the bike helps.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bikeConfig, wetConfig, mouseConfig } from '../src/config.js';
-import { createBike, stepBike } from '../src/physics.js';
-import { moveMouse, mixSteer } from '../src/input.js';
+import { bikeConfig, wetConfig, mouseConfig } from './bridge/bikes.js';
+import { createBike, stepBike } from './bridge/physics.js';
+import { moveMouse, mixSteer } from './bridge/controls.js';
 
 const DT = 1 / 240;
 const DEG = 180 / Math.PI;
@@ -11,7 +11,7 @@ const flat = { front: 0, rear: 0, slope: 0 };
 
 // Rides at a steady speed through a bend, with the mouse held still. radius 0 = a straight road.
 function ride(level, { base = bikeConfig, steer = 0, radius = 0, seconds = 4, kmh = 120, heading = 0 }) {
-  const cfg = { ...base, ...mouseConfig[level] };
+  const cfg = { ...base, ...mouseConfig(level) };
   const bike = { ...createBike(), speed: kmh / 3.6, gear: 4, heading };
   let low = Infinity; let high = -Infinity;
   for (let i = 0; i < seconds * 240; i++) {

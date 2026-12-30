@@ -1,9 +1,9 @@
 // Leaning is made by forces: the rider pushes the bars and the front tyre tips the bike over.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bikeConfig, wetConfig } from '../src/config.js';
-import { createBike, stepBike } from '../src/physics.js';
-import { rampSteer } from '../src/input.js';
+import { bikeConfig, wetConfig } from './bridge/bikes.js';
+import { createBike, stepBike } from './bridge/physics.js';
+import { rampSteer } from './bridge/controls.js';
 
 const DT = 1 / 240;
 const DEG = 180 / Math.PI;

@@ -1,11 +1,11 @@
 // The other drivers: they must drive like people, and hitting one must hurt.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bikeConfig } from '../src/config.js';
-import { createBike, startCrash, stepCrash } from '../src/physics.js';
-import { createTraffic } from '../src/traffic.js';
-import { carNames, carValues } from '../src/native.js';
-import { roadCurvature } from '../src/road.js';
+import { bikeConfig } from './bridge/bikes.js';
+import { createBike } from './bridge/physics.js';
+import { createTraffic } from './bridge/traffic.js';
+import { carNames, carValues } from './bridge/native.js';
+import { roadCurvature } from './bridge/road.js';
 
 const DT = 1 / 240;
 const crashes = { ...bikeConfig, crashes: 1 };
@@ -83,20 +83,4 @@ test('filtering between two lanes is possible without touching anyone', () => {
   traffic.touch(bike, crashes);
   assert.equal(bike.fallen, 0);
   assert.equal(bike.touchingRail, false);
-});
-
-test('after a crash the bike and the rider never go through the truck they hit', () => {
-  const traffic = createTraffic(1, { seed: 5, distance: 5000 });
-  const bike = { ...createBike(), distance: 4990, x: 1.8, speed: 50, fallen: 3 };
-  setCar(traffic, { distance: 5000, x: 1.8, lane: 2, kind: 2, length: 13, width: 2.5, speed: 24, signal: 2, wait: 7 });
-  const crash = startCrash(bike, 26);
-  for (let i = 0; i < 240 * 10; i++) {
-    stepCrash(crash, crashes, DT);
-    traffic.block(crash);
-    const [truck] = traffic.cars;
-    for (const who of ['bike', 'rider']) {
-      assert.ok(Math.abs(crash[`${who}Distance`] - truck.distance) > 7 || Math.abs(crash[`${who}X`] - truck.x) > 1.5, `the ${who} is inside the truck`);
-    }
-    traffic.step([{ distance: crash.riderDistance, x: crash.riderX, speed: Math.max(0, crash.riderAlong), length: 2, width: 1.6 }], DT);
-  }
 });

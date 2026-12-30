@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.bat text eol=crlf
+*.gen.hpp linguist-generated -diff
+*.png binary
+*.jpg binary
+*.ico binary
+*.wasm binary

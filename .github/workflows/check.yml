@@ -1,0 +1,57 @@
+# Builds the game on a clean Windows PC and runs every test.
+name: Check
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Keep the compiler between runs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            tools/zig
+            tools/dxc
+          key: tools-${{ hashFiles('cmake/zig_version.cmake', 'cmake/shaders.cmake') }}
+      - name: Get the build tools
+        shell: cmd
+        run: call setup.bat
+      - name: Use them
+        shell: bash
+        run: cygpath -w "$PWD/tools/python/Scripts" >> "$GITHUB_PATH"
+      - name: Commit messages
+        if: github.event_name == 'pull_request'
+        run: node scripts/check-commits.mjs origin/${{ github.base_ref }}..${{ github.event.pull_request.head.sha }}
+      - name: Formatting
+        shell: bash
+        run: git ls-files '*.cpp' '*.hpp' | grep -v gen.hpp | xargs clang-format --dry-run --Werror
+      - name: Build
+        run: |
+          cmake --preset release
+          if ($LASTEXITCODE) { exit 1 }
+          cmake --build --preset release
+      - name: The shaders in git are up to date
+        run: |
+          cmake -D ROOT=$PWD -D BUILDER=$PWD/build/build_shaders.exe -D SOURCE=$PWD/game/render/shaders.hlsl -D MADE=$PWD/game/render/shaders.gen.hpp -D FORCE=ON -P cmake/shaders.cmake
+          if ($LASTEXITCODE) { exit 1 }
+          git diff --exit-code --stat
+      - name: Tests
+        run: ctest --preset release -j 4

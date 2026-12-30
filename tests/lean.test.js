@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bikeConfig as cfg } from '../src/config.js';
-import { createBike, stepBike, cornerSpeed, leanFor, turnFor } from '../src/physics.js';
-import { roadCurvature, roadHeading, groundUnder, LAP } from '../src/road.js';
-import { rampSteer } from '../src/input.js';
+import { bikeConfig as cfg } from './bridge/bikes.js';
+import { createBike, stepBike, cornerSpeed, leanFor, turnFor } from './bridge/physics.js';
+import { roadCurvature, roadHeading, groundUnder, LAP } from './bridge/road.js';
+import { rampSteer } from './bridge/controls.js';
 
 const DT = 1 / 240;
 const KMH = 3.6;

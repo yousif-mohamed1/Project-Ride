@@ -1,8 +1,8 @@
 // One wheel in the air: lifted by gas or brake, pulled back by gravity, over at the balance point.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bikeConfig, wetConfig } from '../src/config.js';
-import { createBike, stepBike } from '../src/physics.js';
+import { bikeConfig, wetConfig } from './bridge/bikes.js';
+import { createBike, stepBike } from './bridge/physics.js';
 
 const DT = 1 / 240;
 const DEG = 180 / Math.PI;

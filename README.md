@@ -4,7 +4,7 @@ A night highway superbike game for Windows, built around real motorcycle physics
 
 ![The start menu: a Ninja H2R in a ray traced garage](images/start-menu.jpg)
 
-The whole game is now one C++ program with DirectX 12 and ray tracing. The bikes, the road and the garage are built in code: there are no 3D model files.
+The whole game is one C++ program with DirectX 12 and ray tracing. The bikes, the road and the garage are built in code: there are no 3D model files.
 
 ## Download
 
@@ -14,7 +14,7 @@ The whole game is now one C++ program with DirectX 12 and ray tracing. The bikes
 2. Double-click it. There is nothing to install.
 3. Windows may say "Windows protected your PC", because the file is not signed. Press **More info**, then **Run anyway**.
 
-You need 64-bit Windows 10 or 11 and a DirectX 12 graphics card. If it is slow, choose **Settings > Graphics > Fast**. The game is made and tested on a laptop with an RTX 3060. It has not been tested on slower computers.
+You need 64-bit Windows 10 or 11 and a DirectX 12 graphics card. If it is slow, choose **Settings > Graphics > Fast**. The game is made and tested on a laptop with an RTX 3060. It has not been tested on slower computers. If something goes wrong, see [troubleshooting](docs/troubleshooting.md).
 
 ## Photos
 
@@ -45,15 +45,15 @@ You need 64-bit Windows 10 or 11 and a DirectX 12 graphics card. If it is slow, 
 ## What is in the game
 
 - **Real bike physics.** Engine, clutch, gearbox, suspension, wind and tyres, calculated 240 times a second in C++. The fastest bike does 0-100 km/h in about 2.5 seconds and reaches about 350 km/h.
-- **Real leaning.** The bike turns because it leans, up to 52 degrees. You steer with the keyboard, the mouse or both. Steering help is only for the mouse, and you can switch it off.
-- **Ray traced light** (on cards that can do it): soft shadows, mirror images in the paint and the wet road. There is also a Fast setting without it.
+- **Real leaning.** The bike turns because it leans, up to 52 degrees, and 54 on the Ninja H2R. You steer with the keyboard, the mouse, both or a controller. Steering help is only for the mouse, and you can switch it off.
+- **Ray traced light** (on cards that can do it): soft shadows, mirror images in the paint and the wet road. On those cards you can also choose Fast, without it. Other cards always use Fast.
 - **Two real bikes:** the Kawasaki Ninja H2R and the BMW S 1000 RR, with the power, weight, gears and geometry their makers publish, their own shape and sound, and working dashboards.
 - **A garage** with five bikes (those two, a supercharged 1000, a superbike 1000 and a sport 600), soft or hard suspension, gearing and engine power. The menu measures every set-up with the real physics.
 - **Tyres that let go.** Brake too hard in a deep lean and the front washes out. Too much gas and the back slides.
 - **Crashes.** Low sides, high sides and hits, with the bike and the rider sliding apart.
 - **Traffic.** Cars, vans and trucks that keep their distance, brake, signal and change lanes.
 - **A wet road** with rain, puddles, reflections and less grip.
-- **A calculated engine sound**, with a supercharger. No recordings.
+- **A calculated engine sound**, with a supercharger. The game comes without recordings, but it can play your own (see [Engine sound](#engine-sound)).
 - **Corner signs** with a safe speed, and arrow boards that show the bend at night.
 - **Three cameras:** chase, low and helmet. They look into the bend.
 
@@ -77,74 +77,47 @@ The rider is still a simple figure, and the road is always at night.
 | R | Restart, or get up after a crash |
 | F11 | Full screen |
 
+You can choose other keys under **Keys** in the menu.
+
+A controller works too, if Windows knows it as an Xbox controller: right and left trigger for gas and brake, left stick to lean, A / X for the gears, LB for the clutch, RB to lift a wheel, Y for the camera, Back to restart and Start for the menu.
+
 On a wet road, use half gas (Shift) in corners, or the back slides out.
 
 ## Build it yourself
 
-You need [Node.js](https://nodejs.org).
+You need 64-bit Windows 10 or 11 and [Python](https://www.python.org).
 
-**The new C++ game.** You also need the zig 0.17.1 compiler from ziglang.org in `tools/zig`.
+1. Double-click `setup.bat`, once. It puts the zig compiler, CMake, Ninja and clang-format into `tools/`. Windows itself stays as it is.
+2. Double-click `play.bat`. It builds what changed and starts the game.
 
-- Play: double-click `play.bat`. The first time it builds the game, or run `npm run game` to build it again
-- The program appears as `build/ProjectRide.exe`. It needs Windows 10 or 11 and a DirectX 12 graphics card
+Or by hand, with `tools\python\Scripts` in your `PATH`:
 
-**The older version 0.30**
+```powershell
+cmake --preset release
+cmake --build --preset release
+ctest --preset release
+```
 
-- Play: double-click `start.bat` (or run `npm install`, then `npm start`)
-- Test the physics: `npm test`
-- Make the exe: `npm run exe`. It appears in `release/`
-- After changing a `.cpp` or `.hpp` file: `npm run build`. It needs the zig 0.17.1 compiler from ziglang.org in `tools/zig`. Playing does not need it, and neither does changing numbers in `src/config.js`
+The game appears as `build/ProjectRide.exe`. The tests also need [Node.js](https://nodejs.org) 22 or newer. If you change a shader, the build downloads Microsoft's shader compiler by itself.
+
+Version 0.30, made with JavaScript, is no longer in this folder. It is still under the tag [`v0.30.0`](https://github.com/yousif-mohamed1/Project-Ride/tree/v0.30.0).
 
 ## Files
 
-The new game, in `game/`:
+- `game/play/settings.cpp`: the numbers of every bike. Start here if you want to play with them
+- `game/play/`: the rules of a ride, the controls and the corner signs
+- `game/world/`: the bikes, the highway, the cars, the garage and the cameras
+- `game/render/`: DirectX 12 and the ray tracing
+- `game/ui/`: the menu, the dashboard and the saved options
+- `game/sound/`: the engine sound
+- `native/`: the physics of the bike, the tyres, the road, the traffic and the falls
+- `tests/`: checks the physics against books and measurements, and the rules of the game
 
-- `settings.cpp`: the numbers of every bike
-- `bodies.cpp`, `shapes.cpp`: the shapes of the two bikes, and the tools to build them
-- `motorcycle.cpp`, `dash.cpp`: the moving bike, its rider and the dashboards
-- `graphics.cpp`, `shaders.hlsl`: DirectX 12 and the ray tracing
-- `garage.cpp`, `menu.cpp`: the room behind the start menu, the menu and the loading screen
-- `synth.cpp`: the engine sound
-- `main.cpp`: the window and the game loop
-
-The physics, used by both versions, and the older version:
-
-- `src/config.js`: the numbers to play with (mass, power, gears...)
-- `native/physics.cpp`: C++. Engine, gearbox, brakes, leaning, grip, suspension
-- `native/physics.hpp`: C++. Every value of the bike and what it means
-- `native/tyre.hpp`: C++. How a tyre grips and lets go
-- `native/traffic.cpp`: C++. The other drivers: they follow, brake, change lanes and can be hit
-- `native/crash.cpp`: C++. How the bike and the rider fall, slide and stop
-- `native/road.cpp`: C++. The corners, hills, bumps and puddles
-- `native/wasm.cpp`, `src/native.js`: connect the C++ to the game window
-- `native/check.cpp`: the same physics as a normal Windows program, to prove it does not need the window
-- `src/physics.wasm`: the compiled C++. Never edit it, build it
-- `src/physics.js`, `src/road.js`: pass numbers to the C++
-- `src/garage.js`: the three bikes and their set-ups
-- `src/menu.js`: loading screen, menu and options
-- `src/rain.js`: the rain
-- `src/cars.js`: draws the cars, vans and trucks
-- `src/sparks.js`: sparks from scraping metal
-- `src/input.js`: keyboard and mouse
-- `src/engine.js`: our own engine sound: cylinders, pipes, air box and supercharger
-- `src/synth.js`: mixes the engine with wind, tyres and passing cars
-- `src/recording.js`: plays the recorded engine at any rpm
-- `src/sound.js`, `src/soundWorklet.js`: connect the bike to that sound
-- `src/scene.js`: puts the picture together
-- `src/bike.js`: the bike, suspension and wheels
-- `src/rider.js`: the rider's body
-- `src/cameras.js`: the three views and camera shake
-- `src/motionBlur.js`: blur at speed
-- `src/glare.js`: the glow of bright lamps, and the final picture
-- `src/highway.js`: draws the road and lamps
-- `src/corners.js`, `src/signs.js`: find the tight corners, and draw their speed signs and arrow boards
-- `electron/main.js`: the desktop window
-- `src/dashboard.js`: speed, gear, rpm, records
-- `src/main.js`: the game loop
+More: [how the parts fit](docs/architecture.md), [when something goes wrong](docs/troubleshooting.md), [making a release](docs/releasing.md).
 
 ## Engine sound
-`src/engine.js` calculates the engine sound. The menu can also play a recording of a real engine, if you put
-your own `sounds/engine.wav` and `sounds/engine.json` in the folder. No recording is included here.
+
+`game/sound/synth.cpp` calculates the engine sound. The menu can also play a recording of a real engine, if you put your own `sounds/engine.wav` and `sounds/engine.json` in a folder next to the game. No recording is included here.
 
 ## Plan
 1. [x] Straight-line speed

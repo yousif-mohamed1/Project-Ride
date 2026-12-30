@@ -2,8 +2,8 @@
 // like it: same gear, same speed, same keys.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bikeConfig } from '../src/config.js';
-import { createBike, stepBike, shift } from '../src/physics.js';
+import { bikeConfig } from './bridge/bikes.js';
+import { createBike, stepBike, shift } from './bridge/physics.js';
 
 const DT = 1 / 240;
 const cfg = { ...bikeConfig, railDistance: 1e9 };
