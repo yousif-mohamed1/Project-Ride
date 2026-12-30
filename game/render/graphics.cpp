@@ -73,6 +73,16 @@ static_assert(offsetof(FrameNumbers, eye) == 192 && offsetof(FrameNumbers, fog) 
               offsetof(FrameNumbers, lamps) == 320 && sizeof(FrameNumbers) == 320 + 48 * sizeof(Lamp));
 enum { SEEN = 1, SHINING = 2, CASTS = 4 };  // SHINING: gives light, so it does not cast a shadow. CASTS: it does
 
+// What the steps of one picture hand on to each other. The addresses are in the memory of the card.
+struct Graphics::Frame {
+  UINT64 numbers, copies, looks, moving, flats, things = 0, spots = 0, bandCorners = 0;
+  unsigned still;  // a copy that does not move, for strips and lines
+  bool trace;
+  UINT spotCount = 0;
+  std::vector<D3D12_RAYTRACING_GEOMETRY_DESC> bands;
+};
+static const auto RENDER = D3D12_RESOURCE_STATE_RENDER_TARGET, READ = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+
 template <class T>
 static void drop(T*& thing) {
   if (thing) thing->Release();
@@ -97,6 +107,7 @@ struct Graphics::Card {
                  *full = nullptr, *glare[GLARE_SIZES] = {};
   ID3D12Resource *room[FRAMES] = {}, *shapes = nullptr, *corners = nullptr, *pictures[MOST_PICTURES] = {};
   char* roomAt[FRAMES] = {};
+  UINT64 used = 0;  // bytes of the room of this frame
   ID3D12QueryHeap* clock = nullptr;
   ID3D12Resource* times = nullptr;
   ID3D12RootSignature* root = nullptr;
@@ -262,6 +273,45 @@ struct Graphics::Card {
     D3D12_RESOURCE_BARRIER barrier = {};
     barrier.Transition = {what, D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES, from, to};
     list->ResourceBarrier(1, &barrier);
+  }
+
+  // Puts something new into the memory of this frame, and says where the card finds it.
+  UINT64 put(const void* data, size_t size) {
+    used = (used + 255) & ~UINT64(255);
+    const UINT64 at = used;
+    if (at + size > ROOM) return UINT64(0);
+    if (size) memcpy(roomAt[frame] + at, data, size);
+    used += size;
+    return room[frame]->GetGPUVirtualAddress() + at;
+  }
+  // Draw in shaders.hlsl.
+  void constants(unsigned firstCopy, unsigned look, float x = 0, float y = 0, float z = 0) {
+    struct {
+      unsigned a, b;
+      float n[4];
+    } values = {firstCopy, look, {x, y, z, 0}};
+    static_assert(sizeof values == 6 * 4);
+    list->SetGraphicsRoot32BitConstants(0, 6, &values, 0);
+  }
+  void size(int w, int h) {
+    const D3D12_VIEWPORT view = {0, 0, float(w), float(h), 0, 1};
+    const D3D12_RECT rect = {0, 0, w, h};
+    list->RSSetViewports(1, &view);
+    list->RSSetScissorRects(1, &rect);
+  }
+  // One triangle over the whole picture.
+  void cover(ID3D12PipelineState* pipeline) {
+    list->SetPipelineState(pipeline);
+    list->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    list->DrawInstanced(3, 1, 0, 0);
+  }
+  // Four samples for each pixel become one.
+  void smooth(ID3D12Resource* from, ID3D12Resource* to) {
+    change(from, RENDER, D3D12_RESOURCE_STATE_RESOLVE_SOURCE);
+    change(to, READ, D3D12_RESOURCE_STATE_RESOLVE_DEST);
+    list->ResolveSubresource(to, 0, from, 0, WIDE);
+    change(to, D3D12_RESOURCE_STATE_RESOLVE_DEST, READ);
+    change(from, D3D12_RESOURCE_STATE_RESOLVE_SOURCE, RENDER);
   }
 
   void freeScreen() {
@@ -684,19 +734,49 @@ void Graphics::paint(const Scenery& s, std::vector<unsigned char>* save) {
     c.times->Unmap(0, nullptr);
   }
 
-  // Everything that is new this frame goes into one block of memory.
-  UINT64 used = 0;
-  const auto put = [&](const void* data, size_t size) {
-    used = (used + 255) & ~UINT64(255);
-    const UINT64 at = used;
-    if (at + size > ROOM) return UINT64(0);
-    if (size) memcpy(c.roomAt[c.frame] + at, data, size);
-    used += size;
-    return c.room[c.frame]->GetGPUVirtualAddress() + at;
-  };
-  const unsigned still = unsigned(copies.size());  // a copy that does not move, for strips and lines
-  copies.push_back(Copy{});
-  // Camera -> screen, for a picture where z grows from 0 (near) to 1 (far).
+  Frame f = handOver(s);
+  if (f.trace) handOverForRays(f);
+  begin(f);
+  paintWorld(f);
+  paintBike(f);
+  paintGlare();
+  const int screen = int(c.swap->GetCurrentBackBufferIndex());
+  paintScreen(f, screen);
+
+  ID3D12Resource* copied = nullptr;
+  const UINT row = (UINT(width) * 4 + 255) & ~255u;
+  if (save) {
+    copied = c.buffer(UINT64(row) * UINT64(height), D3D12_HEAP_TYPE_READBACK);
+    if (!copied) return;
+    c.change(c.back[screen], RENDER, D3D12_RESOURCE_STATE_COPY_SOURCE);
+    D3D12_TEXTURE_COPY_LOCATION from = {}, into = {};
+    from.pResource = c.back[screen];
+    from.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+    into.pResource = copied;
+    into.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
+    into.PlacedFootprint.Footprint = {SCREEN, UINT(width), UINT(height), 1, row};
+    c.list->CopyTextureRegion(&into, 0, 0, 0, &from, nullptr);
+    c.change(c.back[screen], D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12_RESOURCE_STATE_PRESENT);
+  } else
+    c.change(c.back[screen], RENDER, D3D12_RESOURCE_STATE_PRESENT);
+  c.list->EndQuery(c.clock, D3D12_QUERY_TYPE_TIMESTAMP, UINT(2 * c.frame + 1));
+  c.list->ResolveQueryData(c.clock, D3D12_QUERY_TYPE_TIMESTAMP, UINT(2 * c.frame), 2, c.times,
+                           UINT64(2 * c.frame) * sizeof(UINT64));
+  c.send();
+  c.frameSent[c.frame] = c.sent;
+  if (save) {
+    c.wait(c.sent);
+    const auto* pixels = static_cast<const unsigned char*>(c.map(copied));
+    if (!pixels) return;
+    save->resize(size_t(width * height * 4));
+    for (int y = 0; y < height; y++) memcpy(save->data() + y * width * 4, pixels + size_t(y) * row, size_t(width * 4));
+    copied->Unmap(0, nullptr);
+    drop(copied);
+  }
+  c.failed(c.swap->Present(1, 0));
+}
+
+static FrameNumbers numbersFor(const Scenery& s, int width, int height) {
   FrameNumbers f = {};
   const Move& m = s.camera.place;
   const float up = 1 / std::tan(s.camera.angle * 3.14159265f / 360), across = up * float(height) / float(width),
@@ -729,181 +809,180 @@ void Graphics::paint(const Scenery& s, std::vector<unsigned char>* save) {
   f.rain = s.rain;
   f.drops = float(std::fmod(s.time * 1.7, 1.0));
   memcpy(f.lamps, s.lamps, sizeof f.lamps);
-  const UINT64 numbers = put(&f, sizeof f), copyAt = put(copies.data(), copies.size() * sizeof(Copy)),
-               lookAt = put(looks.data(), looks.size() * sizeof(Look));
-  const UINT64 movingAt = put(moving.data(), moving.size() * sizeof(Vertex)),
-               flatAt = put(flats.data(), flats.size() * sizeof(FlatPoint));
+  return f;
+}
 
-  // Everything solid, for the rays: where it is, and where to find its triangles and its look.
+// Everything that is new this frame goes into one block of memory.
+Graphics::Frame Graphics::handOver(const Scenery& s) {
+  Card& c = *card;
+  c.used = 0;
+  Frame f;
+  f.trace = rays && c.work;
+  f.still = unsigned(copies.size());
+  copies.push_back(Copy{});
+  const FrameNumbers numbers = numbersFor(s, width, height);
+  f.numbers = c.put(&numbers, sizeof numbers);
+  f.copies = c.put(copies.data(), copies.size() * sizeof(Copy));
+  f.looks = c.put(looks.data(), looks.size() * sizeof(Look));
+  f.moving = c.put(moving.data(), moving.size() * sizeof(Vertex));
+  f.flats = c.put(flats.data(), flats.size() * sizeof(FlatPoint));
+  return f;
+}
+
+// Everything solid, for the rays: where it is, and where to find its triangles and its look.
+void Graphics::handOverForRays(Frame& f) {
+  Card& c = *card;
   std::vector<Thing> things;
   std::vector<D3D12_RAYTRACING_INSTANCE_DESC> spots;
   std::vector<unsigned> bandCorners;
-  std::vector<D3D12_RAYTRACING_GEOMETRY_DESC> bands;
-  const bool trace = rays && c.work;
-  UINT64 thingAt = 0, spotAt = 0, bandAt = 0;
-  if (trace) {
-    const auto spot = [&](const Copy& copy, UINT64 tree, int mask) {
-      D3D12_RAYTRACING_INSTANCE_DESC d = {};
-      memcpy(d.Transform, copy.x, sizeof d.Transform);
-      d.InstanceID = UINT(things.size()) & 0xFFFFFF;
-      d.InstanceMask = UINT(mask);
-      d.AccelerationStructure = tree;
-      spots.push_back(d);
-    };
-    for (const Part& p : parts) {
-      if (p.blend != Blend::Solid || p.kind) continue;
-      const auto& place = c.places[size_t(p.shape)];
-      for (unsigned i = 0; i < p.count && things.size() < MOST_THINGS - 64; i++) {
-        spot(copies[p.first + i], c.treeAt[size_t(p.shape)],
-             looks[size_t(p.look)].plain  ? SHINING
-             : looks[size_t(p.look)].flat ? SEEN
-                                          : SEEN | CASTS);
-        things.push_back({place.firstCorner, place.firstPoint, unsigned(p.look), p.first + i});
-      }
+  const auto spot = [&](const Copy& copy, UINT64 tree, int mask) {
+    D3D12_RAYTRACING_INSTANCE_DESC d = {};
+    memcpy(d.Transform, copy.x, sizeof d.Transform);
+    d.InstanceID = UINT(things.size()) & 0xFFFFFF;
+    d.InstanceMask = UINT(mask);
+    d.AccelerationStructure = tree;
+    spots.push_back(d);
+  };
+  for (const Part& p : parts) {
+    if (p.blend != Blend::Solid || p.kind) continue;
+    const auto& place = c.places[size_t(p.shape)];
+    for (unsigned i = 0; i < p.count && things.size() < MOST_THINGS - 64; i++) {
+      spot(copies[p.first + i], c.treeAt[size_t(p.shape)],
+           looks[size_t(p.look)].plain  ? SHINING
+           : looks[size_t(p.look)].flat ? SEEN
+                                        : SEEN | CASTS);
+      things.push_back({place.firstCorner, place.firstPoint, unsigned(p.look), p.first + i});
     }
-    spot(copies.back(), c.bandTree->GetGPUVirtualAddress(), SEEN | CASTS);
-    std::vector<unsigned> starts;
-    for (const Part& p : parts) {
-      if (p.blend != Blend::Solid || p.kind != 1 || starts.size() == 16) continue;
-      starts.push_back(unsigned(bandCorners.size()));
-      things.push_back({starts.back(), -1, unsigned(p.look), still});
-      for (unsigned i = p.first; i + 2 < p.first + p.count; i++) {
-        const bool odd = (i - p.first) & 1;  // every second triangle of a band turns the other way
-        bandCorners.insert(bandCorners.end(), {i, i + 1 + odd, i + 2 - odd});
-      }
-    }
-    bandAt = put(bandCorners.data(), bandCorners.size() * sizeof(unsigned));
-    for (size_t i = 0; i < starts.size(); i++) {
-      const size_t end = i + 1 < starts.size() ? starts[i + 1] : bandCorners.size();
-      bands.push_back(
-          c.triangles(movingAt, UINT(moving.size()), bandAt + starts[i] * sizeof(unsigned), UINT(end - starts[i])));
-    }
-    thingAt = put(things.data(), things.size() * sizeof(Thing));
-    spotAt = put(spots.data(), spots.size() * sizeof(D3D12_RAYTRACING_INSTANCE_DESC));
   }
+  spot(copies.back(), c.bandTree->GetGPUVirtualAddress(), SEEN | CASTS);
+  std::vector<unsigned> starts;
+  for (const Part& p : parts) {
+    if (p.blend != Blend::Solid || p.kind != 1 || starts.size() == 16) continue;
+    starts.push_back(unsigned(bandCorners.size()));
+    things.push_back({starts.back(), -1, unsigned(p.look), f.still});
+    for (unsigned i = p.first; i + 2 < p.first + p.count; i++) {
+      const bool odd = (i - p.first) & 1;  // every second triangle of a band turns the other way
+      bandCorners.insert(bandCorners.end(), {i, i + 1 + odd, i + 2 - odd});
+    }
+  }
+  f.bandCorners = c.put(bandCorners.data(), bandCorners.size() * sizeof(unsigned));
+  for (size_t i = 0; i < starts.size(); i++) {
+    const size_t end = i + 1 < starts.size() ? starts[i + 1] : bandCorners.size();
+    f.bands.push_back(c.triangles(f.moving, UINT(moving.size()), f.bandCorners + starts[i] * sizeof(unsigned),
+                                  UINT(end - starts[i])));
+  }
+  f.things = c.put(things.data(), things.size() * sizeof(Thing));
+  f.spots = c.put(spots.data(), spots.size() * sizeof(D3D12_RAYTRACING_INSTANCE_DESC));
+  f.spotCount = UINT(spots.size());
+}
 
-  auto* list = c.list;
+// Starts the list of work for the card, and tells it where everything is.
+void Graphics::begin(const Frame& f) {
+  Card& c = *card;
   c.memory[c.frame]->Reset();
-  list->Reset(c.memory[c.frame], nullptr);
-  list->EndQuery(c.clock, D3D12_QUERY_TYPE_TIMESTAMP, UINT(2 * c.frame));
-  list->SetDescriptorHeaps(1, &c.heap);
-  list->SetGraphicsRootSignature(c.root);
+  c.list->Reset(c.memory[c.frame], nullptr);
+  c.list->EndQuery(c.clock, D3D12_QUERY_TYPE_TIMESTAMP, UINT(2 * c.frame));
+  c.list->SetDescriptorHeaps(1, &c.heap);
+  c.list->SetGraphicsRootSignature(c.root);
   auto table = c.heap->GetGPUDescriptorHandleForHeapStart();
-  list->SetGraphicsRootConstantBufferView(1, numbers);
-  list->SetGraphicsRootShaderResourceView(2, copyAt);
-  list->SetGraphicsRootShaderResourceView(3, lookAt);
-  list->SetGraphicsRootDescriptorTable(4, table);
+  c.list->SetGraphicsRootConstantBufferView(1, f.numbers);
+  c.list->SetGraphicsRootShaderResourceView(2, f.copies);
+  c.list->SetGraphicsRootShaderResourceView(3, f.looks);
+  c.list->SetGraphicsRootDescriptorTable(4, table);
   table.ptr += UINT64(DEPTH_PICTURE) * c.heapStep;
-  list->SetGraphicsRootDescriptorTable(5, table);
+  c.list->SetGraphicsRootDescriptorTable(5, table);
 
-  if (trace) {
-    c.growTree(Card::shapeTree(bands.data(), UINT(bands.size()), false), c.bandTree->GetGPUVirtualAddress());
-    c.growTree(Card::copyTree(spotAt, UINT(spots.size())), c.worldTree->GetGPUVirtualAddress());
-    const UINT64 places[] = {c.worldTree->GetGPUVirtualAddress(), thingAt,  c.shapes->GetGPUVirtualAddress(),
-                             c.corners->GetGPUVirtualAddress(),   movingAt, bandAt};
-    for (UINT i = 0; i < 6; i++) list->SetGraphicsRootShaderResourceView(6 + i, places[i]);
+  if (f.trace) {
+    c.growTree(Card::shapeTree(f.bands.data(), UINT(f.bands.size()), false), c.bandTree->GetGPUVirtualAddress());
+    c.growTree(Card::copyTree(f.spots, f.spotCount), c.worldTree->GetGPUVirtualAddress());
+    const UINT64 places[] = {c.worldTree->GetGPUVirtualAddress(), f.things, c.shapes->GetGPUVirtualAddress(),
+                             c.corners->GetGPUVirtualAddress(),   f.moving, f.bandCorners};
+    for (UINT i = 0; i < 6; i++) c.list->SetGraphicsRootShaderResourceView(6 + i, places[i]);
   }
-
-  const auto constants = [&](unsigned firstCopy, unsigned look, float x = 0, float y = 0, float z = 0) {
-    struct {
-      unsigned a, b;
-      float n[4];
-    } values = {firstCopy, look, {x, y, z, 0}};
-    static_assert(sizeof values == 6 * 4);  // Draw in shaders.hlsl
-    list->SetGraphicsRoot32BitConstants(0, 6, &values, 0);
-  };
-  const auto size = [&](int w, int h) {
-    const D3D12_VIEWPORT view = {0, 0, float(w), float(h), 0, 1};
-    const D3D12_RECT rect = {0, 0, w, h};
-    list->RSSetViewports(1, &view);
-    list->RSSetScissorRects(1, &rect);
-  };
-  const auto full = [&](ID3D12PipelineState* pipeline) {
-    list->SetPipelineState(pipeline);
-    list->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-    list->DrawInstanced(3, 1, 0, 0);
-  };
-  const auto depth = c.depthHeap->GetCPUDescriptorHandleForHeapStart();
-  const D3D12_VERTEX_BUFFER_VIEW fixed = {c.shapes ? c.shapes->GetGPUVirtualAddress() : 0,
-                                          UINT(c.allPoints.size() * sizeof(Vertex)), sizeof(Vertex)};
-  const D3D12_VERTEX_BUFFER_VIEW fresh = {movingAt, UINT(moving.size() * sizeof(Vertex)), sizeof(Vertex)};
   const D3D12_INDEX_BUFFER_VIEW cornerView = {c.corners ? c.corners->GetGPUVirtualAddress() : 0,
                                               UINT(c.allCorners.size() * sizeof(unsigned)), DXGI_FORMAT_R32_UINT};
-  if (c.corners) list->IASetIndexBuffer(&cornerView);
-  const auto drawLayer = [&](Layer layer, bool solid, bool onlyDepth = false) {
-    for (const Part& p : parts) {
-      if (p.layer != layer || (p.blend == Blend::Solid) != solid) continue;
-      if (onlyDepth && p.kind == 2) continue;
-      list->SetPipelineState(onlyDepth                          ? c.deep
-                             : p.kind == 2                      ? c.line[int(p.blend)]
-                             : trace && p.blend != Blend::Added ? c.traced[int(p.blend)]
-                                                                : c.shape[int(p.blend)]);
-      constants(p.kind ? still : p.first, unsigned(p.look));
-      list->IASetVertexBuffers(0, 1, p.kind ? &fresh : &fixed);
-      list->IASetPrimitiveTopology(p.kind == 0   ? D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST
+  if (c.corners) c.list->IASetIndexBuffer(&cornerView);
+}
+
+// onlyDepth: not what it looks like, only what is in front.
+void Graphics::drawLayer(const Frame& f, Layer layer, bool solid, bool onlyDepth) {
+  Card& c = *card;
+  const D3D12_VERTEX_BUFFER_VIEW fixed = {c.shapes ? c.shapes->GetGPUVirtualAddress() : 0,
+                                          UINT(c.allPoints.size() * sizeof(Vertex)), sizeof(Vertex)};
+  const D3D12_VERTEX_BUFFER_VIEW fresh = {f.moving, UINT(moving.size() * sizeof(Vertex)), sizeof(Vertex)};
+  for (const Part& p : parts) {
+    if (p.layer != layer || (p.blend == Blend::Solid) != solid) continue;
+    if (onlyDepth && p.kind == 2) continue;
+    c.list->SetPipelineState(onlyDepth                            ? c.deep
+                             : p.kind == 2                        ? c.line[int(p.blend)]
+                             : f.trace && p.blend != Blend::Added ? c.traced[int(p.blend)]
+                                                                  : c.shape[int(p.blend)]);
+    c.constants(p.kind ? f.still : p.first, unsigned(p.look));
+    c.list->IASetVertexBuffers(0, 1, p.kind ? &fresh : &fixed);
+    c.list->IASetPrimitiveTopology(p.kind == 0   ? D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST
                                    : p.kind == 1 ? D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP
                                                  : D3D_PRIMITIVE_TOPOLOGY_LINELIST);
-      if (p.kind) {
-        list->DrawInstanced(p.count, 1, p.first, 0);
-        continue;
-      }
-      const auto& place = c.places[size_t(p.shape)];
-      list->DrawIndexedInstanced(place.corners, p.count, place.firstCorner, place.firstPoint, 0);
+    if (p.kind) {
+      c.list->DrawInstanced(p.count, 1, p.first, 0);
+      continue;
     }
-  };
-  const auto RENDER = D3D12_RESOURCE_STATE_RENDER_TARGET, READ = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
-  // Four samples for each pixel become one.
-  const auto smooth = [&](ID3D12Resource* from, ID3D12Resource* to) {
-    c.change(from, RENDER, D3D12_RESOURCE_STATE_RESOLVE_SOURCE);
-    c.change(to, READ, D3D12_RESOURCE_STATE_RESOLVE_DEST);
-    list->ResolveSubresource(to, 0, from, 0, WIDE);
-    c.change(to, D3D12_RESOURCE_STATE_RESOLVE_DEST, READ);
-    c.change(from, D3D12_RESOURCE_STATE_RESOLVE_SOURCE, RENDER);
-  };
+    const auto& place = c.places[size_t(p.shape)];
+    c.list->DrawIndexedInstanced(place.corners, p.count, place.firstCorner, place.firstPoint, 0);
+  }
+}
 
-  // 1. The world.
-  size(width, height);
-  auto target = c.target(WORLD_TARGET);
+void Graphics::paintWorld(const Frame& f) {
+  Card& c = *card;
+  const auto depth = c.depthHeap->GetCPUDescriptorHandleForHeapStart();
+  c.size(width, height);
+  const auto target = c.target(WORLD_TARGET);
   const float black[] = {0, 0, 0, 1};
-  list->OMSetRenderTargets(1, &target, FALSE, &depth);
-  list->ClearRenderTargetView(target, black, 0, nullptr);
-  list->ClearDepthStencilView(depth, D3D12_CLEAR_FLAG_DEPTH, 1, 0, 0, nullptr);
+  c.list->OMSetRenderTargets(1, &target, FALSE, &depth);
+  c.list->ClearRenderTargetView(target, black, 0, nullptr);
+  c.list->ClearDepthStencilView(depth, D3D12_CLEAR_FLAG_DEPTH, 1, 0, 0, nullptr);
   // Rays cost a lot, so first find out what is in front, and then trace only for that.
-  if (trace) {
-    list->OMSetRenderTargets(0, nullptr, FALSE, &depth);
-    drawLayer(Layer::World, true, true);
-    list->OMSetRenderTargets(1, &target, FALSE, &depth);
+  if (f.trace) {
+    c.list->OMSetRenderTargets(0, nullptr, FALSE, &depth);
+    drawLayer(f, Layer::World, true, true);
+    c.list->OMSetRenderTargets(1, &target, FALSE, &depth);
   }
-  drawLayer(Layer::World, true);
-  constants(0, 0);
-  full(trace ? c.cloudy : c.sky);
-  drawLayer(Layer::World, false);
-  smooth(c.world, c.worldPicture);
+  drawLayer(f, Layer::World, true);
+  c.constants(0, 0);
+  c.cover(f.trace ? c.cloudy : c.sky);
+  drawLayer(f, Layer::World, false);
+  c.smooth(c.world, c.worldPicture);
+}
 
-  // 2. The world smeared by the speed, and the bike over it.
+// The world smeared by the speed, and the bike over it.
+void Graphics::paintBike(const Frame& f) {
+  Card& c = *card;
+  const auto depth = c.depthHeap->GetCPUDescriptorHandleForHeapStart();
   c.change(c.depth, D3D12_RESOURCE_STATE_DEPTH_WRITE, READ);
-  target = c.target(BIKE_TARGET);
-  list->OMSetRenderTargets(1, &target, FALSE, nullptr);
-  constants(0, WORLD_PICTURE);
-  full(c.blur);
+  const auto target = c.target(BIKE_TARGET);
+  c.list->OMSetRenderTargets(1, &target, FALSE, nullptr);
+  c.constants(0, WORLD_PICTURE);
+  c.cover(c.blur);
   c.change(c.depth, READ, D3D12_RESOURCE_STATE_DEPTH_WRITE);
-  list->OMSetRenderTargets(1, &target, FALSE, &depth);
-  list->ClearDepthStencilView(depth, D3D12_CLEAR_FLAG_DEPTH, 1, 0, 0, nullptr);
-  if (trace) {
-    list->OMSetRenderTargets(0, nullptr, FALSE, &depth);
-    drawLayer(Layer::Bike, true, true);
-    list->OMSetRenderTargets(1, &target, FALSE, &depth);
+  c.list->OMSetRenderTargets(1, &target, FALSE, &depth);
+  c.list->ClearDepthStencilView(depth, D3D12_CLEAR_FLAG_DEPTH, 1, 0, 0, nullptr);
+  if (f.trace) {
+    c.list->OMSetRenderTargets(0, nullptr, FALSE, &depth);
+    drawLayer(f, Layer::Bike, true, true);
+    c.list->OMSetRenderTargets(1, &target, FALSE, &depth);
   }
-  drawLayer(Layer::Bike, true);
-  drawLayer(Layer::Bike, false);
-  smooth(c.bike, c.full);
+  drawLayer(f, Layer::Bike, true);
+  drawLayer(f, Layer::Bike, false);
+  c.smooth(c.bike, c.full);
+}
 
-  // 3. Glare: smaller and smaller, then added up again.
+// Smaller and smaller, then added up again.
+void Graphics::paintGlare() {
+  Card& c = *card;
   const auto to = [&](int i) {
-    target = c.target(GLARE_TARGET + i);
+    const auto target = c.target(GLARE_TARGET + i);
     c.change(c.glare[i], READ, RENDER);
-    list->OMSetRenderTargets(1, &target, FALSE, nullptr);
-    size(std::max(1, width >> (i + 1)), std::max(1, height >> (i + 1)));
+    c.list->OMSetRenderTargets(1, &target, FALSE, nullptr);
+    c.size(std::max(1, width >> (i + 1)), std::max(1, height >> (i + 1)));
   };
   const auto pixel = [&](int i) {
     return std::pair{1 / float(std::max(1, width >> i)), 1 / float(std::max(1, height >> i))};
@@ -911,64 +990,34 @@ void Graphics::paint(const Scenery& s, std::vector<unsigned char>* save) {
   for (int i = 0; i < GLARE_SIZES; i++) {
     to(i);
     const auto [x, y] = pixel(i);
-    constants(0, i ? unsigned(GLARE_PICTURE + i - 1) : unsigned(FULL_PICTURE), x, y, i ? 0 : 1);
-    full(c.shrink);
+    c.constants(0, i ? unsigned(GLARE_PICTURE + i - 1) : unsigned(FULL_PICTURE), x, y, i ? 0 : 1);
+    c.cover(c.shrink);
     c.change(c.glare[i], RENDER, READ);
   }
   for (int i = GLARE_SIZES - 1; i > 0; i--) {
     to(i - 1);
     const auto [x, y] = pixel(i + 1);
-    constants(0, unsigned(GLARE_PICTURE + i), x, y);
-    full(c.grow);
+    c.constants(0, unsigned(GLARE_PICTURE + i), x, y);
+    c.cover(c.grow);
     c.change(c.glare[i - 1], RENDER, READ);
   }
+}
 
-  // 4. The finished picture, and the dashboard or the menu over it.
-  const int screen = int(c.swap->GetCurrentBackBufferIndex());
+// The finished picture, and the dashboard or the menu over it.
+void Graphics::paintScreen(const Frame& f, int screen) {
+  Card& c = *card;
   c.change(c.back[screen], D3D12_RESOURCE_STATE_PRESENT, RENDER);
-  target = c.target(screen);
-  list->OMSetRenderTargets(1, &target, FALSE, nullptr);
-  size(width, height);
-  constants(GLARE_PICTURE, FULL_PICTURE);
-  full(c.finish);
+  const auto target = c.target(screen);
+  c.list->OMSetRenderTargets(1, &target, FALSE, nullptr);
+  c.size(width, height);
+  c.constants(GLARE_PICTURE, FULL_PICTURE);
+  c.cover(c.finish);
   if (!flats.empty()) {
-    const D3D12_VERTEX_BUFFER_VIEW view = {flatAt, UINT(flats.size() * sizeof(FlatPoint)), sizeof(FlatPoint)};
-    constants(0, unsigned(letters));
-    list->SetPipelineState(c.flat);
-    list->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-    list->IASetVertexBuffers(0, 1, &view);
-    list->DrawInstanced(UINT(flats.size()), 1, 0, 0);
+    const D3D12_VERTEX_BUFFER_VIEW view = {f.flats, UINT(flats.size() * sizeof(FlatPoint)), sizeof(FlatPoint)};
+    c.constants(0, unsigned(letters));
+    c.list->SetPipelineState(c.flat);
+    c.list->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    c.list->IASetVertexBuffers(0, 1, &view);
+    c.list->DrawInstanced(UINT(flats.size()), 1, 0, 0);
   }
-
-  ID3D12Resource* copied = nullptr;
-  const UINT row = (UINT(width) * 4 + 255) & ~255u;
-  if (save) {
-    copied = c.buffer(UINT64(row) * UINT64(height), D3D12_HEAP_TYPE_READBACK);
-    if (!copied) return;
-    c.change(c.back[screen], RENDER, D3D12_RESOURCE_STATE_COPY_SOURCE);
-    D3D12_TEXTURE_COPY_LOCATION from = {}, into = {};
-    from.pResource = c.back[screen];
-    from.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
-    into.pResource = copied;
-    into.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
-    into.PlacedFootprint.Footprint = {SCREEN, UINT(width), UINT(height), 1, row};
-    list->CopyTextureRegion(&into, 0, 0, 0, &from, nullptr);
-    c.change(c.back[screen], D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12_RESOURCE_STATE_PRESENT);
-  } else
-    c.change(c.back[screen], RENDER, D3D12_RESOURCE_STATE_PRESENT);
-  list->EndQuery(c.clock, D3D12_QUERY_TYPE_TIMESTAMP, UINT(2 * c.frame + 1));
-  list->ResolveQueryData(c.clock, D3D12_QUERY_TYPE_TIMESTAMP, UINT(2 * c.frame), 2, c.times,
-                         UINT64(2 * c.frame) * sizeof(UINT64));
-  c.send();
-  c.frameSent[c.frame] = c.sent;
-  if (save) {
-    c.wait(c.sent);
-    const auto* pixels = static_cast<const unsigned char*>(c.map(copied));
-    if (!pixels) return;
-    save->resize(size_t(width * height * 4));
-    for (int y = 0; y < height; y++) memcpy(save->data() + y * width * 4, pixels + size_t(y) * row, size_t(width * 4));
-    copied->Unmap(0, nullptr);
-    drop(copied);
-  }
-  c.failed(c.swap->Present(1, 0));
 }

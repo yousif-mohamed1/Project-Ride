@@ -132,6 +132,16 @@ class Graphics {
   };
   void growTrees();
   void paint(const Scenery& scenery, std::vector<unsigned char>* save);
+  // The steps of one picture, in this order.
+  struct Frame;
+  Frame handOver(const Scenery& scenery);
+  void handOverForRays(Frame& frame);
+  void begin(const Frame& frame);
+  void paintWorld(const Frame& frame);
+  void paintBike(const Frame& frame);
+  void paintGlare();
+  void paintScreen(const Frame& frame, int screen);
+  void drawLayer(const Frame& frame, Layer layer, bool solid, bool onlyDepth = false);
   std::vector<Part> parts;
   std::vector<Copy> copies;
   std::vector<Vertex> moving;  // points that are new every frame
