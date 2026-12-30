@@ -355,7 +355,7 @@ int main() {
     if (!test)
       MessageBoxW(it.window, L"This game needs Windows 10 or newer and a graphics card with DirectX 12.",
                   L"Project Ride", MB_ICONERROR);
-    return 1;
+    return 3;  // the tests know this number
   }
   game = &it;
   it.build();

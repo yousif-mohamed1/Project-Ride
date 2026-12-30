@@ -24,7 +24,7 @@ const picture = async (...options) => {
   assert.equal(code, 0);
   return read();
 };
-const skip = (await run()).code !== 0 && 'no graphics card with DirectX 12';
+const skip = (await run()).code === 3 && 'no graphics card with DirectX 12';
 
 // The game spends most of its time loading, so a few run side by side.
 test('drawing', { skip, concurrency: 3 }, async (t) => {
