@@ -128,6 +128,14 @@ static void sliding() {
         cfg.tractionSlip = 1;
         cfg.slideControl = 0;
         CHECK(gas(cfg, ignored) == LOW_SIDE);
+        // Slide control lets the back of the S 1000 RR step out less than traction control alone.
+        if (b == 4 && wet) {
+          Config alone = bikeOn(b, wet);
+          alone.slideControl = 0;
+          double further = 0;
+          gas(alone, further);
+          CHECK(degrees < 0.7 * further);
+        }
       }
 }
 
