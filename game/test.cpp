@@ -1,5 +1,5 @@
 // Rides by itself without showing a window, and writes pictures, so we can check the game.
-// Use: ProjectRide.exe picture.png name=number ...   for example: distance=500 speed=60 camera=1 wet=1
+// Use: ProjectRide.exe --picture picture.png name=number ...   for example: distance=500 speed=60 camera=1 wet=1
 // away=1: another window comes to the front, which pauses the ride.
 // frames=600 also measures how long each picture takes.
 #include "game.hpp"
@@ -7,11 +7,11 @@
 #include <chrono>
 #include <cstdio>
 
-int testRide(Game& game, int count, wchar_t** words) {
+int testRide(Game& game, const wchar_t* picture, int count, wchar_t** words) {
   // number("speed", 50): what stands after speed= on the command line, or 50.
   const auto number = [&](const wchar_t* name, double usual) {
     const std::wstring start = std::wstring(name) + L"=";
-    for (int i = 2; i < count; i++)
+    for (int i = 3; i < count; i++)
       if (!std::wstring(words[i]).compare(0, start.size(), start)) return _wtof(words[i] + start.size());
     return usual;
   };
@@ -105,7 +105,7 @@ int testRide(Game& game, int count, wchar_t** words) {
     game.graphics.show({}, &pixels);
   } else
     game.picture(1, 1.0f / 60, &pixels);
-  const bool good = savePicture(words[1], game.graphics.width, game.graphics.height, pixels);
+  const bool good = savePicture(picture, game.graphics.width, game.graphics.height, pixels);
 
   if (const int frames = int(number(L"frames", 0)); frames > 0) {
     float card = 0;
@@ -119,7 +119,7 @@ int testRide(Game& game, int count, wchar_t** words) {
       card += game.graphics.graphicsTime;
     }
     const double all = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
-    if (FILE* file = _wfopen((std::wstring(words[1]) + L".txt").c_str(), L"w")) {
+    if (FILE* file = _wfopen((std::wstring(picture) + L".txt").c_str(), L"w")) {
       fprintf(file, "%d x %d: %.2f ms a picture, graphics card %.2f ms, physics %.3f ms\n", game.graphics.width,
               game.graphics.height, all / frames * 1000, card / float(frames), steps / frames * 1000);
       fclose(file);

@@ -56,4 +56,4 @@ struct Game {
   void holdMouse(bool value);
   void fullScreen();
 };
-int testRide(Game& game, int count, wchar_t** words);  // test.cpp
+int testRide(Game& game, const wchar_t* picture, int count, wchar_t** words);  // test.cpp

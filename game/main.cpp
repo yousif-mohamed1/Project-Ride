@@ -1,4 +1,5 @@
 // The window and the game loop: keys -> physics -> picture and sound.
+#include "arguments.hpp"
 #include "game.hpp"
 
 #include <shellapi.h>
@@ -437,7 +438,8 @@ static LRESULT CALLBACK onMessage(HWND window, UINT message, WPARAM w, LPARAM l)
 int main() {
   int count = 0;
   wchar_t** words = CommandLineToArgvW(GetCommandLineW(), &count);
-  const bool test = count > 1;
+  const wchar_t* picture = pictureFile(count, words);
+  const bool test = picture != nullptr;
   SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
   static Game it;
   it.hidden = test;
@@ -472,7 +474,7 @@ int main() {
   }
   game = &it;
   it.build();
-  if (test) return testRide(it, count, words);
+  if (test) return testRide(it, picture, count, words);
 
   RAWINPUTDEVICE mouse = {1, 2, 0, it.window};  // the mouse itself, without the speed set in Windows
   RegisterRawInputDevices(&mouse, 1, sizeof mouse);
