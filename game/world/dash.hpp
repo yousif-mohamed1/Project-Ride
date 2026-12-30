@@ -4,7 +4,10 @@
 
 #include "render/graphics.hpp"
 
-struct DashValues { float rpm = 0, redline = 14500, speed = 0, lean = 0, throttle = 0; int gear = 1; };      // km/h, degrees
+struct DashValues {
+  float rpm = 0, redline = 14500, speed = 0, lean = 0, throttle = 0;
+  int gear = 1;
+};  // km/h, degrees
 
 class Dash {
  public:

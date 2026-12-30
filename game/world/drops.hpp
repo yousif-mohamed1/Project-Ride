@@ -15,7 +15,10 @@ class Drops {
   void drawSparks(Graphics& g, float vx, float vz, float dt);
 
  private:
-  struct Spark { float left = 0; Vec at, speed; };
+  struct Spark {
+    float left = 0;
+    Vec at, speed;
+  };
   std::vector<Vec> rain;
   std::vector<Spark> sparks;
   size_t next = 0;

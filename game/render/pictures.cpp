@@ -33,7 +33,10 @@ static Picture paint(int width, int height, const std::function<void(Gdiplus::Gr
     const auto* row = static_cast<const unsigned char*>(data.Scan0) + y * data.Stride;
     for (int x = 0; x < width; x++) {
       auto* p = &result.pixels[size_t(4 * (y * width + x))];
-      p[0] = row[4 * x + 2]; p[1] = row[4 * x + 1]; p[2] = row[4 * x]; p[3] = 255;
+      p[0] = row[4 * x + 2];
+      p[1] = row[4 * x + 1];
+      p[2] = row[4 * x];
+      p[3] = 255;
     }
   }
   bitmap.UnlockBits(&data);
@@ -45,7 +48,10 @@ static const Color YELLOW(255, 0xff, 0xc6, 0x1a), BLACK(255, 16, 16, 16);
 Picture arrowPicture(int side) {
   return paint(128, 128, [&](Gdiplus::Graphics& g) {
     g.Clear(YELLOW);
-    if (side < 0) { g.TranslateTransform(128, 0); g.ScaleTransform(-1, 1); }
+    if (side < 0) {
+      g.TranslateTransform(128, 0);
+      g.ScaleTransform(-1, 1);
+    }
     const PointF points[] = {{22, 10}, {62, 10}, {106, 64}, {62, 118}, {22, 118}, {66, 64}};
     SolidBrush black(BLACK);
     g.FillPolygon(&black, points, 6);
@@ -69,7 +75,10 @@ Picture speedPicture(int side, int kmh) {
     };
     write(std::to_wstring(kmh), 112, 292);
     write(L"km/h", 30, 325);
-    if (side < 0) { g.TranslateTransform(256, 0); g.ScaleTransform(-1, 1); }
+    if (side < 0) {
+      g.TranslateTransform(256, 0);
+      g.ScaleTransform(-1, 1);
+    }
     // An arrow that goes up and then bends to the right.
     GraphicsPath path;
     path.AddBezier(PointF(84, 190), PointF(84, 118), PointF(109.3f, 82), PointF(160, 82));
@@ -85,36 +94,47 @@ Picture treadPicture(bool slick, float smear) {
     g.Clear(Color(255, 37, 37, 39));
     // The middle and the edges wear differently.
     SolidBrush middle(Color(255, 43, 43, 45)), edge(Color(255, 31, 31, 33));
-    g.FillRectangle(&middle, 88, 0, 80, SIZE); g.FillRectangle(&edge, 0, 0, 26, SIZE); g.FillRectangle(&edge, SIZE - 26, 0, 26, SIZE);
+    g.FillRectangle(&middle, 88, 0, 80, SIZE);
+    g.FillRectangle(&edge, 0, 0, 26, SIZE);
+    g.FillRectangle(&edge, SIZE - 26, 0, 26, SIZE);
     SolidBrush hole(Color(255, 12, 12, 13));
-    if (slick) {                                         // a slick has only small holes that show the wear
+    if (slick) {  // a slick has only small holes that show the wear
       for (const int x : {70, 104, 152, 186}) g.FillEllipse(&hole, x - 3, 100 + (x * 37) % 90, 6, 6);
       return;
     }
     // Slanted grooves, the same on both sides, that move the water outwards.
     Pen wide(Color(255, 9, 9, 10), 9), thin(Color(255, 12, 12, 13), 5);
-    wide.SetStartCap(LineCapRound); wide.SetEndCap(LineCapRound); thin.SetStartCap(LineCapRound); thin.SetEndCap(LineCapRound);
-    for (const int side : {-1, 1}) for (const int lap : {-SIZE, 0, SIZE}) {
-      const auto at = [&](float x, float y) { return PointF(128 + float(side) * x, y + float(lap) + (side > 0 ? 128.0f : 0.0f)); };
-      g.DrawBezier(&wide, at(10, 40), at(36, 62), at(56, 100), at(68, 156));
-      g.DrawBezier(&thin, at(52, 28), at(72, 44), at(88, 72), at(97, 112));
-    }
+    wide.SetStartCap(LineCapRound);
+    wide.SetEndCap(LineCapRound);
+    thin.SetStartCap(LineCapRound);
+    thin.SetEndCap(LineCapRound);
+    for (const int side : {-1, 1})
+      for (const int lap : {-SIZE, 0, SIZE}) {
+        const auto at = [&](float x, float y) {
+          return PointF(128 + float(side) * x, y + float(lap) + (side > 0 ? 128.0f : 0.0f));
+        };
+        g.DrawBezier(&wide, at(10, 40), at(36, 62), at(56, 100), at(68, 156));
+        g.DrawBezier(&thin, at(52, 28), at(72, 44), at(88, 72), at(97, 112));
+      }
   });
   // Fine grain, and then the smear.
   unsigned seed = 7;
   for (size_t i = 0; i < p.pixels.size(); i += 4) {
     seed = seed * 1103515245 + 12345;
     const int grain = int(seed >> 16 & 7) - 3;
-    for (size_t k = 0; k < 3; k++) p.pixels[i + k] = static_cast<unsigned char>(std::clamp(int(p.pixels[i + k]) + grain, 0, 255));
+    for (size_t k = 0; k < 3; k++)
+      p.pixels[i + k] = static_cast<unsigned char>(std::clamp(int(p.pixels[i + k]) + grain, 0, 255));
   }
   const int reach = int(smear * float(SIZE));
   if (reach < 2) return p;
   const Picture sharp = p;
-  for (int x = 0; x < SIZE; x++) for (int y = 0; y < SIZE; y++) {
-    int sum[3] = {};
-    for (int r = 0; r < reach; r++) for (int k = 0; k < 3; k++) sum[k] += sharp.pixels[size_t(4 * (((y + r) % SIZE) * SIZE + x) + k)];
-    for (int k = 0; k < 3; k++) p.pixels[size_t(4 * (y * SIZE + x) + k)] = static_cast<unsigned char>(sum[k] / reach);
-  }
+  for (int x = 0; x < SIZE; x++)
+    for (int y = 0; y < SIZE; y++) {
+      int sum[3] = {};
+      for (int r = 0; r < reach; r++)
+        for (int k = 0; k < 3; k++) sum[k] += sharp.pixels[size_t(4 * (((y + r) % SIZE) * SIZE + x) + k)];
+      for (int k = 0; k < 3; k++) p.pixels[size_t(4 * (y * SIZE + x) + k)] = static_cast<unsigned char>(sum[k] / reach);
+    }
   return p;
 }
 
@@ -141,7 +161,8 @@ Picture dashPicture(int kind) {
       g.DrawEllipse(&rim, 330 - 300, 320 - 300, 600, 600);
       g.DrawArc(&hot, 330 - 274.0f, 320 - 274.0f, 548.0f, 548.0f, 135 + 14 * 18.0f, 18.0f);
       for (int i = 0; i <= 75; i++) {
-        const float a = (135 + 3.6f * float(i)) * 3.14159265f / 180, c = std::cos(a), s = std::sin(a), in = i % 5 ? 268.0f : 250.0f;
+        const float a = (135 + 3.6f * float(i)) * 3.14159265f / 180, c = std::cos(a), s = std::sin(a),
+                    in = i % 5 ? 268.0f : 250.0f;
         g.DrawLine(i % 5 ? &small : &big, PointF(330 + in * c, 320 + in * s), PointF(330 + 288 * c, 320 + 288 * s));
       }
       words(g, L"x1000 r/min", 330, 440, 34, pale);
@@ -176,7 +197,8 @@ Picture digitPicture() {
 Picture dialNumbers() {
   return paint(16 * 96, 64, [&](Gdiplus::Graphics& g) {
     g.Clear(Color(255, 13, 14, 16));
-    for (int i = 0; i < 16; i++) words(g, std::to_wstring(i).c_str(), 48 + 96 * float(i), 32, 56, Color(255, 255, 255, 255));
+    for (int i = 0; i < 16; i++)
+      words(g, std::to_wstring(i).c_str(), 48 + 96 * float(i), 32, 56, Color(255, 255, 255, 255));
   });
 }
 
@@ -186,33 +208,40 @@ Picture concretePicture() {
   Picture p = {SIZE, SIZE, std::vector<unsigned char>(size_t(4 * SIZE * SIZE), 255)};
   const auto cloud = [&](float x, float y, int cells) {
     const auto dice = [&](int a, int b) {
-      unsigned h = unsigned((a % cells + cells) % cells) * 374761393u + unsigned((b % cells + cells) % cells) * 668265263u + unsigned(cells) * 97u;
+      unsigned h = unsigned((a % cells + cells) % cells) * 374761393u +
+                   unsigned((b % cells + cells) % cells) * 668265263u + unsigned(cells) * 97u;
       h = (h ^ (h >> 13)) * 1274126177u;
       return float((h ^ (h >> 16)) & 1023) / 1023;
     };
     const float u = x * float(cells), v = y * float(cells), a = std::floor(u), b = std::floor(v), s = u - a, t = v - b;
     const float i = s * s * (3 - 2 * s), j = t * t * (3 - 2 * t);
     const int n = int(a), m = int(b);
-    return (dice(n, m) * (1 - i) + dice(n + 1, m) * i) * (1 - j) + (dice(n, m + 1) * (1 - i) + dice(n + 1, m + 1) * i) * j;
+    return (dice(n, m) * (1 - i) + dice(n + 1, m) * i) * (1 - j) +
+           (dice(n, m + 1) * (1 - i) + dice(n + 1, m + 1) * i) * j;
   };
-  for (int y = 0; y < SIZE; y++) for (int x = 0; x < SIZE; x++) {
-    const float u = float(x) / SIZE, v = float(y) / SIZE;
-    float shade = 66 + 22 * cloud(u, v, 5) + 12 * cloud(u, v, 17) + 8 * cloud(u, v, 90) + 6 * cloud(u, v, 400);
-    if (x < 3 || y < 3) shade *= 0.45f;
-    auto* at = &p.pixels[size_t(4 * (y * SIZE + x))];
-    at[0] = at[1] = static_cast<unsigned char>(shade); at[2] = static_cast<unsigned char>(shade + 3);
-  }
+  for (int y = 0; y < SIZE; y++)
+    for (int x = 0; x < SIZE; x++) {
+      const float u = float(x) / SIZE, v = float(y) / SIZE;
+      float shade = 66 + 22 * cloud(u, v, 5) + 12 * cloud(u, v, 17) + 8 * cloud(u, v, 90) + 6 * cloud(u, v, 400);
+      if (x < 3 || y < 3) shade *= 0.45f;
+      auto* at = &p.pixels[size_t(4 * (y * SIZE + x))];
+      at[0] = at[1] = static_cast<unsigned char>(shade);
+      at[2] = static_cast<unsigned char>(shade + 3);
+    }
   return p;
 }
 
 Picture softSpot(int size, float start, float at, float half) {
   Picture p = {size, size, std::vector<unsigned char>(size_t(4 * size * size), 255)};
   const float middle = float(size) / 2;
-  for (int y = 0; y < size; y++) for (int x = 0; x < size; x++) {
-    const float way = std::clamp((std::hypot(float(x) + 0.5f - middle, float(y) + 0.5f - middle) - start) / (middle - start), 0.0f, 1.0f);
-    const float shade = way < at ? 1 + (half - 1) * way / at : half * (1 - way) / (1 - at);
-    for (int i = 0; i < 3; i++) p.pixels[size_t(4 * (y * size + x) + i)] = static_cast<unsigned char>(255 * shade + 0.5f);
-  }
+  for (int y = 0; y < size; y++)
+    for (int x = 0; x < size; x++) {
+      const float way = std::clamp(
+          (std::hypot(float(x) + 0.5f - middle, float(y) + 0.5f - middle) - start) / (middle - start), 0.0f, 1.0f);
+      const float shade = way < at ? 1 + (half - 1) * way / at : half * (1 - way) / (1 - at);
+      for (int i = 0; i < 3; i++)
+        p.pixels[size_t(4 * (y * size + x) + i)] = static_cast<unsigned char>(255 * shade + 0.5f);
+    }
   return p;
 }
 
@@ -223,7 +252,8 @@ bool savePicture(const wchar_t* file, int width, int height, const std::vector<u
   bitmap.LockBits(&all, ImageLockModeWrite, PixelFormat32bppRGB, &data);
   for (int y = 0; y < height; y++) {
     auto* row = static_cast<unsigned char*>(data.Scan0) + y * data.Stride;
-    for (int x = 0; x < width; x++) for (int i = 0; i < 3; i++) row[4 * x + i] = pixels[size_t(4 * (y * width + x) + 2 - i)];
+    for (int x = 0; x < width; x++)
+      for (int i = 0; i < 3; i++) row[4 * x + i] = pixels[size_t(4 * (y * width + x) + 2 - i)];
   }
   bitmap.UnlockBits(&data);
   static const CLSID PNG = {0x557cf406, 0x1a04, 0x11d3, {0x9a, 0x73, 0x00, 0x00, 0xf8, 0x1e, 0xf3, 0x2e}};
@@ -236,7 +266,8 @@ Picture makeFonts(std::vector<::Font>& fonts) {
   int x = 1, y = 1, tallest = 0;
   const HDC screen = CreateCompatibleDC(nullptr);
   for (::Font& font : fonts) {
-    const HFONT made = CreateFontW(-font.size, 0, 0, 0, font.weight, 0, 0, 0, DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, 0, L"Segoe UI");
+    const HFONT made = CreateFontW(-font.size, 0, 0, 0, font.weight, 0, 0, 0, DEFAULT_CHARSET, OUT_TT_PRECIS,
+                                   CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, 0, L"Segoe UI");
     const HGDIOBJ old = SelectObject(screen, made);
     TEXTMETRICW about;
     GetTextMetricsW(screen, &about);
@@ -253,15 +284,29 @@ Picture makeFonts(std::vector<::Font>& fonts) {
       std::vector<unsigned char> shape(size);
       GetGlyphOutlineW(screen, UINT(code), GGO_GRAY8_BITMAP, &m, size, shape.data(), &straight);
       const int w = int(m.gmBlackBoxX), h = int(m.gmBlackBoxY), row = (w + 3) & ~3;
-      if (x + w + 1 > sheet.width) { x = 1; y += tallest + 1; tallest = 0; }
-      while (y + h + 1 > sheet.height) { sheet.height *= 2; sheet.pixels.resize(size_t(4 * sheet.width * sheet.height), 0); }
-      for (int py = 0; py < h; py++) for (int px = 0; px < w; px++) {
-        const int shade = shape[size_t(py * row + px)] * 255 / 64;                       // 65 steps
-        for (int i = 0; i < 4; i++) sheet.pixels[size_t(4 * ((y + py) * sheet.width + x + px) + i)] = static_cast<unsigned char>(shade);
+      if (x + w + 1 > sheet.width) {
+        x = 1;
+        y += tallest + 1;
+        tallest = 0;
       }
-      letter.x = float(m.gmptGlyphOrigin.x); letter.y = float(-m.gmptGlyphOrigin.y);
-      letter.width = float(w); letter.height = float(h);
-      letter.u0 = float(x); letter.v0 = float(y); letter.u1 = float(x + w); letter.v1 = float(y + h);
+      while (y + h + 1 > sheet.height) {
+        sheet.height *= 2;
+        sheet.pixels.resize(size_t(4 * sheet.width * sheet.height), 0);
+      }
+      for (int py = 0; py < h; py++)
+        for (int px = 0; px < w; px++) {
+          const int shade = shape[size_t(py * row + px)] * 255 / 64;  // 65 steps
+          for (int i = 0; i < 4; i++)
+            sheet.pixels[size_t(4 * ((y + py) * sheet.width + x + px) + i)] = static_cast<unsigned char>(shade);
+        }
+      letter.x = float(m.gmptGlyphOrigin.x);
+      letter.y = float(-m.gmptGlyphOrigin.y);
+      letter.width = float(w);
+      letter.height = float(h);
+      letter.u0 = float(x);
+      letter.v0 = float(y);
+      letter.u1 = float(x + w);
+      letter.v1 = float(y + h);
       x += w + 1;
       tallest = std::max(tallest, h);
     }
@@ -269,8 +314,12 @@ Picture makeFonts(std::vector<::Font>& fonts) {
     DeleteObject(made);
   }
   DeleteDC(screen);
-  for (::Font& font : fonts) for (Letter& l : font.letters) {
-    l.u0 /= float(sheet.width); l.u1 /= float(sheet.width); l.v0 /= float(sheet.height); l.v1 /= float(sheet.height);
-  }
+  for (::Font& font : fonts)
+    for (Letter& l : font.letters) {
+      l.u0 /= float(sheet.width);
+      l.u1 /= float(sheet.width);
+      l.v0 /= float(sheet.height);
+      l.v1 /= float(sheet.height);
+    }
   return sheet;
 }

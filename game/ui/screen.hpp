@@ -6,13 +6,19 @@
 
 #include <string>
 
-struct Ink { unsigned color = 0xf2f4f8; float opacity = 1; };
+struct Ink {
+  unsigned color = 0xf2f4f8;
+  float opacity = 1;
+};
 
 class Screen {
  public:
   void build(Graphics& g);
-  void resize(Graphics& g);                  // after the window changed
-  void show(Graphics& g) { g.flat(sheet, points); points.clear(); }
+  void resize(Graphics& g);  // after the window changed
+  void show(Graphics& g) {
+    g.flat(sheet, points);
+    points.clear();
+  }
 
   void box(float x, float y, float width, float height, float round, Ink ink);
   // y: the line the letters stand on. align: 0 = starts at x, 0.5 = in the middle of it, 1 = ends there.

@@ -10,14 +10,23 @@ int testRide(Game& game, int count, wchar_t** words) {
   // number("speed", 50): what stands after speed= on the command line, or 50.
   const auto number = [&](const wchar_t* name, double usual) {
     const std::wstring start = std::wstring(name) + L"=";
-    for (int i = 2; i < count; i++) if (!std::wstring(words[i]).compare(0, start.size(), start)) return _wtof(words[i] + start.size());
+    for (int i = 2; i < count; i++)
+      if (!std::wstring(words[i]).compare(0, start.size(), start)) return _wtof(words[i] + start.size());
     return usual;
   };
   Options& o = game.options;
-  o.camera = int(number(L"camera", 0)); o.wet = int(number(L"wet", 0)); o.traffic = int(number(L"traffic", 0)); o.bike = int(number(L"bike", 0));
-  o.steering = int(number(L"steering", BOTH)); o.assist = 2;
+  o.camera = int(number(L"camera", 0));
+  o.wet = int(number(L"wet", 0));
+  o.traffic = int(number(L"traffic", 0));
+  o.bike = int(number(L"bike", 0));
+  o.steering = int(number(L"steering", BOTH));
+  o.assist = 2;
   game.graphics.resize(int(number(L"width", 1280)), int(number(L"height", 720)));
-  if (const double around = number(L"around", -1); around >= 0) { game.walkAround = float(around / 57.3); game.walkFar = float(number(L"far", 3.2)); game.walkHigh = float(number(L"high", 0.9)); }
+  if (const double around = number(L"around", -1); around >= 0) {
+    game.walkAround = float(around / 57.3);
+    game.walkFar = float(number(L"far", 3.2));
+    game.walkHigh = float(number(L"high", 0.9));
+  }
   game.alone = number(L"alone", 0) > 0;
   o.rays = int(number(L"rays", 1));
   game.screen.resize(game.graphics);
@@ -37,7 +46,7 @@ int testRide(Game& game, int count, wchar_t** words) {
   game.ride.fillRoad(o);
   game.menu.open = number(L"menu", 0) > 0;
   game.menu.started = number(L"menu", 0) > 1;
-  game.menu.show(Menu::Page(int(number(L"page", 0))));       // 1 = garage, 2 = settings
+  game.menu.show(Menu::Page(int(number(L"page", 0))));  // 1 = garage, 2 = settings
   game.turned = float(number(L"turned", 0) / 57.3);
 
   Controls& c = game.ride.controls;
@@ -45,7 +54,8 @@ int testRide(Game& game, int count, wchar_t** words) {
   c.steering = o.steering;
   const auto ride = [&](double seconds) {
     for (double t = 0; t < seconds; t += STEP) {
-      c.held[KEY_W] = number(L"gas", 0) > 0 || (bike.speed < wanted && number(L"brake", 0) == 0 && number(L"coast", 0) == 0);
+      c.held[KEY_W] =
+          number(L"gas", 0) > 0 || (bike.speed < wanted && number(L"brake", 0) == 0 && number(L"coast", 0) == 0);
       c.held[KEY_S] = number(L"brake", 0) > 0;
       c.held[KEY_A] = number(L"steer", 0) < 0;
       c.held[KEY_D] = number(L"steer", 0) > 0;
@@ -53,11 +63,17 @@ int testRide(Game& game, int count, wchar_t** words) {
     }
   };
   const double seconds = number(L"seconds", 1);
-  for (double t = 0; t < seconds; t += 1.0 / 60) { ride(1.0 / 60); if (t > seconds - 1.5) game.picture(1, 1.0f / 60); }
+  for (double t = 0; t < seconds; t += 1.0 / 60) {
+    ride(1.0 / 60);
+    if (t > seconds - 1.5) game.picture(1, 1.0f / 60);
+  }
   if (const double kind = number(L"fall", 0); kind > 0) {
     bike.speed = std::max(bike.speed, 1.0);
     bike.fallen = kind;
-    for (double t = 0; t < number(L"after", 0.6); t += 1.0 / 60) { ride(1.0 / 60); game.picture(1, 1.0f / 60); }
+    for (double t = 0; t < number(L"after", 0.6); t += 1.0 / 60) {
+      ride(1.0 / 60);
+      game.picture(1, 1.0f / 60);
+    }
   }
   std::vector<unsigned char> pixels;
   if (const double part = number(L"loading", 0); part > 0) {
@@ -65,7 +81,7 @@ int testRide(Game& game, int count, wchar_t** words) {
     game.screen.show(game.graphics);
     game.graphics.show({}, &pixels);
   } else
-  game.picture(1, 1.0f / 60, &pixels);
+    game.picture(1, 1.0f / 60, &pixels);
   const bool good = savePicture(words[1], game.graphics.width, game.graphics.height, pixels);
 
   if (const int frames = int(number(L"frames", 0)); frames > 0) {
@@ -81,7 +97,8 @@ int testRide(Game& game, int count, wchar_t** words) {
     }
     const double all = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
     if (FILE* file = _wfopen((std::wstring(words[1]) + L".txt").c_str(), L"w")) {
-      fprintf(file, "%d x %d: %.2f ms a picture, graphics card %.2f ms, physics %.3f ms\n", game.graphics.width, game.graphics.height, all / frames * 1000, card / float(frames), steps / frames * 1000);
+      fprintf(file, "%d x %d: %.2f ms a picture, graphics card %.2f ms, physics %.3f ms\n", game.graphics.width,
+              game.graphics.height, all / frames * 1000, card / float(frames), steps / frames * 1000);
       fclose(file);
     }
   }

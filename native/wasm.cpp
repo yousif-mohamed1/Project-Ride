@@ -40,7 +40,9 @@ EXPORT(step) void step(double dt, double curvature) { stepBike(bike, input, conf
 EXPORT(shift) int shiftGear(int direction) { return shift(bike, direction, config); }
 EXPORT(startCrash) void fallOff(double kind, double speedLeft) { crash = startCrash(bike, kind, speedLeft); }
 EXPORT(stepCrash) void fallOn(double dt) { stepCrash(crash, config, dt); }
-EXPORT(newTraffic) void fillRoad(int count, double seed, double distance, double careful) { traffic = newTraffic(count, seed, distance, careful); }
+EXPORT(newTraffic) void fillRoad(int count, double seed, double distance, double careful) {
+  traffic = newTraffic(count, seed, distance, careful);
+}
 EXPORT(stepTraffic) void moveCars(int otherCount, double dt) { stepTraffic(traffic, others, otherCount, dt); }
 EXPORT(touchTraffic) double touchCars() { return touchTraffic(traffic, bike, config); }
 EXPORT(airAround) void airAroundBike() {
@@ -49,7 +51,9 @@ EXPORT(airAround) void airAroundBike() {
   ground.gust = air.push + gustAt(bike.distance, bike.speed);
 }
 EXPORT(lookUp) double readTable(double value) { return lookUp(value, table); }
-EXPORT(rpmFromSpeed) double rpm(double speed, double gear, double lean) { return rpmFromSpeed(speed, gear, config, lean); }
+EXPORT(rpmFromSpeed) double rpm(double speed, double gear, double lean) {
+  return rpmFromSpeed(speed, gear, config, lean);
+}
 EXPORT(turnFor) double turn(double lean) { return turnFor(lean, config); }
 EXPORT(leanFor) double lean(double turn) { return leanFor(turn, config); }
 EXPORT(cornerSpeed) double corner(double curvature) { return cornerSpeed(curvature, config); }
@@ -64,4 +68,6 @@ EXPORT(roadHeading) double heading(double distance) { return roadHeading(distanc
 EXPORT(roadSlope) double slope(double distance) { return roadSlope(distance); }
 EXPORT(roadHeight) double height(double distance) { return roadHeight(distance); }
 EXPORT(waterAt) double water(double distance, double x) { return waterAt(distance, x); }
-EXPORT(groundUnder) void under(double distance, double wheelbase, double x) { ground = groundUnder(distance, wheelbase, x); }
+EXPORT(groundUnder) void under(double distance, double wheelbase, double x) {
+  ground = groundUnder(distance, wheelbase, x);
+}

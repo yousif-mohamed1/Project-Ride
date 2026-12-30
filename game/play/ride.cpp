@@ -44,7 +44,7 @@ void Ride::getUp() {
 
 // After a crash: the bike and the rider bounce off the cars instead of going through them.
 static void block(const Traffic& traffic, Falling& who) {
-  static const double HEIGHTS[] = {1.35, 2.1, 3.8};      // car, van, truck: a rider can fly over a car, not over a truck
+  static const double HEIGHTS[] = {1.35, 2.1, 3.8};  // car, van, truck: a rider can fly over a car, not over a truck
   for (int i = 0; i < int(traffic.count); i++) {
     const Car& car = traffic.cars[i];
     if (who.up > HEIGHTS[int(car.kind)]) continue;
@@ -54,7 +54,7 @@ static void block(const Traffic& traffic, Falling& who) {
     if (deep < wide || std::abs(who.along - car.speed) * 0.02 > deep) {
       const double side = along > 0 ? 1 : -1;
       who.distance = car.distance + side * (car.length / 2 + 0.6);
-      const double away = (who.along - car.speed) * side;            // negative: still moving into it
+      const double away = (who.along - car.speed) * side;  // negative: still moving into it
       if (away < 0) who.along = car.speed - 0.2 * away * side;
     } else {
       const double side = across < 0 ? -1 : 1;
@@ -74,12 +74,15 @@ void Ride::step() {
     bike.lean = 0;
     bike.rpm *= 1 - 2 * STEP;
     const bool stopped = std::hypot(crash.rider.along, crash.rider.across) < 0.3 && crash.rider.up == 0;
-    if ((stopped && crash.time > 3) || crash.time > 9) { getUp(); return; }
+    if ((stopped && crash.time > 3) || crash.time > 9) {
+      getUp();
+      return;
+    }
     // The drivers stop for whoever lies on the road.
     block(traffic, crash.bike);
     block(traffic, crash.rider);
     const Obstacle others[] = {{crash.rider.distance, crash.rider.x, std::max(0.0, crash.rider.along), 2, 1.6},
-      {crash.bike.distance, crash.bike.x, std::max(0.0, crash.bike.along), 2.2, 1.6}};
+                               {crash.bike.distance, crash.bike.x, std::max(0.0, crash.bike.along), 2.2, 1.6}};
     stepTraffic(traffic, others, 2, STEP);
     return;
   }
@@ -103,7 +106,10 @@ void Ride::step() {
 // stopping, until the next run beats the mark.
 void Ride::record() {
   const double kmh = bike.speed * 3.6;
-  if (bike.speed == 0) { timer = lastT100 = lastT200 = 0; return; }
+  if (bike.speed == 0) {
+    timer = lastT100 = lastT200 = 0;
+    return;
+  }
   timer += STEP;
   if (kmh >= 100 && lastT100 == 0) t100 = lastT100 = timer;
   if (kmh >= 200 && lastT200 == 0) t200 = lastT200 = timer;
@@ -118,20 +124,23 @@ View Ride::view(double blend) const {
   v.braking = v.brake > 0.05;
   v.traffic = &traffic;
   v.behind = (1 - blend) * STEP;
-  for (const auto value : {&Bike::distance, &Bike::travelled, &Bike::x, &Bike::heading, &Bike::lean, &Bike::riderLean, &Bike::bodySide, &Bike::bodyBack,
-    &Bike::tuck, &Bike::steerAngle, &Bike::wobble, &Bike::wheelie, &Bike::stoppie, &Bike::slide, &Bike::bodyFront, &Bike::bodyRear, &Bike::wheelFront,
-    &Bike::wheelRear, &Bike::wheelFrontRate, &Bike::wheelRearRate}) {
+  for (const auto value :
+       {&Bike::distance,  &Bike::travelled,  &Bike::x,         &Bike::heading,        &Bike::lean,
+        &Bike::riderLean, &Bike::bodySide,   &Bike::bodyBack,  &Bike::tuck,           &Bike::steerAngle,
+        &Bike::wobble,    &Bike::wheelie,    &Bike::stoppie,   &Bike::slide,          &Bike::bodyFront,
+        &Bike::bodyRear,  &Bike::wheelFront, &Bike::wheelRear, &Bike::wheelFrontRate, &Bike::wheelRearRate}) {
     v.*value = before.*value + (bike.*value - before.*value) * blend;
   }
   if (!down) return v;
   // The camera follows the rider.
   v.down = true;
   v.crash = crash;
-  const auto part = [&](Falling Crash::*who) {
+  const auto part = [&](Falling Crash::* who) {
     Falling& now = v.crash.*who;
     const Falling& old = crashBefore.*who;
-    for (const auto value : {&Falling::distance, &Falling::x, &Falling::up, &Falling::along, &Falling::across, &Falling::rise,
-      &Falling::yaw, &Falling::yawRate, &Falling::roll, &Falling::rollRate}) now.*value = old.*value + (now.*value - old.*value) * blend;
+    for (const auto value : {&Falling::distance, &Falling::x, &Falling::up, &Falling::along, &Falling::across,
+                             &Falling::rise, &Falling::yaw, &Falling::yawRate, &Falling::roll, &Falling::rollRate})
+      now.*value = old.*value + (now.*value - old.*value) * blend;
   };
   part(&Crash::bike);
   part(&Crash::rider);
@@ -151,7 +160,7 @@ View Ride::view(double blend) const {
 bool Ride::tooFast() const {
   for (double ahead = 0; ahead <= 500; ahead += 10) {
     const double safe = cornerSpeed(roadCurvature(bike.distance + ahead), cfg);
-    if (bike.speed * bike.speed > safe * safe + 2 * 7 * ahead) return true;       // braking at 7 m/s^2
+    if (bike.speed * bike.speed > safe * safe + 2 * 7 * ahead) return true;  // braking at 7 m/s^2
   }
   return false;
 }

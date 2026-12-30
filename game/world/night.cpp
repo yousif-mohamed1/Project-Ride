@@ -2,48 +2,63 @@
 
 static const float PI = 3.14159265f;
 
-struct LightBox { Vec at, half; Color color; };
+struct LightBox {
+  Vec at, half;
+  Color color;
+};
 
 // The light that comes from one direction.
 static Color seen(Vec way) {
-  static const LightBox BOXES[] = {{{-3, 0, -9}, {2.5f, 0.15f, 0.8f}, light(0xffb060) * 30}, {{12, 0, 0}, {0.15f, 3, 3}, light(0x6080b0) * 0.8f}};
+  static const LightBox BOXES[] = {{{-3, 0, -9}, {2.5f, 0.15f, 0.8f}, light(0xffb060) * 30},
+                                   {{12, 0, 0}, {0.15f, 3, 3}, light(0x6080b0) * 0.8f}};
   Color found = light(0x10151f);
   float nearest = 1e9f;
   for (const LightBox& b : BOXES) {
     float in = 0, out = 1e9f;
-    const float from[] = {b.at.x - b.half.x, b.at.y - b.half.y, b.at.z - b.half.z}, to[] = {b.at.x + b.half.x, b.at.y + b.half.y, b.at.z + b.half.z}, d[] = {way.x, way.y, way.z};
+    const float from[] = {b.at.x - b.half.x, b.at.y - b.half.y, b.at.z - b.half.z},
+                to[] = {b.at.x + b.half.x, b.at.y + b.half.y, b.at.z + b.half.z}, d[] = {way.x, way.y, way.z};
     for (int i = 0; i < 3; i++) {
       const float safe = std::abs(d[i]) < 1e-6f ? 1e-6f : d[i];
       const float a = from[i] / safe, c = to[i] / safe;
       in = std::max(in, std::min(a, c));
       out = std::min(out, std::max(a, c));
     }
-    if (in < out && in < nearest) { nearest = in; found = b.color; }
+    if (in < out && in < nearest) {
+      nearest = in;
+      found = b.color;
+    }
   }
   return found;
 }
 
 // A picture of every direction. spread(u, v): a direction around straight ahead, for two numbers 0..1.
-template <class Spread> static std::vector<float> paint(int width, int height, int samples, Spread spread) {
+template <class Spread>
+static std::vector<float> paint(int width, int height, int samples, Spread spread) {
   std::vector<float> pixels;
-  for (int y = 0; y < height; y++) for (int x = 0; x < width; x++) {
-    const float around = (float(x) + 0.5f) / float(width) * 2 * PI - PI, down = (float(y) + 0.5f) / float(height) * PI;
-    const Vec n = {std::sin(around) * std::sin(down), std::cos(down), -std::cos(around) * std::sin(down)};
-    const Vec side = normalize(cross(std::abs(n.y) < 0.9f ? Vec{0, 1, 0} : Vec{1, 0, 0}, n)), up = cross(n, side);
-    float sum[3] = {}, total = 0;
-    for (int i = 0; i < samples; i++) {
-      unsigned bits = unsigned(i);                     // numbers that fill 0..1 evenly
-      bits = (bits << 16) | (bits >> 16);
-      bits = ((bits & 0x55555555) << 1) | ((bits & 0xAAAAAAAA) >> 1); bits = ((bits & 0x33333333) << 2) | ((bits & 0xCCCCCCCC) >> 2);
-      bits = ((bits & 0x0F0F0F0F) << 4) | ((bits & 0xF0F0F0F0) >> 4); bits = ((bits & 0x00FF00FF) << 8) | ((bits & 0xFF00FF00) >> 8);
-      const Vec d = spread((float(i) + 0.5f) / float(samples), float(bits) / 4294967296.0f);
-      const Color c = seen(side * d.x + up * d.y + n * d.z);
-      sum[0] += c.r * d.z; sum[1] += c.g * d.z; sum[2] += c.b * d.z;
-      total += d.z;
+  for (int y = 0; y < height; y++)
+    for (int x = 0; x < width; x++) {
+      const float around = (float(x) + 0.5f) / float(width) * 2 * PI - PI,
+                  down = (float(y) + 0.5f) / float(height) * PI;
+      const Vec n = {std::sin(around) * std::sin(down), std::cos(down), -std::cos(around) * std::sin(down)};
+      const Vec side = normalize(cross(std::abs(n.y) < 0.9f ? Vec{0, 1, 0} : Vec{1, 0, 0}, n)), up = cross(n, side);
+      float sum[3] = {}, total = 0;
+      for (int i = 0; i < samples; i++) {
+        unsigned bits = unsigned(i);  // numbers that fill 0..1 evenly
+        bits = (bits << 16) | (bits >> 16);
+        bits = ((bits & 0x55555555) << 1) | ((bits & 0xAAAAAAAA) >> 1);
+        bits = ((bits & 0x33333333) << 2) | ((bits & 0xCCCCCCCC) >> 2);
+        bits = ((bits & 0x0F0F0F0F) << 4) | ((bits & 0xF0F0F0F0) >> 4);
+        bits = ((bits & 0x00FF00FF) << 8) | ((bits & 0xFF00FF00) >> 8);
+        const Vec d = spread((float(i) + 0.5f) / float(samples), float(bits) / 4294967296.0f);
+        const Color c = seen(side * d.x + up * d.y + n * d.z);
+        sum[0] += c.r * d.z;
+        sum[1] += c.g * d.z;
+        sum[2] += c.b * d.z;
+        total += d.z;
+      }
+      for (const float value : sum) pixels.push_back(value / total);
+      pixels.push_back(1);
     }
-    for (const float value : sum) pixels.push_back(value / total);
-    pixels.push_back(1);
-  }
   return pixels;
 }
 
@@ -63,8 +78,8 @@ Night buildNight(Graphics& g) {
   night.sharp = g.addLight(128, 64, levels);
   // For dull things every direction counts evenly, and paint() already counts the slanted ones less.
   night.soft = g.addLight(32, 16, {paint(32, 16, 2048, [](float u, float v) {
-    const float c = 1 - u, s = std::sqrt(1 - c * c);
-    return Vec{s * std::cos(2 * PI * v), s * std::sin(2 * PI * v), c};
-  })});
+                            const float c = 1 - u, s = std::sqrt(1 - c * c);
+                            return Vec{s * std::cos(2 * PI * v), s * std::sin(2 * PI * v), c};
+                          })});
   return night;
 }

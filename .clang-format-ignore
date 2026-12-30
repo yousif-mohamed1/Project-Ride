@@ -1,0 +1,4 @@
+game/render/shaders.gen.hpp
+tools/*
+build/*
+node_modules/*

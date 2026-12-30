@@ -10,13 +10,13 @@ std::unique_ptr<Recording> loadRecording();
 
 class Sound {
  public:
-  bool open();                                            // starts silent. True if there is a recording
+  bool open();  // starts silent. True if there is a recording
   void close();
   void useBike(const Voice& voice);
-  void setVolume(double value);                           // 0..1
+  void setVolume(double value);  // 0..1
   void useRecording(bool value);
   void pause(bool value);
-  bool toggleMute();                                      // true: it is silent now
+  bool toggleMute();  // true: it is silent now
   void update(const Ride& ride, const Options& options, double time);
 
  private:

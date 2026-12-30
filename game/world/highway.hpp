@@ -7,20 +7,30 @@
 
 class Highway {
  public:
-  void build(Graphics& g, const Config& cfg);        // cfg: the bike the speed signs are for
-  void layOut(double distance);                      // first, every frame
+  void build(Graphics& g, const Config& cfg);  // cfg: the bike the speed signs are for
+  void layOut(double distance);                // first, every frame
   void draw(Graphics& g, bool wet, double distance);
   // A place on the road, x metres right of the middle. False if that piece is not drawn now.
   bool place(Move& out, double distance, double x, double up = 0) const;
-  void lamps(Scenery& s, int most) const;            // the nearest ones
+  void lamps(Scenery& s, int most) const;  // the nearest ones
 
  private:
-  static const int BEHIND = 24, AHEAD = 250, SLICES = BEHIND + AHEAD + 1;      // slices of 2 m behind and ahead of the bike
-  struct Slice { long number = 0; float x = 0, y = 0, z = 0, angle = 0, tilt = 0, cos = 1, sin = 0; };
+  static const int BEHIND = 24, AHEAD = 250, SLICES = BEHIND + AHEAD + 1;  // slices of 2 m behind and ahead of the bike
+  struct Slice {
+    long number = 0;
+    float x = 0, y = 0, z = 0, angle = 0, tilt = 0, cos = 1, sin = 0;
+  };
   Slice slices[SLICES];
-  struct Repeated { int shape, look, every; std::vector<float> xs; float y; };
+  struct Repeated {
+    int shape, look, every;
+    std::vector<float> xs;
+    float y;
+  };
   std::vector<Repeated> objects;
-  struct Plate { double at; int look; };
+  struct Plate {
+    double at;
+    int look;
+  };
   std::vector<Plate> plates;
   RoadSigns signs;
   int groundLook = 0, tarmac = 0, paint = 0, metal = 0, pool = 0, mirrorPaint = 0, arrows[2] = {};

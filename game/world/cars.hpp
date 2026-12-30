@@ -8,11 +8,17 @@ class Cars {
  public:
   void build(Graphics& g);
   void draw(Graphics& g, const View& view, const Highway& road, float dt);
-  void lamps(Scenery& s) const { for (const Lamp& l : lights) s.add(l); }      // after draw
+  void lamps(Scenery& s) const {
+    for (const Lamp& l : lights) s.add(l);
+  }  // after draw
 
  private:
-  struct Kind { int paint, dark, pale, front, tail, brake; float signals, tailY, tailZ, half; } kinds[3] = {};
-  int paint = 0, dark = 0, pale = 0, front = 0, tail = 0, brake = 0, signal = 0, shadow = 0, beam = 0, signalShape = 0, spot = 0;
+  struct Kind {
+    int paint, dark, pale, front, tail, brake;
+    float signals, tailY, tailZ, half;
+  } kinds[3] = {};
+  int paint = 0, dark = 0, pale = 0, front = 0, tail = 0, brake = 0, signal = 0, shadow = 0, beam = 0, signalShape = 0,
+      spot = 0;
   std::vector<Lamp> lights;
   float time = 0;
 };

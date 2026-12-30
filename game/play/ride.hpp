@@ -8,15 +8,15 @@
 
 #include <string>
 
-static const double STEP = 1.0 / 240;        // physics always runs at 240 steps per second
+static const double STEP = 1.0 / 240;  // physics always runs at 240 steps per second
 
 // Everything the picture needs, blended between the last two steps so motion looks smooth.
 struct View : Bike {
   double throttle = 0, brake = 0;
-  bool braking = false, down = false;        // down: after a fall. Then crash says where everything is
+  bool braking = false, down = false;  // down: after a fall. Then crash says where everything is
   Crash crash;
   const Traffic* traffic = nullptr;
-  double behind = 0;                         // seconds since the last physics step
+  double behind = 0;  // seconds since the last physics step
 };
 
 struct Ride {
@@ -25,15 +25,15 @@ struct Ride {
   Traffic traffic;
   Controls controls;
   bool down = false;
-  double timer = 0, t100 = 0, t200 = 0, top = 0;       // t100, t200: 0 = not yet
+  double timer = 0, t100 = 0, t200 = 0, top = 0;  // t100, t200: 0 = not yet
 
   Ride();
   void restart(const Options& options);
   void fillRoad(const Options& options);
   void forgetTimes();
-  void step();                               // one physics step
-  void getUp();                              // back on the bike where the rider stopped
-  View view(double blend) const;             // blend: 0..1 of a step
+  void step();                    // one physics step
+  void getUp();                   // back on the bike where the rider stopped
+  View view(double blend) const;  // blend: 0..1 of a step
   std::string hint() const;
 
  private:

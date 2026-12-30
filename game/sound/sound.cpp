@@ -22,20 +22,26 @@ SoundState soundState(const Ride& ride, const Options& options, double time) {
   s.rpm = std::min(bike.rpm, cfg.redlineRpm);
   s.load = throttle;
   s.speed = bike.speed;
-  s.off = bike.fallen != 0;                               // the engine dies when the bike lies on its side
+  s.off = bike.fallen != 0;  // the engine dies when the bike lies on its side
   // The rev limiter cuts the engine many times a second: brap-brap-brap.
   s.cut = bike.shiftTimer > 0 || bike.fuelCut != 0 || (limiter && int(time / 0.032) % 2);
   // A wet tyre slides quietly.
-  s.slip = bike.speed < 3 ? 0 : (options.wet ? 0.25 : 1) * std::max(std::min(1.0, (std::abs(bike.slide) + bike.frontSlide) * 5),
-    bike.gripLimited != 0 ? 0.8 : bike.stoppieLimited != 0 ? 0.3 : 0.0);
+  s.slip = bike.speed < 3
+               ? 0
+               : (options.wet ? 0.25 : 1) * std::max(std::min(1.0, (std::abs(bike.slide) + bike.frontSlide) * 5),
+                                                     bike.gripLimited != 0      ? 0.8
+                                                     : bike.stoppieLimited != 0 ? 0.3
+                                                                                : 0.0);
   s.scrape = bike.touchingRail != 0 || bike.fallen != 0 ? std::min(1.0, bike.speed / 20) : 0;
   s.helmet = options.camera == HELMET;
   s.wet = options.wet;
   // How loud the traffic is on each side: close cars, and the more the speeds differ, the more they rush.
   for (int i = 0; i < int(ride.traffic.count); i++) {
     const Car& car = ride.traffic.cars[i];
-    const double across = car.x - bike.x, along = std::max(0.0, std::abs(car.distance - bike.distance) - car.length / 2);
-    const double loud = std::min(1.0, (0.25 * car.speed + std::abs(car.speed - bike.speed)) / 30) / (1 + along * along / 16 + across * across / 9) * (car.kind == 2 ? 1.6 : 1);
+    const double across = car.x - bike.x,
+                 along = std::max(0.0, std::abs(car.distance - bike.distance) - car.length / 2);
+    const double loud = std::min(1.0, (0.25 * car.speed + std::abs(car.speed - bike.speed)) / 30) /
+                        (1 + along * along / 16 + across * across / 9) * (car.kind == 2 ? 1.6 : 1);
     const double side = std::clamp(across / 2.5, -1.0, 1.0);
     s.carsLeft += loud * (1 - 0.7 * side);
     s.carsRight += loud * (1 + 0.7 * side);
@@ -71,7 +77,10 @@ std::unique_ptr<Recording> loadRecording() {
 
   auto r = std::make_unique<Recording>();
   // The list of clips: {"step": 0.01, "clips": [{"kind": "idle", "start": 0, "length": 3.7, "rpm": [1254, ...]}, ...]}
-  const auto numberAfter = [&](const char* name, size_t from) { const size_t at = info.find(name, from); return at == std::string::npos ? 0 : strtod(info.c_str() + info.find(':', at) + 1, nullptr); };
+  const auto numberAfter = [&](const char* name, size_t from) {
+    const size_t at = info.find(name, from);
+    return at == std::string::npos ? 0 : strtod(info.c_str() + info.find(':', at) + 1, nullptr);
+  };
   r->step = numberAfter("\"step\"", 0);
   for (size_t at = 0; (at = info.find("\"kind\"", at)) != std::string::npos; at++) {
     Recording::Clip clip;
@@ -80,7 +89,7 @@ std::unique_ptr<Recording> loadRecording() {
     clip.start = numberAfter("\"start\"", at);
     clip.length = numberAfter("\"length\"", at);
     const char* next = info.c_str() + info.find('[', info.find("\"rpm\"", at)) + 1;
-    for (char* end; ; next = end + 1) {
+    for (char* end;; next = end + 1) {
       const double value = strtod(next, &end);
       if (end == next) break;
       clip.rpm.push_back(value);
@@ -97,11 +106,19 @@ std::unique_ptr<Recording> loadRecording() {
     if (!wave.compare(at, 4, "fmt ")) {
       unsigned short c, b;
       unsigned rate;
-      memcpy(&c, data + 2, 2); memcpy(&rate, data + 4, 4); memcpy(&b, data + 14, 2);
-      channels = c; bits = b; r->rate = rate;
+      memcpy(&c, data + 2, 2);
+      memcpy(&rate, data + 4, 4);
+      memcpy(&b, data + 14, 2);
+      channels = c;
+      bits = b;
+      r->rate = rate;
     } else if (!wave.compare(at, 4, "data") && bits == 16) {
       const size_t count = std::min(size_t(size), wave.size() - at - 8) / size_t(2 * channels);
-      for (size_t i = 0; i < count; i++) { short s; memcpy(&s, data + 2 * size_t(channels) * i, 2); r->samples.push_back(float(s) / 32768); }
+      for (size_t i = 0; i < count; i++) {
+        short s;
+        memcpy(&s, data + 2 * size_t(channels) * i, 2);
+        r->samples.push_back(float(s) / 32768);
+      }
     }
     at += 8 + size + (size & 1);
   }
@@ -114,7 +131,7 @@ struct Sound::Player {
   std::thread thread;
   std::atomic<bool> stop = false;
   std::atomic<float> level = 0;
-  std::mutex lock;                                        // for what is below
+  std::mutex lock;  // for what is below
   SoundState state;
   double bang = 0;
   bool recorded = false, newVoice = false;
@@ -125,7 +142,10 @@ struct Sound::Player {
     DWORD task = 0;
     AvSetMmThreadCharacteristicsW(L"Pro Audio", &task);
     // Again when the speakers change, for example when headphones are plugged in.
-    while (!stop) { play(); for (int i = 0; i < 10 && !stop; i++) Sleep(50); }
+    while (!stop) {
+      play();
+      for (int i = 0; i < 10 && !stop; i++) Sleep(50);
+    }
     CoUninitialize();
   }
 
@@ -138,41 +158,61 @@ struct Sound::Player {
     const HANDLE hungry = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     UINT32 room = 0;
     REFERENCE_TIME period = 0;
-    const bool good = SUCCEEDED(CoCreateInstance(CLSID_MMDeviceEnumerator, nullptr, CLSCTX_ALL, IID_IMMDeviceEnumerator, reinterpret_cast<void**>(&list)))
-      && SUCCEEDED(list->GetDefaultAudioEndpoint(eRender, eConsole, &speakers))
-      && SUCCEEDED(speakers->Activate(IID_IAudioClient, CLSCTX_ALL, nullptr, reinterpret_cast<void**>(&client)))
-      && SUCCEEDED(client->GetMixFormat(&format)) && format->wBitsPerSample == 32      // Windows mixes in floating point
-      && SUCCEEDED(client->GetDevicePeriod(&period, nullptr))
-      && SUCCEEDED(client->Initialize(AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_EVENTCALLBACK, 200000, 0, format, nullptr))
-      && SUCCEEDED(client->SetEventHandle(hungry)) && SUCCEEDED(client->GetBufferSize(&room))
-      && SUCCEEDED(client->GetService(IID_IAudioRenderClient, reinterpret_cast<void**>(&out))) && SUCCEEDED(client->Start());
+    const bool good =
+        SUCCEEDED(CoCreateInstance(CLSID_MMDeviceEnumerator, nullptr, CLSCTX_ALL, IID_IMMDeviceEnumerator,
+                                   reinterpret_cast<void**>(&list))) &&
+        SUCCEEDED(list->GetDefaultAudioEndpoint(eRender, eConsole, &speakers)) &&
+        SUCCEEDED(speakers->Activate(IID_IAudioClient, CLSCTX_ALL, nullptr, reinterpret_cast<void**>(&client))) &&
+        SUCCEEDED(client->GetMixFormat(&format)) && format->wBitsPerSample == 32  // Windows mixes in floating point
+        && SUCCEEDED(client->GetDevicePeriod(&period, nullptr)) &&
+        SUCCEEDED(client->Initialize(AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_EVENTCALLBACK, 200000, 0, format,
+                                     nullptr)) &&
+        SUCCEEDED(client->SetEventHandle(hungry)) && SUCCEEDED(client->GetBufferSize(&room)) &&
+        SUCCEEDED(client->GetService(IID_IAudioRenderClient, reinterpret_cast<void**>(&out))) &&
+        SUCCEEDED(client->Start());
     if (good) {
       const double rate = format->nSamplesPerSec;
       const int channels = format->nChannels;
       Synth synth(rate, recording.get());
-      synth.engineLevel = feel::engine; synth.windLevel = feel::wind; synth.tyreLevel = feel::tyres;
-      { const std::lock_guard guard(lock); newVoice = true; }
+      synth.engineLevel = feel::engine;
+      synth.windLevel = feel::wind;
+      synth.tyreLevel = feel::tyres;
+      {
+        const std::lock_guard guard(lock);
+        newVoice = true;
+      }
       float left[128], right[128], volume = 0;
       const float glide = float(1 - exp(-1 / (0.02 * rate)));
       while (!stop) {
         if (WaitForSingleObject(hungry, 500) != WAIT_OBJECT_0) continue;
         UINT32 waiting = 0;
         BYTE* data = nullptr;
-        if (FAILED(client->GetCurrentPadding(&waiting)) || FAILED(out->GetBuffer(room - waiting, &data))) break;      // the speakers are gone
+        if (FAILED(client->GetCurrentPadding(&waiting)) || FAILED(out->GetBuffer(room - waiting, &data)))
+          break;  // the speakers are gone
         auto* samples = reinterpret_cast<float*>(data);
         const int need = int(room - waiting);
         for (int done = 0; done < need;) {
           const int count = std::min(128, need - done);
           {
             const std::lock_guard guard(lock);
-            if (newVoice) { synth.setVoice(voice); newVoice = false; }
+            if (newVoice) {
+              synth.setVoice(voice);
+              newVoice = false;
+            }
             synth.set(state);
             synth.useRecording(recorded);
-            if (bang > 0) { synth.bang(bang); bang = 0; }
+            if (bang > 0) {
+              synth.bang(bang);
+              bang = 0;
+            }
           }
           const float want = level;
-          if (want > 0 || volume > 0.0005f) synth.render(left, right, count);
-          else { std::fill(left, left + count, 0.0f); std::fill(right, right + count, 0.0f); }
+          if (want > 0 || volume > 0.0005f)
+            synth.render(left, right, count);
+          else {
+            std::fill(left, left + count, 0.0f);
+            std::fill(right, right + count, 0.0f);
+          }
           for (int i = 0; i < count; i++) {
             volume += glide * (want - volume);
             for (int c = 0; c < channels; c++) *samples++ = c == 0 ? volume * left[i] : c == 1 ? volume * right[i] : 0;
@@ -203,11 +243,26 @@ void Sound::close() {
   player->stop = true;
   player->thread.join();
 }
-void Sound::setLevel() { if (player) player->level = float(muted || paused ? 0 : level); }
-void Sound::setVolume(double value) { level = value; setLevel(); }
-void Sound::pause(bool value) { paused = value; setLevel(); }
-bool Sound::toggleMute() { muted = !muted; setLevel(); return muted; }
-void Sound::useRecording(bool value) { const std::lock_guard guard(player->lock); player->recorded = value; }
+void Sound::setLevel() {
+  if (player) player->level = float(muted || paused ? 0 : level);
+}
+void Sound::setVolume(double value) {
+  level = value;
+  setLevel();
+}
+void Sound::pause(bool value) {
+  paused = value;
+  setLevel();
+}
+bool Sound::toggleMute() {
+  muted = !muted;
+  setLevel();
+  return muted;
+}
+void Sound::useRecording(bool value) {
+  const std::lock_guard guard(player->lock);
+  player->recorded = value;
+}
 void Sound::useBike(const Voice& wanted) {
   if (voice == &wanted) return;
   voice = &wanted;

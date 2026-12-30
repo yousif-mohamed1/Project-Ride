@@ -5,10 +5,10 @@
 #include <algorithm>
 #include <cmath>
 
-static const double SAFE_LEAN = 33 / 57.3;     // a calm lean that also holds in the rain
-static const double TIGHT = 130;               // km/h: faster corners need no sign
-static const double COMING = 200 / 3.6;        // m/s: the sign gives you time to brake from this speed...
-static const double BRAKING = 6;               // ...at this calm m/s^2
+static const double SAFE_LEAN = 33 / 57.3;  // a calm lean that also holds in the rain
+static const double TIGHT = 130;            // km/h: faster corners need no sign
+static const double COMING = 200 / 3.6;     // m/s: the sign gives you time to brake from this speed...
+static const double BRAKING = 6;            // ...at this calm m/s^2
 
 std::vector<Bend> findCorners(const Config& cfg) {
   std::vector<Bend> corners;
@@ -25,7 +25,12 @@ std::vector<Bend> findCorners(const Config& cfg) {
     const double bend = roadCurvature(at);
     const int turning = bend > 0 ? 1 : -1;
     if (inside && (std::abs(bend) < 5e-4 || turning != side)) finish(at);
-    if (!inside && std::abs(bend) >= 5e-4) { inside = true; start = at; side = turning; sharpest = 0; }
+    if (!inside && std::abs(bend) >= 5e-4) {
+      inside = true;
+      start = at;
+      side = turning;
+      sharpest = 0;
+    }
     if (inside) sharpest = std::max(sharpest, std::abs(bend));
   }
   if (inside) finish(lap);
@@ -35,7 +40,7 @@ std::vector<Bend> findCorners(const Config& cfg) {
 RoadSigns roadSigns(const Config& cfg) {
   RoadSigns result;
   const double lap = lapLength();
-  double free = -lap;       // where the corner before ends. A sign inside it would confuse
+  double free = -lap;  // where the corner before ends. A sign inside it would confuse
   for (const Bend& corner : findCorners(cfg)) {
     const double before = free;
     free = corner.end;

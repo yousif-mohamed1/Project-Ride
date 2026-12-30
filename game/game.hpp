@@ -30,12 +30,12 @@ struct Game {
   Night night;
   int shadowShape = 0, touchShape = 0, shadowLook = 0, ridden = -1, trafficFor = -1;
   bool muted = false, loaded = false, mouseHeld = false;
-  bool hidden = false;                                // for tests: no window on the screen
+  bool hidden = false;  // for tests: no window on the screen
   double time = 0;
-  float curtain = 0, turned = 0;                      // black over the picture, 0..1. How far the garage was turned with the mouse
+  float curtain = 0, turned = 0;  // black over the picture, 0..1. How far the garage was turned with the mouse
   bool inGarage = false;
-  bool alone = false;                                 // the bike without its rider
-  float walkAround = -1, walkFar = 3.2f, walkHigh = 0.9f;     // look at the bike from this side: radians from behind, m
+  bool alone = false;                                      // the bike without its rider
+  float walkAround = -1, walkFar = 3.2f, walkHigh = 0.9f;  // look at the bike from this side: radians from behind, m
 
   void build();
   void applyOptions();
@@ -48,4 +48,4 @@ struct Game {
   void holdMouse(bool value);
   void fullScreen();
 };
-int testRide(Game& game, int count, wchar_t** words);     // test.cpp
+int testRide(Game& game, int count, wchar_t** words);  // test.cpp

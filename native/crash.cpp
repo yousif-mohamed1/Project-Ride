@@ -82,7 +82,7 @@ static void fall(Falling& body, double friction, double flat, double half, const
   if (body.up <= 0) {
     body.up = 0;
     const double landing = -body.rise;
-    body.rise = landing > 1.2 ? 0.3 * landing : 0;                // a hard landing bounces
+    body.rise = landing > 1.2 ? 0.3 * landing : 0;  // a hard landing bounces
     // Friction works against the way it moves. Landing hard scrubs off more at once.
     const double speed = std::hypot(body.along, body.across);
     const double lost = friction * (GRAVITY * dt + (landing > 1.2 ? landing : 0));
@@ -110,7 +110,7 @@ static void fall(Falling& body, double friction, double flat, double half, const
   body.yaw += turned;
 
   const double edge = cfg.railDistance;
-  if (std::abs(body.x) > edge) {                                  // the rail throws it back
+  if (std::abs(body.x) > edge) {  // the rail throws it back
     body.x = std::copysign(edge, body.x);
     if (body.across * body.x > 0) {
       body.yawRate += 0.4 * body.across;
@@ -122,7 +122,7 @@ static void fall(Falling& body, double friction, double flat, double half, const
 
 void stepCrash(Crash& crash, const Config& cfg, double dt) {
   crash.time += dt;
-  const double wet = std::min(1.0, 0.45 + 0.55 * cfg.tyreGrip / 1.4);        // everything slides further on water
-  fall(crash.bike, BIKE_FRICTION * wet, 0.5 * PI - 0.1, PI, cfg, dt);        // on its left or right side
-  fall(crash.rider, RIDER_FRICTION * wet, 0, PI, cfg, dt);                   // on the back or the belly
+  const double wet = std::min(1.0, 0.45 + 0.55 * cfg.tyreGrip / 1.4);  // everything slides further on water
+  fall(crash.bike, BIKE_FRICTION * wet, 0.5 * PI - 0.1, PI, cfg, dt);  // on its left or right side
+  fall(crash.rider, RIDER_FRICTION * wet, 0, PI, cfg, dt);             // on the back or the belly
 }

@@ -3,9 +3,9 @@
 #include <algorithm>
 #include <cmath>
 
-static const double RAMP_UP = 4;       // per second
+static const double RAMP_UP = 4;  // per second
 static const double RAMP_DOWN = 8;
-static const double BLIP_UP = 10;      // a quick twist of the wrist while the clutch is in
+static const double BLIP_UP = 10;  // a quick twist of the wrist while the clutch is in
 static const double STEER_IN = 6;
 static const double STEER_OUT = 7;
 
@@ -30,7 +30,10 @@ static double approach(double value, double target, double dt, double up = RAMP_
 }
 
 void Controls::release() { std::fill(held, held + KEY_COUNT, false); }
-void Controls::enable(bool value) { on = value; release(); }
+void Controls::enable(bool value) {
+  on = value;
+  release();
+}
 void Controls::centre() { keys = mouse = input.steer = 0; }
 void Controls::steerWith(int value, double speed) {
   if (steering != value) centre();

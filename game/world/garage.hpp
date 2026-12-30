@@ -11,6 +11,9 @@ class Garage {
   void look(Scenery& s, float time, float turned) const;
 
  private:
-  struct Thing { int shape, look; std::vector<Copy> copies; };
+  struct Thing {
+    int shape, look;
+    std::vector<Copy> copies;
+  };
   std::vector<Thing> things;
 };

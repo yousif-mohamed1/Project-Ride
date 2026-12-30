@@ -1,14 +1,16 @@
 #include "world/drops.hpp"
 
-static const Vec BOX = {26, 9, 34};           // metres around the camera
-static const float FALL = 9;                  // m/s
-static const float LIFE = 0.45f;              // seconds a spark glows
+static const Vec BOX = {26, 9, 34};  // metres around the camera
+static const float FALL = 9;         // m/s
+static const float LIFE = 0.45f;     // seconds a spark glows
 
 void Drops::build(Graphics& g) {
-  for (int i = 0; i < 1400; i++) rain.push_back({(chance() - 0.5f) * BOX.x, chance() * BOX.y, (chance() - 0.5f) * BOX.z});
+  for (int i = 0; i < 1400; i++)
+    rain.push_back({(chance() - 0.5f) * BOX.x, chance() * BOX.y, (chance() - 0.5f) * BOX.z});
   sparks.resize(260);
   Look look;
-  look.plain = look.line = 1; look.fog = 0;
+  look.plain = look.line = 1;
+  look.fog = 0;
   sparkLook = g.addLook(look);
   look.opacity = 0.3f;
   rainLook = g.addLook(look);
@@ -18,7 +20,7 @@ void Drops::build(Graphics& g) {
 // The faster you ride, the longer and flatter the drops look, because they fall down while the
 // world rushes past.
 void Drops::drawRain(Graphics& g, Vec eye, float vx, float vz, float dt) {
-  const float shutter = 1.0f / 70;            // how long each drop smears
+  const float shutter = 1.0f / 70;  // how long each drop smears
   const auto wrap = [](float value, float size) { return value - size * std::floor(value / size + 0.5f); };
   std::vector<Vertex> lines;
   for (Vec& drop : rain) {
@@ -38,7 +40,9 @@ void Drops::spark(Vec from, float vx, float vz, float dt) {
     Spark& s = sparks[next];
     next = (next + 1) % sparks.size();
     const float keeps = 0.35f + 0.5f * chance();
-    s = {LIFE * (0.4f + 0.6f * chance()), from, {vx * keeps + 3 * (chance() - 0.5f), 1 + 2.5f * chance(), vz * keeps + 3 * (chance() - 0.5f)}};
+    s = {LIFE * (0.4f + 0.6f * chance()),
+         from,
+         {vx * keeps + 3 * (chance() - 0.5f), 1 + 2.5f * chance(), vz * keeps + 3 * (chance() - 0.5f)}};
   }
 }
 
@@ -51,7 +55,10 @@ void Drops::drawSparks(Graphics& g, float vx, float vz, float dt) {
     s.left -= dt;
     s.speed.y -= 9.81f * dt;
     s.at += (s.speed - ride) * dt;
-    if (s.at.y < 0.02f) { s.at.y = 0.02f; s.speed.y *= -0.4f; }
+    if (s.at.y < 0.02f) {
+      s.at.y = 0.02f;
+      s.speed.y *= -0.4f;
+    }
     const float heat = 4 * std::max(0.0f, s.left / LIFE);
     lines.push_back({s.at, {heat, 0.62f * heat, 0.25f * heat}});
     lines.push_back({s.at - (s.speed - ride) * (1.0f / 60), {0.4f * heat, 0.12f * heat, 0}});

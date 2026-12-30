@@ -7,17 +7,17 @@
 
 // Drivers, from the book's table for a highway (time gap 1 s, smallest gap 2 m), with a little
 // more life in the acceleration.
-static const double TIME_GAP = 1.1;           // s to the car in front
-static const double SMALLEST_GAP = 2;         // m
-static const double COMFORT_BRAKE = 2;        // m/s^2
-static const double HARDEST_BRAKE = 8;        // m/s^2, everything the car has
-static const double AHEAD = 560, BEHIND = 190;   // m around the bike where cars exist
+static const double TIME_GAP = 1.1;             // s to the car in front
+static const double SMALLEST_GAP = 2;           // m
+static const double COMFORT_BRAKE = 2;          // m/s^2
+static const double HARDEST_BRAKE = 8;          // m/s^2, everything the car has
+static const double AHEAD = 560, BEHIND = 190;  // m around the bike where cars exist
 
 static const double BIKE_LENGTH = 2.0, BIKE_WIDTH = 0.7;
 
 static double laneX(double lane) { return -5.4 + 3.6 * lane; }
 
-static double random(Traffic& traffic) {      // 0..1
+static double random(Traffic& traffic) {  // 0..1
   traffic.random = fmod(traffic.random * 16807, 2147483647);
   return traffic.random / 2147483647;
 }
@@ -31,15 +31,17 @@ static double drive(const Car& car, double gap, double ahead) {
   const double wanted = std::max(1.0, std::min(car.wanted, car.corner));
   const double v = car.speed;
   // Faster than it wants to be: ease off gently instead of braking hard (the book's improved version).
-  double open = v <= wanted
-    ? a * (1 - pow(v / wanted, 4))
-    : -COMFORT_BRAKE * (1 - pow(wanted / v, 4 * a / COMFORT_BRAKE));
-  if (v > car.corner) open = std::min(open, std::max(-5.0, -2 * (v - car.corner)));   // too fast for the bend
+  double open =
+      v <= wanted ? a * (1 - pow(v / wanted, 4)) : -COMFORT_BRAKE * (1 - pow(wanted / v, 4 * a / COMFORT_BRAKE));
+  if (v > car.corner) open = std::min(open, std::max(-5.0, -2 * (v - car.corner)));  // too fast for the bend
   const double safe = SMALLEST_GAP + std::max(0.0, v * TIME_GAP + v * (v - ahead) / (2 * sqrt(a * COMFORT_BRAKE)));
   return open - a * std::pow(safe / std::max(gap, 0.3), 2);
 }
 
-struct Seen { double gap = 1e9, speed = 0; bool found = false; };
+struct Seen {
+  double gap = 1e9, speed = 0;
+  bool found = false;
+};
 
 // The nearest vehicle in front of (or behind) this car, if it drove at x.
 static Seen nearest(const Traffic& traffic, int self, double x, bool behind, const Obstacle* others, int otherCount) {
@@ -57,9 +59,11 @@ static Seen nearest(const Traffic& traffic, int self, double x, bool behind, con
     const Car& other = traffic.cars[i];
     check(other.distance, other.x, other.speed, other.length, other.width);
     // A car that is moving over already owns the lane it goes to.
-    if (std::abs(laneX(other.lane) - other.x) > 0.6) check(other.distance, laneX(other.lane), other.speed, other.length, other.width);
+    if (std::abs(laneX(other.lane) - other.x) > 0.6)
+      check(other.distance, laneX(other.lane), other.speed, other.length, other.width);
   }
-  for (int i = 0; i < otherCount; i++) check(others[i].distance, others[i].x, others[i].speed, others[i].length, others[i].width);
+  for (int i = 0; i < otherCount; i++)
+    check(others[i].distance, others[i].x, others[i].speed, others[i].length, others[i].width);
   return seen;
 }
 
@@ -70,7 +74,7 @@ static void considerLanes(Traffic& traffic, int self, double now, const Obstacle
   double best = 0.35;
   for (int step : {-1, 1}) {
     const double lane = car.lane + step;
-    if (lane < 0 || lane > 3 || (car.kind == 2 && lane < 2)) continue;       // trucks keep right
+    if (lane < 0 || lane > 3 || (car.kind == 2 && lane < 2)) continue;  // trucks keep right
     const Seen front = nearest(traffic, self, laneX(lane), false, others, otherCount);
     const Seen back = nearest(traffic, self, laneX(lane), true, others, otherCount);
     if (front.gap < 4 || back.gap < 5) continue;
@@ -85,7 +89,7 @@ static void considerLanes(Traffic& traffic, int self, double now, const Obstacle
     if (gain > best) {
       best = gain;
       car.signal = step;
-      car.wait = 1.2;                          // indicate first
+      car.wait = 1.2;  // indicate first
     }
   }
 }
@@ -98,7 +102,8 @@ static void newDriver(Traffic& traffic, Car& car) {
   car.width = car.kind == 2 ? 2.5 : car.kind == 1 ? 2.0 : 1.8;
   car.lane = car.kind == 2 ? 3 : floor(random(traffic) * 4);
   // Fast lane on the left, slow lane on the right.
-  car.wanted = (car.kind == 2 ? 23 + 2 * random(traffic) : 36 - 3 * car.lane + 5 * (random(traffic) - 0.5)) * traffic.careful;
+  car.wanted =
+      (car.kind == 2 ? 23 + 2 * random(traffic) : 36 - 3 * car.lane + 5 * (random(traffic) - 0.5)) * traffic.careful;
   car.x = laneX(car.lane);
   car.speed = car.wanted;
   car.look = random(traffic);
@@ -106,7 +111,7 @@ static void newDriver(Traffic& traffic, Car& car) {
 }
 
 static void cornerAhead(Car& car) {
-  const double grip = car.kind == 2 ? 2.2 : 3.4;      // m/s^2 sideways that feels comfortable
+  const double grip = car.kind == 2 ? 2.2 : 3.4;  // m/s^2 sideways that feels comfortable
   car.corner = 1e9;
   for (double ahead = 0; ahead <= 320; ahead += 10) {
     const double curvature = std::abs(roadCurvature(car.distance + ahead));
@@ -122,7 +127,9 @@ static bool enter(Traffic& traffic, int self, double distance) {
   car.distance = distance;
   for (int i = 0; i < int(traffic.count); i++) {
     const Car& other = traffic.cars[i];
-    if (i != self && (other.lane == car.lane || std::abs(other.x - car.x) < 2.6) && std::abs(other.distance - distance) < 25 + (car.length + other.length) / 2) return false;
+    if (i != self && (other.lane == car.lane || std::abs(other.x - car.x) < 2.6) &&
+        std::abs(other.distance - distance) < 25 + (car.length + other.length) / 2)
+      return false;
   }
   cornerAhead(car);
   car.speed = std::min(car.speed, car.corner);
@@ -153,7 +160,7 @@ void stepTraffic(Traffic& traffic, const Obstacle* others, int otherCount, doubl
       const bool ahead = passed ? others[0].speed > 15 || random(traffic) < 0.5 : false;
       const Car old = car;
       if (!enter(traffic, i, ahead ? middle + AHEAD - 5 : middle - BEHIND + 5)) {
-        car = old;                             // no room there now, try again in the next step
+        car = old;  // no room there now, try again in the next step
         car.distance = passed ? middle - BEHIND - 50 : middle + AHEAD + 50;
         car.speed = others[0].speed;
         continue;
@@ -161,7 +168,7 @@ void stepTraffic(Traffic& traffic, const Obstacle* others, int otherCount, doubl
     }
 
     const double looked = fmod(car.distance, 5);
-    if (looked < car.speed * dt || car.speed < 2) cornerAhead(car);           // every 5 metres
+    if (looked < car.speed * dt || car.speed < 2) cornerAhead(car);  // every 5 metres
 
     Seen front = nearest(traffic, i, car.x, false, others, otherCount);
     double chosen = drive(car, front.gap, front.speed);
@@ -171,16 +178,20 @@ void stepTraffic(Traffic& traffic, const Obstacle* others, int otherCount, doubl
     }
 
     car.wait -= dt;
-    if (car.signal == 2) {                     // it was hit: stop, then drive on
+    if (car.signal == 2) {  // it was hit: stop, then drive on
       chosen = std::min(chosen, car.speed > 0 ? -5.0 : 0.0);
       if (car.wait < 0) car.signal = 0;
     } else if (car.wait < 0) {
-      if (car.signal != 0) {                   // indicated long enough: look once more, then go
+      if (car.signal != 0) {  // indicated long enough: look once more, then go
         const double lane = car.lane + car.signal;
         const Seen there = nearest(traffic, i, laneX(lane), false, others, otherCount);
         const Seen back = nearest(traffic, i, laneX(lane), true, others, otherCount);
         const bool room = there.gap > 4 && back.gap > 4 + std::max(0.0, 1.5 * (back.speed - car.speed));
-        if (room) { car.lane = lane; car.wait = 4 + 3 * random(traffic); } else car.wait = 1.5;
+        if (room) {
+          car.lane = lane;
+          car.wait = 4 + 3 * random(traffic);
+        } else
+          car.wait = 1.5;
         car.signal = 0;
       } else {
         car.wait = 0.4 + 0.4 * random(traffic);
@@ -203,7 +214,7 @@ double touchTraffic(Traffic& traffic, Bike& bike, const Config& cfg) {
     Car& car = traffic.cars[i];
     const double along = bike.distance - car.distance;
     const double across = bike.x - car.x;
-    const double deep = (car.length + BIKE_LENGTH) / 2 - std::abs(along);     // how far they overlap
+    const double deep = (car.length + BIKE_LENGTH) / 2 - std::abs(along);  // how far they overlap
     const double wide = (car.width + BIKE_WIDTH) / 2 - std::abs(across);
     if (deep <= 0 || wide <= 0) continue;
 
@@ -211,32 +222,41 @@ double touchTraffic(Traffic& traffic, Bike& bike, const Config& cfg) {
     const double sliding = bike.speed * sin(bike.heading);
     // Nose to tail when that overlap is the smaller one, otherwise side by side.
     if (deep < wide || std::abs(closing) * 0.02 > deep) {
-      const double side = along < 0 ? 1 : -1;               // 1: the bike ran into the back of the car
+      const double side = along < 0 ? 1 : -1;  // 1: the bike ran into the back of the car
       if (closing * side <= 0) continue;
       const double carMass = car.kind == 2 ? 15000 : car.kind == 1 ? 2200 : 1500;
       const double together = (cfg.mass * bike.speed + carMass * car.speed) / (cfg.mass + carMass);
       const double hit = std::abs(closing);
       car.speed = together;
       bike.distance = car.distance - side * (car.length + BIKE_LENGTH) / 2;
-      if (hit > cfg.hitCrash) { car.signal = 2; car.wait = 7; }
-      if (hit > cfg.hitCrash && cfg.crashes != 0) { bike.fallen = 3; return together; }
+      if (hit > cfg.hitCrash) {
+        car.signal = 2;
+        car.wait = 7;
+      }
+      if (hit > cfg.hitCrash && cfg.crashes != 0) {
+        bike.fallen = 3;
+        return together;
+      }
       bike.speed = std::max(0.0, together - side * 0.2 * hit);
     } else {
       const double side = across > 0 ? 1 : -1;
-      const double into = -sliding * side;                  // how fast the bike moves into its side
+      const double into = -sliding * side;  // how fast the bike moves into its side
       bike.x = car.x + side * (car.width + BIKE_WIDTH) / 2;
-      if (cfg.crashes != 0 && into > 0.6 * cfg.hitCrash) { bike.fallen = 3; return bike.speed * 0.8; }
+      if (cfg.crashes != 0 && into > 0.6 * cfg.hitCrash) {
+        bike.fallen = 3;
+        return bike.speed * 0.8;
+      }
       if (into > 0) bike.heading *= -0.3;
-      bike.touchingRail = 1;                                // it scrapes, like the rail
+      bike.touchingRail = 1;  // it scrapes, like the rail
     }
   }
   return -1;
 }
 
 Air airAround(const Traffic& traffic, const Bike& bike) {
-  static const double DRAGS[] = {0.3, 0.4, 0.55};       // part of its own speed the air behind it gets
-  static const double REACH[] = {9, 13, 22};            // m until that has faded to a third
-  static const double PUSH[] = {0.012, 0.022, 0.045};   // m^2, how much its nose pushes the air aside
+  static const double DRAGS[] = {0.3, 0.4, 0.55};      // part of its own speed the air behind it gets
+  static const double REACH[] = {9, 13, 22};           // m until that has faded to a third
+  static const double PUSH[] = {0.012, 0.022, 0.045};  // m^2, how much its nose pushes the air aside
   Air air;
   for (int i = 0; i < int(traffic.count); i++) {
     const Car& car = traffic.cars[i];
