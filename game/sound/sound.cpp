@@ -159,7 +159,7 @@ struct Sound::Player {
           if (choseOthers(list, playing)) break;
           looked = GetTickCount64();
         }
-        if (WaitForSingleObject(hungry, 500) != WAIT_OBJECT_0) continue;
+        WaitForSingleObject(hungry, 500);  // speakers that are gone never ask, but then the next lines notice it
         UINT32 waiting = 0;
         BYTE* data = nullptr;
         if (FAILED(client->GetCurrentPadding(&waiting)) || FAILED(out->GetBuffer(room - waiting, &data)))
