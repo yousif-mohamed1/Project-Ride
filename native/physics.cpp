@@ -263,7 +263,7 @@ static void stepPosition(Bike& bike, double sideways, double curvature, const Co
   bike.touchingRail = std::abs(bike.x) >= cfg.railDistance;
   if (bike.touchingRail) {
     // How fast it goes into the rail. A gentle touch only scrapes.
-    if (cfg.crashes != 0 && bike.speed * sin(bike.heading) * sign(bike.x) > cfg.hitCrash) bike.fallen = 3;
+    if (cfg.crashes != 0 && bike.speed * sin(bike.heading) * sign(bike.x) > cfg.hitCrash) bike.fallen = fall::HIT;
     bike.x = sign(bike.x) * cfg.railDistance;
     // Turn along the rail over a few moments, whichever way the bike is going. A steeper hit costs
     // more speed.
@@ -482,8 +482,9 @@ static TyreForce stepBackTyre(Bike& bike, double throttle, double engineForce, d
   // The sudden part of that push. A big one is more than any rider can hold.
   bike.kick = -sliding * missing * sign(bike.lean) * GRAVITY * least(load / half, 1);
   if (cfg.crashes != 0) {
-    if (std::abs(bike.slide) > 10 * RAD && bike.kick * std::abs(bike.slide) > cfg.highSideKick) bike.fallen = 2;
-    if (std::abs(bike.slide) > cfg.fallSlide * RAD) bike.fallen = 1;
+    if (std::abs(bike.slide) > 10 * RAD && bike.kick * std::abs(bike.slide) > cfg.highSideKick)
+      bike.fallen = fall::HIGH_SIDE;
+    if (std::abs(bike.slide) > cfg.fallSlide * RAD) bike.fallen = fall::LOW_SIDE;
   }
   const double beyond = std::abs(bike.slide) - cfg.maxSlide * RAD;
   if (beyond > 0 && cfg.crashes == 0) bike.slideRate -= (sign(bike.slide) * beyond * 300 + 12 * bike.slideRate) * dt;
@@ -665,7 +666,7 @@ void stepBike(Bike& bike, const Input& input, const Config& still, double dt, do
   if (cfg.crashes != 0 && bike.speed > 4) {
     // Only letting go of the brake, or less lean, brings the front back.
     bike.frontSlide += (tooMuch > 0 ? 1.1 * sqrt(tooMuch) : -6 * bike.frontSlide) * dt;
-    if (bike.frontSlide > 0.3) bike.fallen = 1;
+    if (bike.frontSlide > 0.3) bike.fallen = fall::LOW_SIDE;
   } else
     bike.frontSlide = 0;
 
@@ -702,8 +703,8 @@ void stepBike(Bike& bike, const Input& input, const Config& still, double dt, do
     stepTip(bike.stoppie, bike.stoppieRate, toFront, bike.speed > 0.3 ? (frontBrake - back.drive) / cfg.mass : 0,
             -tilt / cfg.mass, gravity, cfg.maxStoppie, bike.bodyRearRate, bike, cfg, dt);
   if (cfg.crashes != 0) {
-    if (bike.wheelie > 70 * RAD) bike.fallen = 4;
-    if (bike.stoppie > 60 * RAD) bike.fallen = 5;
+    if (bike.wheelie > 70 * RAD) bike.fallen = fall::BACKWARDS;
+    if (bike.stoppie > 60 * RAD) bike.fallen = fall::OVER_THE_FRONT;
   }
 
   bike.wheelieLimited = engineForce > wheelieForce && bike.traction > 0.9;

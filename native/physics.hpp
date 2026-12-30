@@ -32,6 +32,11 @@ struct Config {
   double gears[8] = {};
 };
 
+// How a ride can end. They are doubles because everything in a Bike is.
+namespace fall {
+inline constexpr double NONE = 0, LOW_SIDE = 1, HIGH_SIDE = 2, HIT = 3, BACKWARDS = 4, OVER_THE_FRONT = 5;
+}
+
 struct Bike {
   double distance = 0;                    // m along the road
   double travelled = 0;                   // m rolled by the wheels
@@ -84,8 +89,7 @@ struct Bike {
   double barPush = 0;                  // Nm, how hard the front brake turns the bars, which makes the bike stand up
   double kick = 0;                     // m/s^2, how hard a tyre that grips again throws the bike up
   double frontHeat = 0, rearHeat = 0;  // degrees each tyre is away from its best temperature
-  double fallen =
-      0;  // 0 = riding, 1 = low side, 2 = high side, 3 = hit something, 4 = flipped backwards, 5 = over the front
+  double fallen = fall::NONE;
 };
 
 struct Input {

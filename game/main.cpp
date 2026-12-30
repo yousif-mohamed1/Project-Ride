@@ -206,9 +206,9 @@ void Game::picture(double blend, float dt, std::vector<unsigned char>* save) {
     Move at;
     if (highway.place(at, c.bike.distance, c.bike.x)) {
       // Flipped backwards it comes down again. Over the front it turns a whole somersault.
-      const float tip = c.kind == 4   ? float(view.wheelie) * calm
-                        : c.kind == 5 ? (6.2831853f - float(view.stoppie)) * calm
-                                      : 0;
+      const float tip = c.kind == fall::BACKWARDS        ? float(view.wheelie) * calm
+                        : c.kind == fall::OVER_THE_FRONT ? (6.2831853f - float(view.stoppie)) * calm
+                                                         : 0;
       bike.fall(at, c.bike, 9 * dt * std::exp(-after), tip);
       if (c.bike.up < 0.05 && dt > 0)
         drops.spark(bike.root.at + Vec{0, -0.1f, 0}, float(c.bike.across), -float(c.bike.along), dt);

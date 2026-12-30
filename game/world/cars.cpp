@@ -132,9 +132,9 @@ void Cars::draw(Graphics& g, const View& view, const Highway& road, float dt) {
     put(kind.front, front, at);
     put(kind.tail, tail, at);
     if (car.acceleration < -0.6 || car.speed < 0.3) put(kind.brake, brake, at);
-    if (car.signal != 0 && blink) {
+    if (car.signal != signal_to::NOBODY && blink) {
       for (const float side : {-1.0f, 1.0f}) {
-        if (car.signal != 2 && float(car.signal) != side) continue;
+        if (car.signal != signal_to::BOTH_SIDES && float(car.signal) != side) continue;
         for (const float z : {-kind.half + 0.12f, kind.tailZ})
           put(signalShape, signal, at * moveTo({side * kind.signals, kind.tailY, z}));
       }

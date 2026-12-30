@@ -35,7 +35,7 @@ int main() {
   CHECK(ride.t100 > 2 && ride.t100 < 6);
 
   // Getting up after a fall is a standstill too.
-  ride.bike.fallen = 1;
+  ride.bike.fallen = fall::LOW_SIDE;
   while (!ride.down) ride.step();
   ride.getUp();
   CHECK(ride.timer == 0);

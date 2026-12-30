@@ -25,14 +25,14 @@ Crash startCrash(const Bike& bike, double kind, double speedLeft) {
   both.roll = bike.lean;
   crash.bike = crash.rider = both;
   crash.rider.up = 0.45;
-  if (kind == 1) {
+  if (kind == fall::LOW_SIDE) {
     // The tyres are gone and the bike drops onto its side. The rider slides behind it, feet first.
     crash.bike.rollRate = side * 2.5;
     crash.bike.yawRate = bike.frontSlide > 0.2 ? -side * 1.2 : side * 2.2;
     crash.rider.yaw = bike.heading + PI;
     crash.rider.along *= 0.98;
     crash.rider.rollRate = side * 1.5;
-  } else if (kind == 2) {
+  } else if (kind == fall::HIGH_SIDE) {
     // The bike snaps upright and over, and throws the rider up and to the outside.
     crash.bike.rollRate = -side * 7;
     crash.bike.rise = 1.6;
@@ -41,7 +41,7 @@ Crash startCrash(const Bike& bike, double kind, double speedLeft) {
     crash.rider.rise = 3.6;
     crash.rider.across -= side * 2.5;
     crash.rider.rollRate = -side * 6;
-  } else if (kind == 4) {
+  } else if (kind == fall::BACKWARDS) {
     // The bike comes over backwards. The rider slides off behind it and lands on his back.
     crash.bike.rise = 1.2;
     crash.bike.rollRate = side * 3;
@@ -49,7 +49,7 @@ Crash startCrash(const Bike& bike, double kind, double speedLeft) {
     crash.rider.rise = 0.8;
     crash.rider.up = 0.7;
     crash.rider.rollRate = side * 0.8;
-  } else if (kind == 5) {
+  } else if (kind == fall::OVER_THE_FRONT) {
     // The back comes over the front and throws the rider ahead of the bike.
     crash.bike.rise = 2.2;
     crash.bike.along *= 0.8;
@@ -76,7 +76,7 @@ Crash startCrash(const Bike& bike, double kind, double speedLeft) {
 }
 
 // rest: roll angles where this body can lie still, measured from its flat side.
-static void fall(Falling& body, double friction, double flat, double half, const Config& cfg, double dt) {
+static void tumble(Falling& body, double friction, double flat, double half, const Config& cfg, double dt) {
   body.rise -= GRAVITY * dt;
   body.up += body.rise * dt;
   if (body.up <= 0) {
@@ -122,7 +122,7 @@ static void fall(Falling& body, double friction, double flat, double half, const
 
 void stepCrash(Crash& crash, const Config& cfg, double dt) {
   crash.time += dt;
-  const double wet = std::min(1.0, 0.45 + 0.55 * cfg.tyreGrip / 1.4);  // everything slides further on water
-  fall(crash.bike, BIKE_FRICTION * wet, 0.5 * PI - 0.1, PI, cfg, dt);  // on its left or right side
-  fall(crash.rider, RIDER_FRICTION * wet, 0, PI, cfg, dt);             // on the back or the belly
+  const double wet = std::min(1.0, 0.45 + 0.55 * cfg.tyreGrip / 1.4);    // everything slides further on water
+  tumble(crash.bike, BIKE_FRICTION * wet, 0.5 * PI - 0.1, PI, cfg, dt);  // on its left or right side
+  tumble(crash.rider, RIDER_FRICTION * wet, 0, PI, cfg, dt);             // on the back or the belly
 }

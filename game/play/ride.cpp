@@ -107,7 +107,7 @@ void Ride::step() {
   const Obstacle me = {bike.distance, bike.x, bike.speed, 2, 0.7};
   stepTraffic(traffic, &me, 1, STEP);
   const double left = touchTraffic(traffic, bike, cfg);
-  if (bike.fallen != 0) {
+  if (bike.fallen != fall::NONE) {
     crash = crashBefore = startCrash(bike, bike.fallen, left < 0 ? bike.speed * 0.6 : left);
     down = true;
   }
@@ -177,7 +177,7 @@ bool Ride::tooFast() const {
 std::string Ride::hint(const std::string& shiftUp, const std::string& restart) const {
   static const char* FALLS[] = {"", "LOW SIDE", "HIGH SIDE", "CRASH", "FLIPPED OVER", "OVER THE BARS"};
   const auto degrees = [](double angle) { return std::to_string(int(std::round(angle * 57.3))) + "\xB0"; };
-  if (bike.fallen != 0) return std::string(FALLS[int(bike.fallen)]) + "   (" + restart + ": get up)";
+  if (bike.fallen != fall::NONE) return std::string(FALLS[int(bike.fallen)]) + "   (" + restart + ": get up)";
   if (bike.frontSlide > 0.03) return "FRONT SLIDING! LET GO OF THE BRAKE";
   if (bike.wheelie > 0.75) return "TOO HIGH! LET GO OF THE GAS AND TAP THE BRAKE";
   if (bike.stoppie > 0.5) return "TOO HIGH! LET GO OF THE BRAKE";

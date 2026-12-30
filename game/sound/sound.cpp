@@ -22,7 +22,7 @@ SoundState soundState(const Ride& ride, const Options& options, double time) {
   s.rpm = std::min(bike.rpm, cfg.redlineRpm);
   s.load = throttle;
   s.speed = bike.speed;
-  s.off = bike.fallen != 0;  // the engine dies when the bike lies on its side
+  s.off = bike.fallen != fall::NONE;  // the engine dies when the bike lies on its side
   // The rev limiter cuts the engine many times a second: brap-brap-brap.
   s.cut = bike.shiftTimer > 0 || bike.fuelCut != 0 || (limiter && int(time / 0.032) % 2);
   // A wet tyre slides quietly.
@@ -32,7 +32,7 @@ SoundState soundState(const Ride& ride, const Options& options, double time) {
                                                      bike.gripLimited != 0      ? 0.8
                                                      : bike.stoppieLimited != 0 ? 0.3
                                                                                 : 0.0);
-  s.scrape = bike.touchingRail != 0 || bike.fallen != 0 ? std::min(1.0, bike.speed / 20) : 0;
+  s.scrape = bike.touchingRail != 0 || bike.fallen != fall::NONE ? std::min(1.0, bike.speed / 20) : 0;
   s.helmet = options.camera == HELMET;
   s.wet = options.wet;
   // How loud the traffic is on each side: close cars, and the more the speeds differ, the more they rush.
@@ -41,7 +41,7 @@ SoundState soundState(const Ride& ride, const Options& options, double time) {
     const double across = car.x - bike.x,
                  along = std::max(0.0, std::abs(car.distance - bike.distance) - car.length / 2);
     const double loud = std::min(1.0, (0.25 * car.speed + std::abs(car.speed - bike.speed)) / 30) /
-                        (1 + along * along / 16 + across * across / 9) * (car.kind == 2 ? 1.6 : 1);
+                        (1 + along * along / 16 + across * across / 9) * (car.kind == vehicle::TRUCK ? 1.6 : 1);
     const double side = std::clamp(across / 2.5, -1.0, 1.0);
     s.carsLeft += loud * (1 - 0.7 * side);
     s.carsRight += loud * (1 + 0.7 * side);
@@ -250,8 +250,8 @@ void Sound::update(const Ride& ride, const Options& options, double time) {
   const Bike& bike = ride.bike;
   double bang = 0;
   if (bike.gear != gear && bike.speed > 0) bang = bike.gear > gear ? 1 : 0.6;
-  if (bike.fallen != 0 && !down) bang = 1;
-  down = bike.fallen != 0;
+  if (bike.fallen != fall::NONE && !down) bang = 1;
+  down = bike.fallen != fall::NONE;
   gear = bike.gear;
   const SoundState state = soundState(ride, options, time);
   const std::lock_guard guard(player->lock);
