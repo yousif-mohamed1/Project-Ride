@@ -531,7 +531,9 @@ bool Graphics::open(void* window, int w, int h) {
   c.list->Close();
   D3D12_FEATURE_DATA_D3D12_OPTIONS5 can = {};
   c.device->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS5, &can, sizeof can);
-  if (can.RaytracingTier >= D3D12_RAYTRACING_TIER_1_1 && SUCCEEDED(c.list->QueryInterface(MAKE(c.traceList))))
+  // Without a real card Windows draws with the processor. It may say that it traces rays, but far too slowly.
+  const bool real = !(about.Flags & DXGI_ADAPTER_FLAG_SOFTWARE);
+  if (real && can.RaytracingTier >= D3D12_RAYTRACING_TIER_1_1 && SUCCEEDED(c.list->QueryInterface(MAKE(c.traceList))))
     c.device->QueryInterface(MAKE(c.tracer));
   D3D12_QUERY_HEAP_DESC clock = {D3D12_QUERY_HEAP_TYPE_TIMESTAMP, 2 * FRAMES, 0};
   c.device->CreateQueryHeap(&clock, MAKE(c.clock));
