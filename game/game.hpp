@@ -17,6 +17,8 @@
 
 #include <windows.h>
 
+#include <chrono>
+
 struct Game {
   HWND window = nullptr;
   Graphics graphics;
@@ -39,6 +41,7 @@ struct Game {
   double seed = 0;      // for tests: always this traffic. 0 = another one each time
   double time = 0;
   double airTime = 0;             // the same, but it stands still while the game is paused
+  std::chrono::steady_clock::time_point last = {};  // when the last picture began
   float curtain = 0, turned = 0;  // black over the picture, 0..1. How far the garage was turned with the mouse
   bool inGarage = false;
   bool alone = false;                                      // the bike without its rider
@@ -51,6 +54,7 @@ struct Game {
   void shadows(bool down);
   void finish(const Scenery& s, float dt, std::vector<unsigned char>* save);
   void picture(double blend, float dt, std::vector<unsigned char>* save = nullptr);
+  bool resting();
   void frame();
   void key(int key, bool down, bool again);
   void usePad();

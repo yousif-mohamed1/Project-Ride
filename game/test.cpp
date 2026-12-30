@@ -2,9 +2,11 @@
 // Use: ProjectRide.exe --picture picture.png name=number ...   for example: distance=500 speed=60 camera=1 wet=1
 // seed=7: other traffic. The same seed gives the same picture.
 // away=1: another window comes to the front, which pauses the ride.
+// calm=1 logs how many pictures the menu draws in 2 seconds.
 // It also writes picture.png.log, the log of this run.
 // frames=600 also measures how long each picture takes.
 #include "game.hpp"
+#include "log.hpp"
 
 #include <chrono>
 #include <cstdio>
@@ -127,6 +129,19 @@ int testRide(Game& game, const wchar_t* picture, int count, wchar_t** words) {
               game.graphics.height, all / frames * 1000, card / float(frames), steps / frames * 1000);
       fclose(file);
     }
+  }
+  if (number(L"calm", 0) > 0) {  // the real loop, as in the menu
+    int drawn = 0;
+    const auto start = std::chrono::steady_clock::now();
+    while (std::chrono::steady_clock::now() - start < std::chrono::seconds(2)) {
+      MSG message;
+      while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) DispatchMessageW(&message);
+      if (game.resting()) continue;
+      game.last = std::chrono::steady_clock::now();
+      game.picture(1, 1.0f / 60);
+      drawn++;
+    }
+    logLine("Menu: %d pictures in 2 seconds", drawn);
   }
   game.graphics.close();
   return good ? 0 : 1;

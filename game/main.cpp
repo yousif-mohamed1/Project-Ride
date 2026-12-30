@@ -3,6 +3,7 @@
 #include "game.hpp"
 #include "log.hpp"
 #include "version.hpp"
+#include "pace.hpp"
 
 #include <shellapi.h>
 #include <windowsx.h>
@@ -286,9 +287,24 @@ void Game::picture(double blend, float dt, std::vector<unsigned char>* save) {
   finish(s, real, save);
 }
 
+using Clock = std::chrono::steady_clock;
+
+// Rests while nothing moves fast, and wakes up for the mouse and the keys. False: it is time for the next picture.
+bool Game::resting() {
+  const bool calm = menu.open || GetForegroundWindow() != window;
+  const double rest = restBefore(calm, std::chrono::duration<double>(Clock::now() - last).count());
+  if (rest <= 0) return false;
+  // The normal clock of Windows is up to 16 ms late, which would make the menu jerky.
+  static const HANDLE timer =
+      CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
+  LARGE_INTEGER due;
+  due.QuadPart = -LONGLONG(rest * 1e7) - 1;
+  if (timer) SetWaitableTimer(timer, &due, 0, nullptr, nullptr, FALSE);
+  MsgWaitForMultipleObjectsEx(timer ? 1 : 0, &timer, DWORD(rest * 1000) + 1, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+  return true;
+}
+
 void Game::frame() {
-  using Clock = std::chrono::steady_clock;
-  static Clock::time_point last = Clock::now();
   static double waiting = 0;  // real time not yet simulated
   const auto now = Clock::now();
   const double dt = std::min(std::chrono::duration<double>(now - last).count(), 0.1);
@@ -505,6 +521,7 @@ int main() {
   GetClientRect(it.window, &inside);
   it.graphics.resize(inside.right, inside.bottom);
   it.screen.resize(it.graphics);
+  it.last = Clock::now();
   for (;;) {
     MSG message;
     while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
@@ -522,6 +539,7 @@ int main() {
       Sleep(50);
       continue;
     }
+    if (it.resting()) continue;
     it.frame();
     if (it.graphics.lost()) {
       logLine("Error: the graphics card stopped answering");
