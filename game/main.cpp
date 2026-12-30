@@ -461,5 +461,14 @@ int main() {
       continue;
     }
     it.frame();
+    if (it.graphics.lost()) {
+      it.holdMouse(false);
+      it.sound.close();
+      MessageBoxW(it.window,
+                  L"The graphics card stopped answering, so the game has to close. Please start it again.\n\n"
+                  L"If this keeps happening, install the newest driver for your graphics card.",
+                  L"Project Ride", MB_ICONERROR);
+      return 1;
+    }
   }
 }

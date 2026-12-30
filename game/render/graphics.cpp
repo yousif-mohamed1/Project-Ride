@@ -92,6 +92,7 @@ struct Graphics::Card {
   ID3D12PipelineState *shape[3] = {}, *line[3] = {}, *sky = nullptr, *blur = nullptr, *shrink = nullptr,
                       *grow = nullptr, *finish = nullptr, *flat = nullptr;
   int pictureCount = 0;
+  bool lost = false;  // see Graphics::lost
   struct Place {
     unsigned firstCorner, corners;
     int firstPoint;
@@ -111,6 +112,18 @@ struct Graphics::Card {
     return h;
   }
 
+  // True when Windows says no. While the game runs that means the card is gone, or has no memory left.
+  bool failed(HRESULT answer) {
+    if (FAILED(answer)) lost = true;
+    return FAILED(answer);
+  }
+  // Where the game can reach this memory, or nullptr when the card is gone.
+  void* map(ID3D12Resource* what) {
+    void* at = nullptr;
+    if (lost || failed(what->Map(0, nullptr, &at))) return nullptr;
+    if (!at) lost = true;
+    return at;
+  }
   void wait(UINT64 value) {
     if (fence->GetCompletedValue() >= value) return;
     fence->SetEventOnCompletion(value, done);
@@ -135,9 +148,9 @@ struct Graphics::Card {
     const auto state =
         type == D3D12_HEAP_TYPE_UPLOAD ? D3D12_RESOURCE_STATE_GENERIC_READ : D3D12_RESOURCE_STATE_COPY_DEST;
     ID3D12Resource* result = nullptr;
-    device->CreateCommittedResource(&where, D3D12_HEAP_FLAG_NONE, &what,
-                                    type == D3D12_HEAP_TYPE_DEFAULT ? D3D12_RESOURCE_STATE_COMMON : state, nullptr,
-                                    MAKE(result));
+    failed(device->CreateCommittedResource(&where, D3D12_HEAP_FLAG_NONE, &what,
+                                           type == D3D12_HEAP_TYPE_DEFAULT ? D3D12_RESOURCE_STATE_COMMON : state,
+                                           nullptr, MAKE(result)));
     return result;
   }
   // A buffer that the card itself writes.
@@ -155,7 +168,7 @@ struct Graphics::Card {
                                 D3D12_TEXTURE_LAYOUT_ROW_MAJOR,
                                 D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS};
     ID3D12Resource* result = nullptr;
-    device->CreateCommittedResource(&where, D3D12_HEAP_FLAG_NONE, &what, state, nullptr, MAKE(result));
+    failed(device->CreateCommittedResource(&where, D3D12_HEAP_FLAG_NONE, &what, state, nullptr, MAKE(result)));
     return result;
   }
   D3D12_RAYTRACING_GEOMETRY_DESC triangles(UINT64 pointsAt, UINT points, UINT64 cornersAt, UINT corners) {
@@ -224,7 +237,8 @@ struct Graphics::Card {
     } else
       clear.Color[3] = 1;
     ID3D12Resource* result = nullptr;
-    device->CreateCommittedResource(&where, D3D12_HEAP_FLAG_NONE, &what, state, flags ? &clear : nullptr, MAKE(result));
+    failed(device->CreateCommittedResource(&where, D3D12_HEAP_FLAG_NONE, &what, state, flags ? &clear : nullptr,
+                                           MAKE(result)));
     return result;
   }
   void change(ID3D12Resource* what, D3D12_RESOURCE_STATES from, D3D12_RESOURCE_STATES to) {
@@ -244,7 +258,7 @@ struct Graphics::Card {
   }
   void makeScreen(int width, int height) {
     for (int i = 0; i < 3; i++) {
-      swap->GetBuffer(UINT(i), MAKE(back[i]));
+      if (failed(swap->GetBuffer(UINT(i), MAKE(back[i])))) return;
       device->CreateRenderTargetView(back[i], nullptr, target(i));
     }
     const auto paint = D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET;
@@ -255,6 +269,7 @@ struct Graphics::Card {
     full = picture(width, height, 1, WIDE, 1, D3D12_RESOURCE_FLAG_NONE, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
     depth = picture(width, height, 1, DEEP, SHARP, D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL,
                     D3D12_RESOURCE_STATE_DEPTH_WRITE);
+    if (lost) return;
     device->CreateRenderTargetView(world, nullptr, target(WORLD_TARGET));
     device->CreateRenderTargetView(bike, nullptr, target(BIKE_TARGET));
     device->CreateShaderResourceView(worldPicture, nullptr, slot(WORLD_PICTURE));
@@ -271,6 +286,7 @@ struct Graphics::Card {
     for (int i = 0; i < GLARE_SIZES; i++) {
       glare[i] = picture(std::max(1, width >> (i + 1)), std::max(1, height >> (i + 1)), 1, WIDE, 1, paint,
                          D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+      if (lost) return;
       device->CreateRenderTargetView(glare[i], nullptr, target(GLARE_TARGET + i));
       device->CreateShaderResourceView(glare[i], nullptr, slot(GLARE_PICTURE + i));
     }
@@ -278,6 +294,7 @@ struct Graphics::Card {
 
   // Copies pixels to the card. sizes: bytes in one row, for each level.
   void fill(ID3D12Resource* what, const std::vector<const void*>& levels, D3D12_RESOURCE_STATES before) {
+    if (lost) return;
     const D3D12_RESOURCE_DESC about = what->GetDesc();
     const UINT count = UINT(levels.size());
     std::vector<D3D12_PLACED_SUBRESOURCE_FOOTPRINT> places(count);
@@ -286,8 +303,8 @@ struct Graphics::Card {
     UINT64 total = 0;
     device->GetCopyableFootprints(&about, 0, count, 0, places.data(), rows.data(), sizes.data(), &total);
     ID3D12Resource* from = buffer(total, D3D12_HEAP_TYPE_UPLOAD);
-    char* at = nullptr;
-    from->Map(0, nullptr, reinterpret_cast<void**>(&at));
+    char* at = static_cast<char*>(map(from));
+    if (!at) return;
     for (UINT i = 0; i < count; i++) {
       for (UINT row = 0; row < rows[i]; row++) {
         memcpy(at + places[i].Offset + row * places[i].Footprint.RowPitch,
@@ -436,8 +453,9 @@ bool Graphics::open(void* window, int w, int h) {
   for (int i = 0; i < FRAMES; i++) {
     c.device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, MAKE(c.memory[i]));
     c.room[i] = c.buffer(ROOM, D3D12_HEAP_TYPE_UPLOAD);
-    c.room[i]->Map(0, nullptr, reinterpret_cast<void**>(&c.roomAt[i]));
+    c.roomAt[i] = static_cast<char*>(c.map(c.room[i]));
   }
+  if (c.lost) return false;
   c.device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, c.memory[0], nullptr, MAKE(c.list));
   c.list->Close();
   D3D12_FEATURE_DATA_D3D12_OPTIONS5 can = {};
@@ -448,23 +466,32 @@ bool Graphics::open(void* window, int w, int h) {
   c.device->CreateQueryHeap(&clock, MAKE(c.clock));
   c.times = c.buffer(2 * FRAMES * sizeof(UINT64), D3D12_HEAP_TYPE_READBACK);
   c.makeScreen(width, height);
-  if (!c.pipelines()) return false;
+  if (c.lost || !c.pipelines()) return false;
   canTrace = rays = c.tracer != nullptr;
   return true;
 }
 
+bool Graphics::lost() const { return card && card->lost; }
+
+void Graphics::loseCard() {
+  ID3D12Device5* device = nullptr;
+  if (SUCCEEDED(card->device->QueryInterface(MAKE(device)))) device->RemoveDevice();
+  drop(device);
+}
+
 void Graphics::resize(int w, int h) {
-  if (!card || w < 8 || h < 8 || (w == width && h == height)) return;
+  if (!card || card->lost || w < 8 || h < 8 || (w == width && h == height)) return;
   width = w;
   height = h;
   card->waitForAll();
   card->freeScreen();
-  card->swap->ResizeBuffers(3, UINT(w), UINT(h), SCREEN, DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT);
-  card->makeScreen(w, h);
+  if (!card->failed(
+          card->swap->ResizeBuffers(3, UINT(w), UINT(h), SCREEN, DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT)))
+    card->makeScreen(w, h);
 }
 
 void Graphics::close() {
-  if (card && card->fence) card->waitForAll();  // Windows takes back the rest
+  if (card && card->fence && !card->lost) card->waitForAll();  // Windows takes back the rest
 }
 
 int Graphics::addShape(const Shape& shape) {
@@ -508,6 +535,7 @@ int Graphics::addPicture(int w, int h, const unsigned char* pixels, bool screenC
 }
 
 void Graphics::changePicture(int slot, int w, int h, const unsigned char* pixels) {
+  if (card->lost) return;
   card->waitForAll();
   auto*& p = card->pictures[slot];
   drop(p);
@@ -532,13 +560,14 @@ void Graphics::load() {
   Card& c = *card;
   const UINT64 points = c.allPoints.size() * sizeof(Vertex), corners = c.allCorners.size() * sizeof(unsigned);
   ID3D12Resource* from = c.buffer(points + corners, D3D12_HEAP_TYPE_UPLOAD);
-  char* at = nullptr;
-  from->Map(0, nullptr, reinterpret_cast<void**>(&at));
+  char* at = static_cast<char*>(c.map(from));
+  if (!at) return;
   memcpy(at, c.allPoints.data(), points);
   memcpy(at + points, c.allCorners.data(), corners);
   from->Unmap(0, nullptr);
   c.shapes = c.buffer(points, D3D12_HEAP_TYPE_DEFAULT);
   c.corners = c.buffer(corners, D3D12_HEAP_TYPE_DEFAULT);
+  if (c.lost) return;
   c.waitForAll();
   c.memory[c.frame]->Reset();
   c.list->Reset(c.memory[c.frame], nullptr);
@@ -585,6 +614,7 @@ void Graphics::growTrees() {
   c.bandTree = c.own(bandSize, TREE);
   c.worldTree = c.own(worldSize, TREE);
   c.work = c.own(most, D3D12_RESOURCE_STATE_COMMON);
+  if (c.lost) return;
   c.change(c.work, D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
   for (size_t i = 0; i < c.places.size(); i++) {
     const auto shape = what(i);
@@ -616,13 +646,22 @@ void Graphics::flat(int picture, const std::vector<FlatPoint>& points) {
 }
 
 void Graphics::show(const Scenery& s, std::vector<unsigned char>* save) {
+  if (!card->lost) paint(s, save);
+  parts.clear();
+  copies.clear();
+  moving.clear();
+  flats.clear();
+}
+
+void Graphics::paint(const Scenery& s, std::vector<unsigned char>* save) {
   Card& c = *card;
   WaitForSingleObjectEx(c.ready, 100, TRUE);
   c.frame = (c.frame + 1) % FRAMES;
   c.wait(c.frameSent[c.frame]);
   if (c.frameSent[c.frame]) {
-    UINT64 *times = nullptr, perSecond = 1;
-    c.times->Map(0, nullptr, reinterpret_cast<void**>(&times));
+    UINT64 perSecond = 1;
+    const auto* times = static_cast<const UINT64*>(c.map(c.times));
+    if (!times) return;
     c.queue->GetTimestampFrequency(&perSecond);
     graphicsTime = float(times[2 * c.frame + 1] - times[2 * c.frame]) * 1000 / float(perSecond);
     c.times->Unmap(0, nullptr);
@@ -886,6 +925,7 @@ void Graphics::show(const Scenery& s, std::vector<unsigned char>* save) {
   const UINT row = (UINT(width) * 4 + 255) & ~255u;
   if (save) {
     copied = c.buffer(UINT64(row) * UINT64(height), D3D12_HEAP_TYPE_READBACK);
+    if (!copied) return;
     c.change(c.back[screen], RENDER, D3D12_RESOURCE_STATE_COPY_SOURCE);
     D3D12_TEXTURE_COPY_LOCATION from = {}, into = {};
     from.pResource = c.back[screen];
@@ -904,16 +944,12 @@ void Graphics::show(const Scenery& s, std::vector<unsigned char>* save) {
   c.frameSent[c.frame] = c.sent;
   if (save) {
     c.wait(c.sent);
-    unsigned char* pixels = nullptr;
-    copied->Map(0, nullptr, reinterpret_cast<void**>(&pixels));
+    const auto* pixels = static_cast<const unsigned char*>(c.map(copied));
+    if (!pixels) return;
     save->resize(size_t(width * height * 4));
     for (int y = 0; y < height; y++) memcpy(save->data() + y * width * 4, pixels + size_t(y) * row, size_t(width * 4));
     copied->Unmap(0, nullptr);
     drop(copied);
   }
-  c.swap->Present(1, 0);
-  parts.clear();
-  copies.clear();
-  moving.clear();
-  flats.clear();
+  c.failed(c.swap->Present(1, 0));
 }

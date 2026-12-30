@@ -77,6 +77,21 @@ int testRide(Game& game, int count, wchar_t** words) {
       game.picture(1, 1.0f / 60);
     }
   }
+  // The card stops in the middle of the ride. 1 = the next picture must notice, 2 = a new size of the window, 3 = a
+  // picture for a file. After that nothing may crash.
+  if (const double lose = number(L"lose", 0); lose > 0) {
+    game.graphics.loseCard();
+    std::vector<unsigned char> none;
+    if (lose == 1) game.picture(1, 1.0f / 60);
+    if (lose == 2) game.graphics.resize(900, 600);
+    if (lose == 3) game.picture(1, 1.0f / 60, &none);
+    const bool noticed = game.graphics.lost();
+    game.graphics.resize(910, 610);
+    game.screen.resize(game.graphics);
+    game.picture(1, 1.0f / 60, &none);
+    game.graphics.close();
+    return noticed && none.empty() ? 0 : 1;
+  }
   std::vector<unsigned char> pixels;
   if (const double part = number(L"loading", 0); part > 0) {
     drawLoading(game.screen, float(part), "Building the bikes");

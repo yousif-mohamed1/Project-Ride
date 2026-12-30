@@ -87,6 +87,9 @@ class Graphics {
   bool open(void* window, int width, int height);  // false: this PC cannot do it
   void resize(int width, int height);
   void close();
+  // The card stopped working, for example because its driver crashed. From then on nothing here does anything.
+  bool lost() const;
+  void loseCard();  // for tests: make that happen
 
   int addShape(const Shape& shape);
   int addLook(const Look& look) {
@@ -127,6 +130,7 @@ class Graphics {
     size_t points;
   };
   void growTrees();
+  void paint(const Scenery& scenery, std::vector<unsigned char>* save);
   std::vector<Part> parts;
   std::vector<Copy> copies;
   std::vector<Vertex> moving;  // points that are new every frame
