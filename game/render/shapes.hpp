@@ -25,7 +25,6 @@ Shape cylinder(float top, float bottom, float height, int sides);
 // startAround, around, startDown, down: which part of the ball, in radians.
 Shape ball(float radius, int sides, int rings, float startAround = 0, float around = 6.2831853f, float startDown = 0,
            float down = 3.1415927f);
-Shape ring(float radius, float tube, int tubeSides, int sides);
 // A slab drawn from the side as {forwards, up} points, then given a width and rounded edges.
 struct Side {
   float forward, up;

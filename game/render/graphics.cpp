@@ -309,7 +309,7 @@ struct Graphics::Card {
     }
   }
 
-  // Copies pixels to the card. sizes: bytes in one row, for each level.
+  // Copies pixels to the card. levels: the picture, and then its smaller sizes. before: how the card used it until now.
   void fill(ID3D12Resource* what, const std::vector<const void*>& levels, D3D12_RESOURCE_STATES before) {
     if (lost) return;
     const D3D12_RESOURCE_DESC about = what->GetDesc();

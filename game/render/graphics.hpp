@@ -54,8 +54,8 @@ struct Lamp {
   float narrow = -2;
 };
 
-// A corner of something flat on the screen, in pixels. half > 0: a box with round corners, and u, v
-// are the distance from its middle. half = 0: a letter.
+// A corner of something flat on the screen, in pixels. halfWidth > 0: a box with round corners, and u, v
+// are the distance from its middle. halfWidth = 0: a letter.
 struct FlatPoint {
   float x, y, u, v, halfWidth, halfHeight, round, color[4];
 };
@@ -117,7 +117,7 @@ class Graphics {
   void lines(Layer layer, Blend blend, int look, const std::vector<Vertex>& points);
   void flat(int letters, const std::vector<FlatPoint>& points);  // three for each triangle
 
-  // Shows everything drawn since the last time. save: also write it to this file, as raw pixels.
+  // Shows everything drawn since the last time. save: also put it in here, 4 bytes for each pixel.
   void show(const Scenery& scenery, std::vector<unsigned char>* save = nullptr);
   int width = 0, height = 0;
   float graphicsTime = 0;  // ms the card worked on the last picture

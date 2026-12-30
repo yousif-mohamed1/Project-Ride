@@ -113,20 +113,6 @@ Shape ball(float radius, int sides, int rings, float startAround, float around, 
   return s;
 }
 
-Shape ring(float radius, float tube, int tubeSides, int sides) {
-  Shape s;
-  for (int row = 0; row <= tubeSides; row++) {
-    for (int i = 0; i <= sides; i++) {
-      const float a = 2 * PI * float(i) / float(sides), b = 2 * PI * float(row) / float(tubeSides);
-      const Vec n = {std::cos(b) * std::cos(a), std::cos(b) * std::sin(a), std::sin(b)};
-      s.points.push_back({Vec{radius * std::cos(a), radius * std::sin(a), 0} + n * tube, n, float(i) / float(sides),
-                          float(row) / float(tubeSides)});
-    }
-  }
-  joinRows(s, 0, tubeSides + 1, sides + 1);
-  return s;
-}
-
 // Cuts an outline into triangles by taking off one ear at a time. The outline goes against the clock.
 static std::vector<unsigned> cutEars(const std::vector<Side>& p) {
   std::vector<unsigned> left, result;

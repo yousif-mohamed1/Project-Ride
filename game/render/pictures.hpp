@@ -18,10 +18,9 @@ Picture softSpot(int size, float start, float at, float half);
 inline const float TREAD_WIDE = 0.24f;
 inline const int TREAD_BLOCKS = 11;  // times the pattern fits around a wheel
 Picture treadPicture(bool slick, float smear);
-// The face of the dashboard, 1200 x 640: 0 = a round dial and an LCD, 1 = a colour screen. DIGITS: 0-9, N, L, R and
-// nothing.
+// The face of the dashboard, 1200 x 640. kind: 0 = a round dial and an LCD, 1 = a colour screen.
 Picture dashPicture(int kind);
-Picture digitPicture();  // 14 next to each other
+Picture digitPicture();  // 0-9, N, L, R and nothing: 14 next to each other
 Picture dialNumbers();   // 0-15 next to each other, for the round dial
 Picture concretePicture();
 bool savePicture(const wchar_t* file, int width, int height, const std::vector<unsigned char>& pixels);
@@ -34,5 +33,5 @@ struct Font {
   float ascent = 0;
   Letter letters[256];
 };
-// Draws the letters of every font into one picture. sizes: in pixels.
+// Draws the letters of every font into one picture, and fills in where each letter is.
 Picture makeFonts(std::vector<Font>& fonts);
