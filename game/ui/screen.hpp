@@ -27,6 +27,7 @@ class Screen {
   float text(const std::string& words, float x, float y, int size, int weight, Ink ink = {}, float align = 0);
   float widthOf(const std::string& words, int size, int weight) const;
   float width = 0, height = 864;
+  float grow = 1;  // in a small window letters stop shrinking, so what holds them has to be this much wider
 
  private:
   std::vector<FlatPoint> points;

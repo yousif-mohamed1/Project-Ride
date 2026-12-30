@@ -8,15 +8,16 @@ static const Ink WHITE = {}, PALE = {0xf2f4f8, 0.8f}, YELLOW = {0xffb02e}, NIGHT
 void Menu::draw(Screen& s, bool overRide) {
   width = s.width;
   height = s.height;
+  grow = s.grow;
   const std::vector<Row> all = rows();
   const auto actions = buttons();
   const std::vector<Place> spots = places();
   if (overRide) s.box(0, 0, s.width, s.height, 0, {NIGHT.color, 0.35f});
   // A dark panel that fades out to the right.
-  s.box(0, 0, PANEL - 60, s.height, 0, {NIGHT.color, 0.72f});
+  s.box(0, 0, panelEnd() - 60, s.height, 0, {NIGHT.color, 0.72f});
   for (int i = 0; i < 30; i++)
-    s.box(PANEL - 60 + 4 * float(i), 0, 4, s.height, 0, {NIGHT.color, 0.72f * (1 - (float(i) + 0.5f) / 30)});
-  const float left = LEFT, right = left + WIDE;
+    s.box(panelEnd() - 60 + 4 * float(i), 0, 4, s.height, 0, {NIGHT.color, 0.72f * (1 - (float(i) + 0.5f) / 30)});
+  const float left = LEFT, right = left + wide();
   static const char* TITLES[] = {"", "Garage", "Settings"};
   if (page == MAIN) {
     const float y = s.height * 0.2f;

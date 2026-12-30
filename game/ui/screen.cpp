@@ -14,6 +14,8 @@ std::string number(double value, int digits) {
   return text;
 }
 
+static const int SMALLEST = 12;  // pixels. Smaller letters are hard to read
+
 void Screen::build(Graphics& g) {
   const unsigned char nothing[4] = {};
   sheet = g.addPicture(1, 1, nothing, false, false);
@@ -23,12 +25,13 @@ void Screen::build(Graphics& g) {
 void Screen::resize(Graphics& g) {
   scale = std::max(0.4f, float(g.height) / height);
   width = float(g.width) / scale;
+  grow = std::max(1.0f, float(SMALLEST) / (17 * scale));
   if (madeFor == g.height) return;
   madeFor = g.height;
   fonts.clear();
   for (const auto& f : FONTS) {
     Font font;
-    font.size = std::max(6, int(std::lround(float(f.size) * scale)));
+    font.size = std::max(SMALLEST, int(std::lround(float(f.size) * scale)));
     font.weight = f.weight;
     fonts.push_back(font);
   }

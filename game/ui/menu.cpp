@@ -21,7 +21,7 @@ std::vector<Menu::Row> Menu::rows() const {
   }
   all.push_back({"Road", &Options::wet, {"Dry", "Wet, raining"}});
   all.push_back({"Traffic", &Options::traffic, {"None", "Light", "Heavy"}});
-  all.push_back({"Crashes", &Options::crashes, {"Off", "On", "On, no electronics"}});
+  all.push_back({"Crashes", &Options::crashes, {"Off", "On", "No electronics"}});
   all.push_back({"Camera", &Options::camera, {"Chase", "Low", "Helmet"}});
   all.push_back({"Camera shake", &Options::shakeOff, {"On", "Off"}});
   if (canTrace) all.push_back({"Graphics", &Options::rays, {"Fast", "Ray traced"}});
@@ -32,7 +32,8 @@ std::vector<Menu::Row> Menu::rows() const {
 
 std::vector<std::pair<std::string, std::function<void()>>> Menu::buttons() {
   const std::pair<std::string, std::function<void()>> go = {started ? "Continue" : "Play", [this] { play(); }};
-  if (page != MAIN) return {go, {"Back", [this] { show(MAIN); }}};
+  if (page == GARAGE) return {go, {"Back", [this] { show(MAIN); }}};
+  if (page == SETTINGS) return {go, {"Back", [this] { show(MAIN); }}, {"Normal settings", [this] { useNormal(); }}};
   std::vector<std::pair<std::string, std::function<void()>>> all = {go};
   if (started)
     all.push_back({"Restart", [this] {
@@ -74,6 +75,17 @@ void Menu::change(const Row& row, int value) {
 
 void Menu::save() { saveFailed = onSave && !onSave(); }
 
+// Everything on the settings page. The garage keeps its bike.
+void Menu::useNormal() {
+  const Options normal;
+  for (const Row& row : rows()) options->*row.value = normal.*row.value;
+  // With the keyboard these two are not on the page.
+  options->assist = normal.assist;
+  options->sensitivity = normal.sensitivity;
+  save();
+  onChange();
+}
+
 void Menu::play() {
   open = false;
   started = true;
@@ -103,7 +115,7 @@ std::vector<Menu::Place> Menu::places() {
       made.push_back({LEFT - 18, height * 0.2f + 130 + 60 * float(i), 420, 60, i, -1});
     return made;
   }
-  const float from = LEFT + 158, wide = LEFT + WIDE - from;
+  const float from = LEFT + 158 * grow, wide = LEFT + this->wide() - from;
   float y = 180;
   for (int i = 0; i < int(all.size()); i++, y += 52) {
     const int count = int(all[size_t(i)].choices.size());
@@ -111,7 +123,7 @@ std::vector<Menu::Place> Menu::places() {
       made.push_back({from - 9, y, wide - 60 + 18, 40, i, -1});
       continue;
     }
-    const int line = std::min(count, 3);  // three choices on a line
+    const int line = count > 3 ? 2 : count;  // choices on a line
     const float gap = 8, one = (wide - gap * float(line - 1)) / float(line);
     for (int c = 0; c < count; c++) {
       if (c > 0 && c % line == 0) y += 52;
@@ -120,9 +132,10 @@ std::vector<Menu::Place> Menu::places() {
   }
   y += numbersInPanel() ? 68 : 24;
   float x = LEFT;
-  const float unit = (WIDE - 12 * float(buttonCount - 1)) / float(buttonCount + 1);
+  const int first = buttonCount == 2 ? 2 : 1;  // how much wider Play is
+  const float unit = (this->wide() - 12 * float(buttonCount - 1)) / float(buttonCount - 1 + first);
   for (int i = 0; i < buttonCount; i++) {
-    const float w = i == 0 ? 2 * unit : unit;
+    const float w = i == 0 ? float(first) * unit : unit;
     made.push_back({x, y, w, 56, int(all.size()) + i, -1});
     x += w + 12;
   }
@@ -196,7 +209,7 @@ void Menu::mouse(float x, float y, bool down) {
     dragging = -1;
     free = false;
   }
-  if (click) free = x > PANEL;
+  if (click) free = x > panelEnd();
   const auto all = rows();
   for (const Place& place : places()) {
     const bool slider = place.item < int(all.size()) && place.choice < 0;

@@ -26,13 +26,13 @@ void drawDashboard(Screen& s, const Ride& ride, const Options& options, bool mut
 
   const auto record = [&](const char* name, const std::string& value, float y) {
     text(value, s.width - 20, y, 15, 600, WHITE, 1);
-    text(name, s.width - 105, y, 15, 400, WHITE, 1);
+    text(name, s.width - 35 - s.widthOf("000 km/h", 15, 600), y, 15, 400, WHITE, 1);
   };
   record("0-100", ride.t100 > 0 ? number(ride.t100, 2) + " s" : "--", 32);
   record("0-200", ride.t200 > 0 ? number(ride.t200, 2) + " s" : "--", 56);
   record("Top", number(ride.top) + " km/h", 80);
 
-  const float middle = s.width / 2, left = middle - 280, low = s.height - 20;
+  const float all = 600 * s.grow, middle = s.width / 2, left = middle - all / 2, low = s.height - 20;
   text(ride.hint(), middle, low - 102, 16, 700, YELLOW, 0.5f);
   if (options.steering != KEYBOARD) {
     // Where the mouse is. The mark in the middle = no lean.
@@ -40,15 +40,15 @@ void drawDashboard(Screen& s, const Ride& ride, const Options& options, bool mut
     s.box(middle - 1.5f, low - 90, 3, 4, 0, WHITE);
     s.box(middle + 168 * float(ride.controls.input.steer) - 7, low - 95, 14, 14, 7, YELLOW);
   }
-  s.box(left, low - 72, 560, 12, 6, {0xffffff, 0.15f});
+  s.box(left, low - 72, all, 12, 6, {0xffffff, 0.15f});
   const float revs = float(std::min(bike.rpm / ride.cfg.redlineRpm, 1.0));
-  s.box(left, low - 72, 560 * revs, 12, 6, revs > 0.93f ? Ink{0xff4040} : GREEN);
+  s.box(left, low - 72, all * revs, 12, 6, revs > 0.93f ? Ink{0xff4040} : GREEN);
 
   // Gear, speed, lean, rpm, tyres.
-  static const float WIDE[] = {1, 1.6f, 1.2f, 1.5f, 1.5f};
+  static const float WIDE[] = {1, 1.6f, 1.2f, 1.5f, 2.1f};
   float start = left;
   const auto cell = [&](int i, const std::string& value, const std::string& unit, int size, Ink ink = {}) {
-    const float wide = 560 * WIDE[i] / 6.8f;
+    const float wide = all * WIDE[i] / 7.4f;
     const float space = unit.empty() ? 0 : 5;
     // Measure both parts first, so together they stand in the middle.
     const float a = s.widthOf(value, size, size == 48 ? 700 : 400), b = s.widthOf(unit, 14, 400);
@@ -64,11 +64,13 @@ void drawDashboard(Screen& s, const Ride& ride, const Options& options, bool mut
   cell(2, number(std::abs(bike.lean) * 57.29578) + "\xB0", "lean", 26);
   cell(3, number(std::round(bike.rpm / 100) * 100), "rpm", 26);
   // Front and back. They grip best at the temperature in the settings.
+  const bool cold = coldest < -22, hot = !cold && hottest > 35;
   cell(4, warm(bike.frontHeat) + " " + warm(bike.rearHeat),
-       "\xB0"
-       "C tyres",
+       std::string("\xB0") + (cold  ? "C cold tyres"
+                              : hot ? "C hot tyres"
+                                    : "C tyres"),
        26,
-       coldest < -22  ? Ink{0x7fb8ff}
-       : hottest > 35 ? Ink{0xff8a5c}
-                      : WHITE);
+       cold  ? Ink{0x7fb8ff}
+       : hot ? Ink{0xff8a5c}
+             : WHITE);
 }

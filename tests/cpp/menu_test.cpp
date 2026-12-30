@@ -47,7 +47,7 @@ static void enterChangesARow() {
     p.press(KEY_ENTER);
     CHECK(p.options.steering == next);
   }
-  p.press(KEY_UP, 3);  // over the two buttons to the volume: a slider has no next choice
+  p.press(KEY_UP, 4);  // over the three buttons to the volume: a slider has no next choice
   p.press(KEY_ENTER);
   CHECK(p.options.volume == 80);
   p.press(KEY_LEFT);
@@ -80,6 +80,23 @@ static void enterPressesWhatTheMousePointsAt() {
   CHECK(p.quits == 2);
 }
 
+static void normalSettingsComeBack() {
+  Player p;
+  p.options.bike = 2;
+  p.options.steering = MOUSE;
+  p.options.sensitivity = 120;
+  p.options.volume = 0;
+  p.options.camera = HELMET;
+  p.options.rays = 0;
+  p.menu.show(Menu::SETTINGS);
+  p.press(KEY_UP, 2);
+  p.press(KEY_ENTER);
+  const Options normal;
+  CHECK(p.options.steering == normal.steering && p.options.sensitivity == normal.sensitivity);
+  CHECK(p.options.volume == normal.volume && p.options.camera == normal.camera && p.options.rays == normal.rays);
+  CHECK(p.options.bike == 2);  // the garage is another page
+}
+
 static void mouseChoosesAndDrags() {
   Player p;
   p.click(100, mainButton(2));
@@ -100,5 +117,6 @@ int main() {
   enterChangesARow();
   enterPressesWhatTheMousePointsAt();
   mouseChoosesAndDrags();
+  normalSettingsComeBack();
   return done();
 }
