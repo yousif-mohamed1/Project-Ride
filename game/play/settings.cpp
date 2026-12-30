@@ -178,6 +178,7 @@ static Config normalBike() {
   c.crashes = 0;
   c.abs = 1;              // 0 = switched off: squeeze too hard and the front wheel locks
   c.absLeanError = 0.35;  // how much too late ABS lets go in a deep lean (0 = never too late)
+  c.absLeanBite = 0;      // how much harder than maxBrakeForce the brake then bites, for tyres that would hold it all
   c.fallSlide = 24;       // degrees the back can step out before the bike goes down
   c.highSideKick = 1.2;   // sudden grip (m/s^2) x slide (radians) that throws the rider off, above 10 degrees
   c.hitCrash = 5;         // m/s into a rail or a car that ends in a crash
@@ -203,6 +204,7 @@ static void makeWet(Config& c) {
   c.tyreCooling = 1.6;       // ...because the water cools them
   c.engineBrakeSlip = 0.04;  // the clutch opens early, or closing the gas would keep a slide going
   c.maxSlide = 32;
+  c.absLeanBite = 0;  // no tyre has grip left over here
   // The shape is from Montini 2024. That was a car tyre, which floated at 97 km/h. 130 for a
   // narrow, round motorcycle tyre is our estimate.
   c.puddleGrip = table({{0, 1}, {58, 1}, {80, 0.95}, {100, 0.9}, {107, 0.76}, {122, 0.5}, {130, 0.25}});
@@ -308,6 +310,7 @@ static void makeH2R(Config& c) {
   c.maxLean = 54;
   c.maxLeanFast = 48;
   c.maxBrakeForce = 2850;
+  c.absLeanBite = 0.6;  // its slicks hold all of that in any lean, so without this it could never lose the front
   c.pullHelp = 135;
 }
 // The real BMW S 1000 RR. From BMW (press sheet 2022, bmw-motorrad.com.au 2026): weight, wheelbase, steering angle,

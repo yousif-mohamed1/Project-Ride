@@ -658,11 +658,14 @@ void stepBike(Bike& bike, const Input& input, const Config& still, double dt, do
   // Without ABS nothing lets go for you, upright or not.
   const double late = cfg.crashes * clamp(2 * brake - 1, 0, 1) *
                       (cfg.abs != 0 ? cfg.absLeanError * clamp(std::abs(bike.lean) / (45 * RAD), 0, 1) : 1);
+  // Tyres with a lot of grip hold the whole maxBrakeForce even in a deep lean. There the late ABS also lets
+  // the brake bite harder than that, or they would never slide.
+  const double bite = wantedBrake * (cfg.abs != 0 ? 1 + cfg.absLeanBite * late : 1);
   const double squeezed =
-      least(wantedBrake - rearBrake, frontLoad * sqrt(most(0, square(frontGrip * (1 + late)) - square(turning))));
+      least(bite - rearBrake, frontLoad * sqrt(most(0, square(frontGrip * (1 + late)) - square(turning))));
   const double asked = sqrt(square(turning) + square(squeezed / most(frontLoad, 1))) / frontGrip;
   const double tooMuch = frontLoad > 0.05 * weight ? clamp(asked - 1, 0, 0.6) : 0;
-  const double frontBrake = squeezed / most(asked, 1);
+  const double frontBrake = least(squeezed / most(asked, 1), wantedBrake - rearBrake);
   if (cfg.crashes != 0 && bike.speed > 4) {
     // Only letting go of the brake, or less lean, brings the front back.
     bike.frontSlide += (tooMuch > 0 ? 1.1 * sqrt(tooMuch) : -6 * bike.frontSlide) * dt;
