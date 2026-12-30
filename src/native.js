@@ -2,7 +2,7 @@
 // C++ and JavaScript share one block of memory, where every value is a double.
 
 async function load() {
-  const file = new URL('./physics.wasm', import.meta.url);
+  const file = new URL('../build/physics.wasm', import.meta.url);
   if (file.protocol !== 'file:') return (await fetch(file)).arrayBuffer();
   const disk = 'node:fs/promises';                      // the tests run without a window
   return (await import(/* @vite-ignore */ disk)).readFile(file);
