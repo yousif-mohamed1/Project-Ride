@@ -144,7 +144,8 @@ Traffic newTraffic(int count, double seed, double distance, double careful) {
     traffic.count = i + 1;
     for (int attempt = 0; attempt < 40; attempt++) {
       const double at = distance - BEHIND + 20 + (AHEAD + BEHIND - 40) * random(traffic);
-      if (std::abs(at - distance) > 45 && enter(traffic, i, at)) break;
+      // Someone who comes from behind needs the room to see a standing bike and stop.
+      if ((at > distance + 45 || at < distance - 120) && enter(traffic, i, at)) break;
     }
   }
   return traffic;
