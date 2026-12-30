@@ -60,7 +60,7 @@ add_dependencies(game shaders)
 set_target_properties(game PROPERTIES OUTPUT_NAME ProjectRide)
 target_compile_definitions(game PRIVATE "GAME_VERSION=\"${PRODUCT_VERSION}\"")
 target_link_libraries(game PRIVATE rules physics d3d12 dxgi gdiplus gdi32 user32 shell32 ole32 avrt uuid)
-target_link_options(game PRIVATE -s)
+target_link_options(game PRIVATE -s -mwindows -Wl,--subsystem,windows)
 
 # The numbers of the game and of the physics, for the tests.
 add_executable(game_check game/tools/check.cpp)
