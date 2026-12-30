@@ -427,7 +427,7 @@ static LRESULT CALLBACK onMessage(HWND window, UINT message, WPARAM w, LPARAM l)
       return 0;
     case WM_KILLFOCUS:
       game->ride.controls.release();
-      if (game->mouseHeld) game->menu.pause();  // the pointer is free again
+      game->menu.pause();
       return 0;
     default: break;
   }

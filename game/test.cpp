@@ -1,5 +1,6 @@
 // Rides by itself without showing a window, and writes pictures, so we can check the game.
 // Use: ProjectRide.exe picture.png name=number ...   for example: distance=500 speed=60 camera=1 wet=1
+// away=1: another window comes to the front, which pauses the ride.
 // frames=600 also measures how long each picture takes.
 #include "game.hpp"
 
@@ -46,6 +47,10 @@ int testRide(Game& game, int count, wchar_t** words) {
   game.ride.fillRoad(o);
   game.menu.open = number(L"menu", 0) > 0;
   game.menu.started = number(L"menu", 0) > 1;
+  if (number(L"away", 0) > 0) {  // the player looks at another window: the ride must pause
+    game.menu.started = true;
+    SendMessageW(game.window, WM_KILLFOCUS, 0, 0);
+  }
   game.menu.show(Menu::Page(int(number(L"page", 0))));  // 1 = garage, 2 = settings
   game.menu.hasPad = number(L"pad", 0) > 0;
   game.turned = float(number(L"turned", 0) / 57.3);
