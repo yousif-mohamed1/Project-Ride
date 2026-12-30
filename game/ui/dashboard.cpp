@@ -1,0 +1,74 @@
+#include "ui/dashboard.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+static const Ink WHITE = {}, YELLOW = {0xffb02e}, GREEN = {0x38d9a9};
+
+void drawDashboard(Screen& s, const Ride& ride, const Options& options, bool muted) {
+  const Bike& bike = ride.bike;
+  static const char* CAMERAS[] = {"Chase", "Low", "Helmet"};
+  // Letters over the picture get a dark edge, so they are readable on bright things.
+  const auto text = [&](const std::string& words, float x, float y, int size, int weight, Ink ink = {},
+                        float align = 0) {
+    s.text(words, x, y + 1.5f, size, weight, {0x000000, 0.7f * ink.opacity}, align);
+    return s.text(words, x, y, size, weight, ink, align);
+  };
+  float x = 20;
+  const auto next = [&](const char* key, const std::string& what) {
+    x += text(key, x, 30, 14, 700) + 4;
+    x += text(what, x, 30, 14, 400) + 14;
+  };
+  next("Esc", "menu and keys");
+  next("C", std::string("camera: ") + CAMERAS[options.camera]);
+  next("T", std::string("road: ") + (options.wet ? "wet" : "dry"));
+  next("M", std::string("sound: ") + (muted ? "off" : "on"));
+
+  const auto record = [&](const char* name, const std::string& value, float y) {
+    text(value, s.width - 20, y, 15, 600, WHITE, 1);
+    text(name, s.width - 105, y, 15, 400, WHITE, 1);
+  };
+  record("0-100", ride.t100 > 0 ? number(ride.t100, 2) + " s" : "--", 32);
+  record("0-200", ride.t200 > 0 ? number(ride.t200, 2) + " s" : "--", 56);
+  record("Top", number(ride.top) + " km/h", 80);
+
+  const float middle = s.width / 2, left = middle - 280, low = s.height - 20;
+  text(ride.hint(), middle, low - 102, 16, 700, YELLOW, 0.5f);
+  if (options.steering != KEYBOARD) {
+    // Where the mouse is. The mark in the middle = no lean.
+    s.box(middle - 168, low - 90, 336, 4, 2, {0xffffff, 0.25f});
+    s.box(middle - 1.5f, low - 90, 3, 4, 0, WHITE);
+    s.box(middle + 168 * float(ride.controls.input.steer) - 7, low - 95, 14, 14, 7, YELLOW);
+  }
+  s.box(left, low - 72, 560, 12, 6, {0xffffff, 0.15f});
+  const float revs = float(std::min(bike.rpm / ride.cfg.redlineRpm, 1.0));
+  s.box(left, low - 72, 560 * revs, 12, 6, revs > 0.93f ? Ink{0xff4040} : GREEN);
+
+  // Gear, speed, lean, rpm, tyres.
+  static const float WIDE[] = {1, 1.6f, 1.2f, 1.5f, 1.5f};
+  float start = left;
+  const auto cell = [&](int i, const std::string& value, const std::string& unit, int size, Ink ink = {}) {
+    const float wide = 560 * WIDE[i] / 6.8f;
+    const float space = unit.empty() ? 0 : 5;
+    // Measure both parts first, so together they stand in the middle.
+    const float a = s.widthOf(value, size, size == 48 ? 700 : 400), b = s.widthOf(unit, 14, 400);
+    const float at = start + (wide - a - space - b) / 2;
+    text(value, at, low - 10, size, size == 48 ? 700 : 400, ink);
+    if (!unit.empty()) text(unit, at + a + space, low - 10, 14, 400, {0xf2f4f8, 0.7f});
+    start += wide;
+  };
+  const auto warm = [&](double heat) { return number(20 + ride.cfg.tyreWarmth + heat); };
+  const double coldest = std::min(bike.frontHeat, bike.rearHeat), hottest = std::max(bike.frontHeat, bike.rearHeat);
+  cell(0, number(bike.gear), "", 48, YELLOW);
+  cell(1, number(bike.speed * 3.6), "km/h", 48);
+  cell(2, number(std::abs(bike.lean) * 57.29578) + "\xB0", "lean", 26);
+  cell(3, number(std::round(bike.rpm / 100) * 100), "rpm", 26);
+  // Front and back. They grip best at the temperature in the settings.
+  cell(4, warm(bike.frontHeat) + " " + warm(bike.rearHeat),
+       "\xB0"
+       "C tyres",
+       26,
+       coldest < -22  ? Ink{0x7fb8ff}
+       : hottest > 35 ? Ink{0xff8a5c}
+                      : WHITE);
+}

@@ -80,7 +80,7 @@ enable_testing()
 
 # Every tests/cpp/<name>_test.cpp is a small program of its own.
 file(GLOB CPP_TESTS CONFIGURE_DEPENDS tests/cpp/*_test.cpp)
-file(GLOB OPTIONS CONFIGURE_DEPENDS game/ui/options.cpp)
+file(GLOB OPTIONS CONFIGURE_DEPENDS game/ui/options.cpp game/ui/menu.cpp)
 foreach(test ${CPP_TESTS})
   cmake_path(GET test STEM name)
   add_executable(${name} "${test}" ${OPTIONS})

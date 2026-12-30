@@ -1,14 +1,11 @@
-// The loading screen, the menu with its garage, and the dashboard while you ride.
+// The menu with its garage.
 #pragma once
 
-#include "play/ride.hpp"
+#include "play/controls.hpp"
 #include "ui/screen.hpp"
 
 #include <functional>
 #include <map>
-
-void drawLoading(Screen& s, float part, const std::string& text);
-void drawDashboard(Screen& s, const Ride& ride, const Options& options, bool muted);
 
 Options loadOptions();
 void saveOptions(const Options& options);
@@ -28,6 +25,7 @@ class Menu {
   void draw(Screen& s, bool overRide);  // overRide: the road is behind it, not the garage
   void show(Page next);
   void warmUp() { numbers(); }
+  float width = 1536, height = 864;  // of the last picture
   // The mouse, in the sizes of Screen. held: the button is down.
   void mouse(float x, float y, bool held);
 
@@ -39,12 +37,22 @@ class Menu {
     int low = 0, high = 0, step = 0;
   };
   std::vector<Row> rows() const;
+  // Something you can press. item: a row, or a button (those come after the rows). choice: -1 = a slider or a button.
+  struct Place {
+    float x, y, w, h;
+    int item, choice;
+    bool has(float px, float py) const { return px >= x && px < x + w && py >= y && py < y + h; }
+  };
+  static constexpr float LEFT = 72, WIDE = 560, PANEL = 704;  // where the words start, their width, where it all ends
+  std::vector<Place> places();
+  void press(const Place& place);
+  bool numbersInPanel() const { return page == GARAGE && width <= 1200; }  // no room for them beside the menu
   void change(const Row& row, int value);
   const Measured& numbers();
   bool byKeys = false;
-  int chosen = -1;  // the row or button the keys are on. Buttons come after the rows
+  int chosen = 0;  // the row or button the keys are on. Buttons come after the rows
   float mouseX = -1, mouseY = -1;
-  bool held = false, pressed = false;  // pressed: only on the first picture after a click
+  bool held = false;
   int dragging = -1;
   std::vector<std::pair<std::string, std::function<void()>>> buttons();
   std::map<std::vector<int>, Measured> measured;  // measured with the real physics, once for each set-up

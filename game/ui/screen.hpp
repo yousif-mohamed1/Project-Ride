@@ -11,6 +11,8 @@ struct Ink {
   float opacity = 1;
 };
 
+std::string number(double value, int digits = 0);  // digits: after the point
+
 class Screen {
  public:
   void build(Graphics& g);

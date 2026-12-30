@@ -1,11 +1,18 @@
 #include "ui/screen.hpp"
 
 #include <cmath>
+#include <cstdio>
 
 static const struct {
   int size, weight;
 } FONTS[] = {{14, 400}, {14, 700}, {15, 400}, {15, 600}, {16, 700}, {17, 400}, {17, 700},
              {20, 700}, {26, 400}, {26, 700}, {44, 700}, {48, 700}, {64, 700}};
+
+std::string number(double value, int digits) {
+  char text[32];
+  snprintf(text, sizeof text, "%.*f", digits, value);
+  return text;
+}
 
 void Screen::build(Graphics& g) {
   const unsigned char nothing[4] = {};

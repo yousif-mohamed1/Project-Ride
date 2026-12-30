@@ -5,6 +5,8 @@
 #include "world/drops.hpp"
 #include "world/garage.hpp"
 #include "world/highway.hpp"
+#include "ui/dashboard.hpp"
+#include "ui/loading.hpp"
 #include "ui/menu.hpp"
 #include "world/motorcycle.hpp"
 #include "world/night.hpp"
