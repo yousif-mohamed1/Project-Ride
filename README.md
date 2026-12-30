@@ -8,15 +8,13 @@ The whole game is now one C++ program with DirectX 12 and ray tracing. The bikes
 
 ## Download
 
-> The download is still version 0.30, the older one without ray tracing and without the two new bikes. To play the new version, [build it yourself](#build-it-yourself).
-
 **[Download Project Ride for Windows](https://github.com/yousif-mohamed1/Project-Ride/releases/latest)**
 
-1. Open the link and download the `.exe` file under **Assets** (about 100 MB).
-2. Double-click it. There is nothing to install. The first start takes a few seconds.
+1. Open the link and download the `.exe` file under **Assets** (about 1 MB).
+2. Double-click it. There is nothing to install.
 3. Windows may say "Windows protected your PC", because the file is not signed. Press **More info**, then **Run anyway**.
 
-You need 64-bit Windows 10 or 11. The game is made and tested on a laptop with an RTX 3060. It has not been tested on slower computers.
+You need 64-bit Windows 10 or 11 and a DirectX 12 graphics card. If it is slow, choose **Settings > Graphics > Fast**. The game is made and tested on a laptop with an RTX 3060. It has not been tested on slower computers.
 
 ## Photos
 
@@ -31,7 +29,7 @@ You need 64-bit Windows 10 or 11. The game is made and tested on a laptop with a
 | ![Choosing the S 1000 RR](images/garage-s1000rr.jpg) | ![The loading screen](images/loading.jpg) |
 
 <details>
-<summary>Photos of version 0.30, the one you can download</summary>
+<summary>Photos of the older version 0.30</summary>
 
 ![Leaning through a corner at 162 km/h](images/lean.jpg)
 ![Passing a truck](images/traffic.jpg)
