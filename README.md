@@ -1,6 +1,6 @@
 # Project Ride
 
-A highway superbike game for Windows, on a grey rainy day or at night, built around real motorcycle physics. You lean to turn, you countersteer, you shift by hand, and if you ask too much of the tyres, you fall off.
+A highway superbike game for Windows, on a grey rainy day, at dusk or at night, built around real motorcycle physics. You lean to turn, you countersteer, you shift by hand, and if you ask too much of the tyres, you fall off.
 
 ![The start menu: a Ninja H2R in a ray traced garage](images/start-menu.jpg)
 
@@ -18,17 +18,30 @@ You need 64-bit Windows 10 or 11 and a DirectX 12 graphics card. If it is slow, 
 
 ## Photos
 
-![Riding in the rain by day, seen from the helmet](images/day-rain-helmet.jpg)
+![A wet road at night: the lamp breaks up over the stones](images/wet-night.jpg)
 
-| Overtaking on a dry road | The S 1000 RR in the rain, with the road behind in its mirrors |
+| Other riders lean into the bend with you | New cars, vans and trucks, and a bridge |
 |---|---|
-| ![Helmet camera, passing a car](images/day-dry-helmet.jpg) | ![Helmet camera of the S 1000 RR](images/day-s1000rr-helmet.jpg) |
-| **A corner, with a bridge behind it** | **The wet road mirrors the woods** |
-| ![S 1000 RR in a corner by day](images/day-corner.jpg) | ![Ninja H2R in a wet corner](images/day-wet-corner.jpg) |
-| **Under a bridge** | **The same ride at night** |
-| ![Ninja H2R in front of a bridge](images/day-bridge.jpg) | ![Helmet camera at night in the rain](images/night-helmet.jpg) |
+| ![Three other motorcycles in a bend](images/riders-corner.jpg) | ![Behind a coupe, a van and a truck](images/traffic-bridge.jpg) |
+| **Dusk, seen from the helmet** | **The cruiser, with its phone and round dial** |
+| ![Helmet camera of the S 1000 RR at dusk](images/dusk-helmet.jpg) | ![Helmet camera of the cruiser at dusk](images/cruiser-dusk.jpg) |
+| **A gloomy day in the rain** | **Brake lights in the wet road** |
+| ![Helmet camera in heavy rain](images/gloomy-rain.jpg) | ![S 1000 RR on a wet road at dusk](images/wet-dusk.jpg) |
 | **The garage** | **Loading, with real progress** |
 | ![Choosing the S 1000 RR](images/garage-s1000rr.jpg) | ![The loading screen](images/loading.jpg) |
+
+<details>
+<summary>Photos of the first version with daylight</summary>
+
+![Riding in the rain by day, seen from the helmet](images/day-rain-helmet.jpg)
+![Helmet camera, passing a car](images/day-dry-helmet.jpg)
+![Helmet camera of the S 1000 RR](images/day-s1000rr-helmet.jpg)
+![S 1000 RR in a corner by day](images/day-corner.jpg)
+![Ninja H2R in a wet corner](images/day-wet-corner.jpg)
+![Ninja H2R in front of a bridge](images/day-bridge.jpg)
+![Helmet camera at night in the rain](images/night-helmet.jpg)
+
+</details>
 
 <details>
 <summary>Photos of version 0.31, before there was daylight</summary>
@@ -61,18 +74,21 @@ You need 64-bit Windows 10 or 11 and a DirectX 12 graphics card. If it is slow, 
 - **Real leaning.** The bike turns because it leans, up to 52 degrees, and 54 on the Ninja H2R. You steer with the keyboard, the mouse, both or a controller. Steering help is only for the mouse, and you can switch it off.
 - **Ray traced light** (on cards that can do it): soft shadows, mirror images in the paint and the wet road. On those cards you can also choose Fast, without it. Other cards always use Fast.
 - **Two real bikes:** the Kawasaki Ninja H2R and the BMW S 1000 RR, with the power, weight, gears and geometry their makers publish, their own shape and sound, and working dashboards.
-- **A garage** with five bikes (those two, a supercharged 1000, a superbike 1000 and a sport 600), soft or hard suspension, gearing and engine power. The menu measures every set-up with the real physics.
+- **A garage** with six bikes (those two, a supercharged 1000, a superbike 1000, a sport 600 and a cruiser 1800), soft or hard suspension, gearing and engine power. The menu measures every set-up with the real physics.
 - **Tyres that let go.** Brake too hard in a deep lean and the front washes out. Too much gas and the back slides.
 - **Crashes.** Low sides, high sides and hits, with the bike and the rider sliding apart.
-- **Traffic.** Cars, vans and trucks that keep their distance, brake, signal and change lanes.
-- **A wet road** with rain, puddles, reflections and less grip.
+- **A wet road** with rain and less grip. The asphalt is a physically based material: soaked tar turns darker, a film of water fills the gaps between the stones, and puddles are smooth mirrors with rings from the rain.
+- **Traffic.** Four kinds of cars, vans, trucks and other riders. They keep their distance, brake, signal and change lanes. The riders lean into bends, and fall over if you run into them.
 - **A calculated engine sound**, with a supercharger. The game comes without recordings, but it can play your own (see [Engine sound](#engine-sound)).
 - **Corner signs** with a safe speed, and arrow boards that show the bend at night.
-- **Day or night.** By day there are heavy clouds, grassy hills, woods, bridges, warning signs and cones. Choose it under **Settings > Time of day**.
-- **Three cameras:** chase, low and helmet. They look into the bend. The helmet camera tips with the bike, sees the mirrors and the bars from close by, and gets drops on its lens in the rain.
+- **A cruiser:** a long, low V-twin that is not a real model. It has a round dial on the tank, round mirrors, and a phone on the bars that shows the road ahead and how far it is to the next bend. It leans 40 degrees at most.
+- **Four times of day:** Day, Night, Gloomy and Dusk, under **Settings > Time of day**. There are heavy clouds, grassy hills, woods, bridges, birds, warning signs and cones. Gloomy is darker, with noise walls along the road. Dusk has fields of wheat, power lines and mountains far away.
+- **A ribbon on the key** of the sport bikes that flaps in the wind, and gloves with fingers around the grips.
+- **A clean picture:** switch off **Settings > Numbers on screen** and read the speed from the dashboard of the bike.
+- **Three cameras:** chase, low and helmet. They look into the bend. The helmet camera tips with the bike, hangs into the corner, nods over bumps, sees the mirrors and the bars from close by, and gets drops on its lens in the rain.
 - **Mirrors that work,** with ray tracing on: they show the road and the traffic behind you.
 
-The rider is still a simple figure. The woods and hills are only there by day.
+The rider is still a simple figure. The woods and hills are not there at night.
 
 ## Controls
 
@@ -151,6 +167,7 @@ More: [how the parts fit](docs/architecture.md), [when something goes wrong](doc
 - Tyres need a short distance to build grip: Sharp 2004; Puscul and others (AVEC 2024, page 968)
 - Engine braking: O'Kane (2018), "High Fidelity Modelling of Motorcycle Dynamics", measured on a Honda CBR600RR and scaled up by us
 - V. Cossalter, "Motorcycle Dynamics", 2nd edition: rolling resistance, lean with wide tyres, wheels that resist a corner, chain and squat, lower suspension in corners, weave, wobble and kick back, high side, how far a tyre rolls before it grips, the split between the brakes, and typical wind and lift areas, a rider who hangs off, tyres that are smaller at the edge, and the speed a deep corner costs. `tests/book.test.js` checks the game against numbers from the book
+- How bumps reach you: the springs are checked against a published motorcycle model (bounce at 1.96 Hz), and the head against studies of sitting people, who swing most at 4 to 6 Hz. `tests/cpp/head_test.cpp` checks both
 - Spinning wheels as gyroscopes, balance with round tyres, and the power it takes to spin up the engine: Serway and Jewett, "Physics for Scientists and Engineers", 11th edition, chapters 10 and 11. The wheel and tyre sizes come from Sharp 2004
 - Drivers who follow each other: Treiber and Kesting, "Traffic Flow Dynamics", chapter 11 (the Intelligent Driver Model). Lane changes use MOBIL, by the same authors
 - Leaned tyres hold less: Pacejka, "Tyre and Vehicle Dynamics", 2nd edition, table 11.1

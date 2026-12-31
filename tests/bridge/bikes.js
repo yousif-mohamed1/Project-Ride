@@ -1,7 +1,7 @@
 // The bikes and what the player can choose. All of it comes from the C++ (game/play/settings.cpp).
 import { native, readConfig } from './native.js';
 
-export const BIKES = ['super', 'litre', 'light', 'h2r', 's1000rr'];
+export const BIKES = ['super', 'litre', 'light', 'h2r', 's1000rr', 'cruiser-1800'];
 export const SETUPS = { suspension: ['soft', 'normal', 'hard'], gearing: ['short', 'normal', 'long'], power: ['rain', 'normal', 'tuned'] };
 
 function place(list, name) {

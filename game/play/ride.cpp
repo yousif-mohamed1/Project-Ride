@@ -55,7 +55,8 @@ void Ride::getUp() {
 
 // After a crash: the bike and the rider bounce off the cars instead of going through them.
 static void block(const Traffic& traffic, Falling& who) {
-  static const double HEIGHTS[] = {1.35, 2.1, 3.8};  // car, van, truck: a rider can fly over a car, not over a truck
+  static const double HEIGHTS[] = {1.35, 2.1, 3.8,
+                                   1.2};  // car, van, truck, motorcycle: a rider can fly over a car, not over a truck
   for (int i = 0; i < int(traffic.count); i++) {
     const Car& car = traffic.cars[i];
     if (who.up > HEIGHTS[int(car.kind)]) continue;
@@ -134,10 +135,11 @@ View Ride::view(double blend) const {
   v.traffic = &traffic;
   v.behind = (1 - blend) * STEP;
   for (const auto value :
-       {&Bike::distance,  &Bike::travelled,  &Bike::x,         &Bike::heading,        &Bike::lean,
-        &Bike::riderLean, &Bike::bodySide,   &Bike::bodyBack,  &Bike::tuck,           &Bike::steerAngle,
-        &Bike::wobble,    &Bike::wheelie,    &Bike::stoppie,   &Bike::slide,          &Bike::bodyFront,
-        &Bike::bodyRear,  &Bike::wheelFront, &Bike::wheelRear, &Bike::wheelFrontRate, &Bike::wheelRearRate}) {
+       {&Bike::distance,      &Bike::travelled,   &Bike::x,         &Bike::heading,        &Bike::lean,
+        &Bike::riderLean,     &Bike::bodySide,    &Bike::bodyBack,  &Bike::tuck,           &Bike::steerAngle,
+        &Bike::wobble,        &Bike::wheelie,     &Bike::stoppie,   &Bike::slide,          &Bike::bodyFront,
+        &Bike::bodyRear,      &Bike::wheelFront,  &Bike::wheelRear, &Bike::wheelFrontRate, &Bike::wheelRearRate,
+        &Bike::bodyFrontRate, &Bike::bodyRearRate}) {
     v.*value = before.*value + (bike.*value - before.*value) * blend;
   }
   if (!down) return v;

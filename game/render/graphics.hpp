@@ -74,6 +74,7 @@ struct Scenery {  // the light and the air of this frame
   float compass = 0;  // which way the road goes, so the sky stays where it is
   float rain = 0;     // 1 = it rains: the clouds have no gaps
   float day = 0;      // 1 = a grey day, 0 = night
+  float mood = 0;     // by day: 0 = plain, 1 = gloomy, 2 = dusk
   float lens = 0;     // 1 = seen by a small camera on the helmet
   double time = 0;    // s, moves the clouds and the rings of the rain
   Vec blur;           // m the world moves while the shutter is open

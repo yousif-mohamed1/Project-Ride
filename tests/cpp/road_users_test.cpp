@@ -6,7 +6,7 @@
 #include <initializer_list>
 
 static const double DT = 1.0 / 240;
-static const int CAR = 0, VAN = 1, TRUCK = 2;  // Car::kind
+static const int CAR = 0, VAN = 1, TRUCK = 2, MOTORCYCLE = 3;  // Car::kind
 
 static Car carAt(double distance, int lane, int kind, double speed) {
   Car car;
@@ -15,6 +15,7 @@ static Car carAt(double distance, int lane, int kind, double speed) {
   car.x = -5.4 + 3.6 * lane;
   car.kind = kind;
   if (kind == TRUCK) car.length = 13, car.width = 2.5;
+  if (kind == MOTORCYCLE) car.length = 2.1, car.width = 0.8;
   car.speed = car.wanted = speed;
   return car;
 }
@@ -76,7 +77,7 @@ static void sideOfACar() {
 // The nose of every vehicle pushes the air, and the bike, away from it. Positive = to the right.
 static void passingPushes() {
   double before = 0;
-  for (const int kind : {CAR, VAN, TRUCK}) {
+  for (const int kind : {MOTORCYCLE, CAR, VAN, TRUCK}) {
     Traffic traffic;
     traffic.count = 1;
     const Car& car = traffic.cars[0] = carAt(5000, 2, kind, 28);
@@ -93,7 +94,52 @@ static void passingPushes() {
   }
 }
 
+// Other riders are part of the traffic, and they are light: hitting one does not stop you like a car does.
+static void otherRiders() {
+  int riders = 0, all = 0;
+  for (int seed = 1; seed < 60; seed++) {
+    const Traffic traffic = newTraffic(28, seed, 0, 1);
+    for (int i = 0; i < int(traffic.count); i++) {
+      const Car& car = traffic.cars[i];
+      all++;
+      if (car.kind != MOTORCYCLE) continue;
+      riders++;
+      CHECK(car.width < 1 && car.length < 2.5);
+    }
+  }
+  std::printf("%d of %d road users ride a motorcycle\n", riders, all);
+  CHECK(riders > 0.08 * all && riders < 0.25 * all);
+  CHECK(furthestLeft(MOTORCYCLE) < 2);  // they overtake too
+
+  const auto keeps = [](int kind) {
+    Traffic traffic;
+    traffic.count = 1;
+    const Car& car = traffic.cars[0] = carAt(5000, 2, kind, 28);
+    Bike bike;
+    bike.distance = car.distance - (car.length + 2) / 2 + 0.1;
+    bike.x = car.x;
+    bike.speed = 60;
+    const double left = touchTraffic(traffic, bike, rideConfig(Options()));
+    CHECK(bike.fallen == 3);
+    CHECK(traffic.cars[0].signal == signal_to::BOTH_SIDES);
+    return left;
+  };
+  CHECK(keeps(MOTORCYCLE) > keeps(CAR) + 5);
+
+  // There is room to ride beside one in the same lane.
+  Traffic traffic;
+  traffic.count = 1;
+  traffic.cars[0] = carAt(5000, 2, MOTORCYCLE, 28);
+  Bike bike;
+  bike.distance = 5000;
+  bike.x = traffic.cars[0].x + 1;
+  bike.speed = 30;
+  touchTraffic(traffic, bike, rideConfig(Options()));
+  CHECK(bike.fallen == 0 && bike.touchingRail == 0);
+}
+
 int main() {
+  otherRiders();
   trucksKeepRight();
   sideOfACar();
   passingPushes();

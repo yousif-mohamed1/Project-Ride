@@ -27,7 +27,7 @@ void drawDashboard(Screen& s, const Ride& ride, const Options& options, bool mut
       {key(DO_CAMERA), std::string("camera: ") + CAMERAS[options.camera]},
       {key(DO_ROAD), std::string("road: ") + (options.wet ? "wet" : "dry")},
       {key(DO_SOUND), std::string("sound: ") + (muted ? "off" : "on")}};
-  if (!options.night) {  // small white letters cannot be read on a pale sky
+  if (options.night != AT_NIGHT) {  // small white letters cannot be read on a pale sky
     const Ink shade = {0x0b0e13, 0.45f};
     float wide = 0;
     for (const auto& [name, what] : keys) wide += s.widthOf(name, 14, 700) + s.widthOf(what, 14, 400) + 18;

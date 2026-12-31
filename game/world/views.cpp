@@ -13,7 +13,7 @@ struct Seat {
 static const Seat SEATS[] = {
     {4.3f, 0, 1.75f, 1.05f, {58, 92}, 0.05f, 1},         // chase
     {2.9f, 0.75f, 0.42f, 0.75f, {62, 100}, 0.2f, 1.3f},  // low
-    {0, 0, 0, 0, {84, 104}, 0.6f, 0.6f},                 // helmet
+    {0, 0, 0, 0, {84, 104}, 0.52f, 0.6f},                // helmet
 };
 
 void Views::update(const View& view, const Motorcycle& bike, int chosen, float shake, float dt) {
@@ -38,15 +38,30 @@ void Views::update(const View& view, const Motorcycle& bike, int chosen, float s
   const double here = roadHeight(view.distance);
   follow(lift, (view.bodyFront + view.bodyRear) / 2 - here, 12);
 
+  // The suspension throws the bike up and down, and the rider's body passes that on to the head.
+  const double up = (view.bodyFrontRate + view.bodyRearRate) / 2 - view.speed * roadSlope(view.distance);
+  if (view.down)
+    head = {};
+  else
+    head.step(up - bodyRate, dt);
+  bodyRate = up;
+  const float bounce = shake * float(head.above);
+
   Vec at, target;
   if (helmet) {
     // Braking lifts the head, so the bike sinks out of view and you see more road.
     follow(sit, view.braking ? view.brake : -0.5 * view.throttle, 5);
     // A small camera on the chin of the helmet, close over the bars. It moves only half as far sideways, so the bike
     // stays in view.
-    at = bike.body()({bike.head.x * 0.4f, bike.head.y - 0.135f + 0.06f * sit, bike.head.z + 0.0f + 0.04f * sit});
+    // His back turns around the hips, so a head that goes up also looks up a little.
+    // In a deep lean it does come out beside the bike, and gets lower.
+    const float deep = std::clamp(lean / 0.8f, -1.0f, 1.0f), out = deep * std::abs(deep);
+    at = bike.body()({bike.head.x * 0.4f + 0.12f * out, bike.head.y - 0.135f + 0.06f * sit - 0.05f * std::abs(out),
+                      bike.head.z + 0.04f * sit});
+    at.y += bounce;
     const float way = heading + 0.12f * lean + look + 0.65f * float(view.slide);  // look into the corner
-    target = at + Vec{std::sin(way) * 10, -3.4f + 1.3f * sit + 10 * hill, -std::cos(way) * 10};
+    target =
+        at + Vec{std::sin(way) * 10, -10 * bike.lookDown() + 1.3f * sit + 10 * hill + 10 * bounce, -std::cos(way) * 10};
   } else {
     const float s = std::sin(turn), c = std::cos(turn), back = seat.back * (1 - 0.2f * fast) + pull;
     // Glide to the other side of the bike when the right-hand rail gets close.
@@ -60,21 +75,16 @@ void Views::update(const View& view, const Motorcycle& bike, int chosen, float s
               s * shift - std::cos(turn + look) * 8};
   }
 
-  // The camera shakes because the road shakes the wheels: every bump and ripple, harder when you go
-  // faster. A slope moves the wheels too, but it is not a bump.
-  const float strong = shake * seat.shake, riding = view.down ? 0 : strong;
-  const double climb = view.speed * roadSlope(view.distance);
-  follow(bump, riding * ((view.wheelFrontRate + view.wheelRearRate) / 2 - climb), 1 / 0.012f);
-  follow(tip, riding * (view.wheelFrontRate - view.wheelRearRate), 1 / 0.012f);
-  at.y += std::clamp(0.02f * bump, -0.03f, 0.03f);
+  // The other cameras ride along on the same bumps.
+  const float strong = shake * seat.shake;
+  if (!helmet) at.y += seat.shake * bounce;
   // Scraping the rail: several quick waves mixed together so it never looks regular.
   const float rail = view.touchingRail != 0 ? 1.5f * strong : 0;
   const auto wave = [&](float a, float b) { return std::sin(time * a) + 0.6f * std::sin(time * b + 1); };
   at.y += 0.006f * rail * wave(71, 113);
 
   const Vec back = normalize(at - target), right = normalize(cross({0, 1, 0}, back));
-  camera.place = Move{right, cross(back, right), back, at} *
-                 turnX(std::clamp(0.004f * tip, -0.012f, 0.012f) + 0.0016f * rail * wave(83, 47)) *
+  camera.place = Move{right, cross(back, right), back, at} * turnX(0.0016f * rail * wave(83, 47)) *
                  turnY(0.0012f * rail * wave(59, 97)) * turnZ(-seat.roll * lean + 0.002f * rail * wave(37, 67));
   camera.angle = mix(seat.angle[0], seat.angle[1], fast);
 }

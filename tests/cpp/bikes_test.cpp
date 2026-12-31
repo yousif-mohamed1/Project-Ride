@@ -7,8 +7,8 @@
 #include <cmath>
 
 static const double DT = 1.0 / 240, DEGREES = 57.29578;
-static const char* NAMES[] = {"first bike", "litre", "600", "H2R", "S 1000 RR"};
-static const int BIKES = 5;
+static const char* NAMES[] = {"first bike", "litre", "600", "H2R", "S 1000 RR", "cruiser"};
+static const int BIKES = 6, CRUISER = 5;
 static const double UPRIGHT = 0, LOW_SIDE = 1, FLIPPED = 4;  // Bike::fallen
 
 static Config bikeOn(int bike, bool wet) {
@@ -44,7 +44,7 @@ static void frontTyre() {
     const Config dry = bikeOn(b, false), wet = bikeOn(b, true);
     for (const double kmh : {100.0, 130.0, 200.0})
       for (const Config* cfg : {&dry, &wet}) {
-        CHECK(brakeAt(*cfg, kmh, 1, 1).fallen == LOW_SIDE);
+        if (b != CRUISER) CHECK(brakeAt(*cfg, kmh, 1, 1).fallen == LOW_SIDE);
         CHECK(brakeAt(*cfg, kmh, 1, 0.5).fallen == UPRIGHT);
         CHECK(brakeAt(*cfg, kmh, 0, 1).fallen == UPRIGHT);
       }
@@ -65,7 +65,7 @@ static void warmTyres() {
     }
     return bike.sideways;
   };
-  for (int b = 0; b < BIKES; b++)
+  for (int b = 0; b < CRUISER; b++)
     for (const bool wet : {false, true}) {
       const Config cfg = bikeOn(b, wet);
       const double best = cornering(cfg, 0);
@@ -105,7 +105,7 @@ static void stopping() {
 
 // Full gas in the middle of a corner.
 static void sliding() {
-  for (int b = 0; b < BIKES; b++)
+  for (int b = 0; b < CRUISER; b++)
     for (const bool wet : {false, true})
       for (const double kmh : {70.0, 110.0}) {
         const auto gas = [&](const Config& cfg, double& furthest) {
@@ -156,7 +156,7 @@ static double wheelie(const Config& cfg, double kmh, int gear, bool space, doubl
 }
 
 static void wheelies() {
-  for (int b = 0; b < BIKES; b++) {
+  for (int b = 0; b < CRUISER; b++) {
     const Config cfg = bikeOn(b, false);
     double highest = 0;
     for (const double kmh : {30.0, 50.0, 70.0}) {
@@ -166,6 +166,36 @@ static void wheelies() {
     }
     CHECK(wheelie(cfg, 200, 6, true, highest) == UPRIGHT);  // no power for it in 6th
     CHECK(highest < 2);
+  }
+}
+
+// Its foot boards touch the road long before its tyres let go, and it is too long and heavy to flip.
+static void cruiser() {
+  for (const bool wet : {false, true}) {
+    const Config cfg = bikeOn(CRUISER, wet);
+    CHECK(cfg.maxLean <= 40);
+    for (const double kmh : {50.0, 80.0, 120.0}) {
+      Bike bike;
+      bike.speed = kmh / 3.6;
+      bike.gear = 2;
+      Input input;
+      double furthest = 0, deepest = 0;
+      for (int i = 0; i < 5 * 240 && bike.fallen == 0; i++) {
+        input.steer = rampSteer(input.steer, 1, DT);
+        if (i > 312) input.throttle = std::min(1.0, input.throttle + 4 * DT);
+        stepBike(bike, input, cfg, DT);
+        furthest = std::max(furthest, std::abs(bike.slide) * DEGREES);
+        deepest = std::max(deepest, std::abs(bike.lean) * DEGREES);
+      }
+      std::printf("cruiser, %s, full gas in a corner at %.0f: slides %.1f, leans %.1f, fallen %.0f\n",
+                  wet ? "wet" : "dry", kmh, furthest, deepest, bike.fallen);
+      CHECK(bike.fallen == UPRIGHT && furthest < 20 && deepest > 25 && deepest < 43);
+      double highest = 0;
+      const double end = wheelie(cfg, kmh, 1, true, highest);
+      std::printf("  pulled up at %.0f: %.1f degrees, fallen %.0f\n", kmh, highest, end);
+      CHECK(end == UPRIGHT && highest < 25);
+    }
+    std::printf("cruiser, hard braking in a corner: %.0f\n", brakeAt(cfg, 130, 1, 1).fallen);
   }
 }
 
@@ -193,7 +223,7 @@ static void lap(int b, bool wet) {
       gas = bike.speed < safe - 1 ? hand : 0;
       squeeze = bike.speed > safe + 0.5 ? hand : 0;
       if (bike.rpm > 0.86 * cfg.redlineRpm) shift(bike, 1, cfg);
-      if (bike.rpm < 6000 && bike.gear > 1) shift(bike, -1, cfg);
+      if (bike.rpm < std::min(6000.0, 0.45 * cfg.redlineRpm) && bike.gear > 1) shift(bike, -1, cfg);
       const double bend = bike.speed * bike.speed * roadCurvature(bike.distance + bike.speed * 0.45);
       const double heading = std::clamp((1.8 - bike.x) * 0.9 / bike.speed, -0.12, 0.12);
       const double error = leanFor((bend + bike.speed * (heading - bike.heading) * 1.2) / 9.81, cfg) - bike.riderLean;
@@ -218,6 +248,7 @@ int main() {
   stopping();
   sliding();
   wheelies();
+  cruiser();
   for (int b = 0; b < BIKES; b++)
     for (const bool wet : {false, true}) lap(b, wet);
   return done();

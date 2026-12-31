@@ -7,8 +7,8 @@ import { groundUnder } from './bridge/road.js';
 const DT = 1 / 240;
 
 test('each bike is like its class', () => {
-  const [big, litre, light, h2r, bmw] = BIKES.map((bike) => measure({ bike }));
-  console.log(big, litre, light, h2r, bmw);
+  const [big, litre, light, h2r, bmw, cruiser] = BIKES.map((bike) => measure({ bike }));
+  console.log(big, litre, light, h2r, bmw, cruiser);
   assert.ok(litre.power > 195 && litre.power < 220 && light.power > 110 && light.power < 130);
   assert.ok(big.to100 < litre.to100 && litre.to100 < light.to100 && light.to100 < 3.5);
   assert.ok(big.top > litre.top && litre.top > 290 && light.top > 245 && light.top < 280);
@@ -18,6 +18,8 @@ test('each bike is like its class', () => {
   assert.ok(Math.abs(bmw.power - 206.5) < 2, 'BMW: 154 kW');
   assert.ok(Math.abs(bmw.top - 303) < 6, 'BMW: 303 km/h');
   assert.ok(h2r.to100 < 3.3 && bmw.to100 < 3.3);
+  assert.ok(cruiser.power > 80 && cruiser.power < 100 && cruiser.to100 > 4 && cruiser.to100 < 6.5);
+  assert.ok(cruiser.top > 165 && cruiser.top < 200);
 });
 
 test('the lighter the bike, the quicker it flips from side to side', () => {
