@@ -357,6 +357,45 @@ static void makeS1000RR(Config& c) {
   c.slideControl = 6;  // degrees. BMW has two settings but does not say how large: our estimate
 }
 
+// A big cruiser: a slow V-twin with a lot of pull, long and heavy. Not a real one. Its numbers are typical for a bike
+// with 1.8 litres: about 90 hp, 150 Nm at 3,000 rpm, 300 kg with fuel.
+static void makeCruiser(Config& c) {
+  c.mass = 375;
+  c.wheelbase = 1.6;
+  c.cgToRear = 0.8;
+  c.cgHeight = 0.56;
+  c.casterAngle = 28;
+  c.trail = 0.13;
+  c.wheelRadius = 0.33;
+  c.dragArea = 0.58;  // nothing keeps the wind off its rider
+  c.sitUpDrag = 0.04;
+  c.liftArea = 0.05;
+  c.ramAir = 0;
+  c.torqueCurve =
+      table({{800, 100}, {1500, 128}, {2200, 144}, {3000, 150}, {3800, 146}, {4500, 136}, {5000, 125}, {5500, 108}});
+  c.idleRpm = 850;
+  c.redlineRpm = 5500;
+  c.launchRpm = 3000;
+  c.engineBrakeAtRedline = 38;
+  c.engineInertia = 0.09;
+  c.revUp = 9000;
+  c.limiterDrop = 250;
+  c.clutchBite = 5000;
+  setGears(c, {3.3, 2.3, 1.71, 1.41, 1.19, 1.06});
+  c.primaryRatio = 1.35;
+  c.finalRatio = 2.6;
+  c.shiftTime = 0.18;
+  c.maxBrakeForce = 3300;
+  c.springRate = 11;  // softer than a superbike: made for comfort
+  c.pullHelp = 190;
+  c.maxLean = 40;
+  c.maxLeanFast = 36;
+  c.rollStart = 80;
+  c.rollIn = 34;
+  c.rollUp = 56;
+  c.rollFlip = 84;
+}
+
 static const BikeChoice BIKES[] = {
     {"supercharged-1000", "Supercharged 1000", makeSuper, 0xc4161c, {1, 1, {0, 0.25, 0.5, 0.75}}},
     {"superbike-1000", "Superbike 1000", makeLitre, 0x1450c8, {0, 1.12, {0, 0.375, 0.625, 0.75}}, 1},  // uneven firing:
@@ -364,6 +403,7 @@ static const BikeChoice BIKES[] = {
     {"sport-600", "Sport 600", makeLight, 0xe8b80c, {0, 0.8, {0, 0.25, 0.5, 0.75}}, 1},
     {"ninja-h2r", "Ninja H2R", makeH2R, 0x7d8187, {1.35, 1.1, {0, 0.25, 0.5, 0.75}, 1}, 0, 0.95f, 0x1c9a2c, true},
     {"s-1000-rr", "S 1000 RR", makeS1000RR, 0x6f8294, {0, 0.95, {0, 0.25, 0.5, 0.75}, 0, 9000}, 1, 0.6f},
+    {"cruiser-1800", "Cruiser 1800", makeCruiser, 0x1d2622, {0, 1.5, {0, 0.02, 0.4375, 0.4575}}, 2, 0.3f, 0x101214},
 };
 int bikeCount() { return int(std::size(BIKES)); }
 const BikeChoice& bikeAt(int place) { return BIKES[place]; }

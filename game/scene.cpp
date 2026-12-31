@@ -68,10 +68,10 @@ void Game::picture(double blend, float dt, std::vector<unsigned char>* save) {
   const float speed = float(view.speed), heading = float(view.heading);
   const float vx = std::sin(heading) * speed, vz = -std::cos(heading) * speed;
   highway.layOut(view.distance);
-  const bool day = !options.night;
+  const bool day = options.night != AT_NIGHT, dusk = options.night == DUSK;
   highway.draw(g, options.wet, day, view.distance);
-  if (day) countryside.draw(g, highway, view.distance);
-  cars.draw(g, view, highway, day, dt);
+  if (day) countryside.draw(g, highway, view.distance, options.night, speed, float(std::fmod(airTime, 3600)));
+  cars.draw(g, view, highway, day && !dusk, dt);
 
   if (view.down) {
     const Crash& c = view.crash;
@@ -126,6 +126,13 @@ void Game::picture(double blend, float dt, std::vector<unsigned char>* save) {
     s.sky = {1.62f, 1.80f, 2.02f};
     s.ground = {0.40f, 0.45f, 0.42f};
     s.day = 1;
+    s.mood = options.night == GLOOMY ? 1.0f : dusk ? 2.0f : 0.0f;
+  }
+  if (dusk) {  // the sun is gone, and mist comes out of the fields
+    s.fog = {0.13f, 0.215f, 0.31f};
+    s.fogDensity = options.wet ? 0.0046f : 0.0036f;
+    s.sky = {0.27f, 0.42f, 0.62f};
+    s.ground = {0.05f, 0.07f, 0.075f};
   }
   s.rain = options.wet ? 1.0f : 0.0f;
   s.lens = options.camera == HELMET && !view.down && walkAround < 0 ? 1.0f : 0.0f;
@@ -150,7 +157,12 @@ void Game::picture(double blend, float dt, std::vector<unsigned char>* save) {
   headlight.wide = std::cos(0.42f);
   headlight.narrow = std::cos(0.42f * (1 - 0.7f));
   headlight.size = 0.06f;
-  if (!day) s.add(headlight);  // nobody sees it in daylight
+  if (dusk) {  // softer against the last light of the day
+    headlight.color = light(0xfff0d8) * (g.rays ? 230.0f : 150.0f);
+    headlight.wide = std::cos(0.62f);
+    headlight.narrow = std::cos(0.05f);
+  }
+  if (!day || dusk) s.add(headlight);  // nobody sees it in daylight
   if (g.rays) cars.lamps(s);
 
   if (walkAround >= 0) {  // two soft studio lamps, one on each side of the camera
@@ -164,6 +176,6 @@ void Game::picture(double blend, float dt, std::vector<unsigned char>* save) {
       s.add(studio);
     }
   }
-  if (!menu.open && walkAround < 0) drawDashboard(screen, ride, options, muted);
+  if (!menu.open && walkAround < 0 && options.hud) drawDashboard(screen, ride, options, muted);
   finish(s, real, save);
 }

@@ -23,7 +23,8 @@ static void everythingComesBack() {
   o.assist = 2;
   o.sensitivity = 95;
   o.wet = 1;
-  o.night = 1;
+  o.night = DUSK;
+  o.hud = 0;
   o.volume = 0;
   o.power = 0;
   o.keys.give(DO_GAS, KEY_UP);
@@ -33,8 +34,8 @@ static void everythingComesBack() {
     CHECK(saveOptions(o, FILE_NAME));
     const Options back = loadOptions(FILE_NAME);
     CHECK(back.steering == o.steering && back.assist == o.assist && back.sensitivity == o.sensitivity);
-    CHECK(back.wet == o.wet && back.night == o.night && back.volume == o.volume && back.power == o.power &&
-          back.bike == o.bike);
+    CHECK(back.wet == o.wet && back.night == o.night && back.hud == o.hud && back.volume == o.volume &&
+          back.power == o.power && back.bike == o.bike);
     for (int i = 0; i < ACTION_COUNT; i++) CHECK(back.keys.of(i) == o.keys.of(i));
   }
   CHECK(!exists(FILE_NAME + L".new"));
@@ -61,7 +62,7 @@ static void damagedKeysNeverShareAKey() {
 static void oldFilesKeepTheirBike() {
   write("bike 3\nvolume 20\n");
   CHECK(loadOptions(FILE_NAME).bike == 3 && !strcmp(bikeAt(3).id, "ninja-h2r"));
-  for (const char* wrong : {"bike 5\n", "bike -1\n", "bike moped\n"}) {
+  for (const char* wrong : {"bike 99\n", "bike -1\n", "bike moped\n"}) {
     write(wrong);
     CHECK(loadOptions(FILE_NAME).bike == 0);
   }

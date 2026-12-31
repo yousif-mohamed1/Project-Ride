@@ -1,8 +1,9 @@
 // Rides by itself without showing a window, and writes pictures, so we can check the game.
 // Use: ProjectRide.exe --picture picture.png name=number ...   for example: distance=500 speed=60 camera=1 wet=1
-// night=1 seed=7: other traffic. The same seed gives the same picture. away=1: another window comes to the front, which
-// pauses the ride. calm=1 logs how many pictures the menu draws in 2 seconds. It also writes picture.png.log, the log
-// of this run. frames=600 also measures how long each picture takes.
+// night=1 (2 = gloomy, 3 = dusk) hud=0: no numbers over the picture. seed=7: other traffic. The same seed gives the
+// same picture. away=1: another window comes to the front, which pauses the ride. calm=1 logs how many pictures the
+// menu draws in 2 seconds. It also writes picture.png.log, the log of this run. frames=600 also measures how long each
+// picture takes.
 #include "game.hpp"
 #include "log.hpp"
 
@@ -22,6 +23,7 @@ int testRide(Game& game, const wchar_t* picture, int count, wchar_t** words) {
   o.camera = int(number(L"camera", 0));
   o.wet = int(number(L"wet", 0));
   o.night = int(number(L"night", 0));
+  o.hud = int(number(L"hud", 1));
   o.traffic = int(number(L"traffic", 0));
   o.bike = int(number(L"bike", 0));
   o.steering = int(number(L"steering", BOTH));
@@ -59,6 +61,34 @@ int testRide(Game& game, const wchar_t* picture, int count, wchar_t** words) {
   game.menu.hasPad = number(L"pad", 0) > 0;
   game.turned = float(number(L"turned", 0) / 57.3);
 
+  // One road user of each kind in a row beside us, to look at their shapes: four cars, a van, a truck, three riders.
+  // parade: which one is next to us, from 1.
+  const int parade = int(number(L"parade", 0));
+  const auto lineUp = [&] {
+    static const double KINDS[] = {0, 0, 0, 0, 1, 2, 3, 3, 3},
+                        LOOKS[] = {0, 1.0 / 64, 34.0 / 64, 11.0 / 64, 0.3, 0.7, 0.5 / 4096, 161.5 / 4096, 332.5 / 4096},
+                        LENGTHS[] = {4.5, 5.4, 13, 2.1}, WIDTHS[] = {1.8, 2, 2.5, 0.8};
+    Traffic& t = game.ride.traffic;
+    t.count = 9;
+    double at = 0, ours = 0;
+    for (int i = 0; i < 9; i++) {
+      Car& car = t.cars[i] = {};
+      car.kind = KINDS[i];
+      car.length = LENGTHS[int(car.kind)];
+      car.width = WIDTHS[int(car.kind)];
+      car.look = LOOKS[i];
+      car.lane = 1;
+      car.x = laneX(1);
+      car.speed = car.wanted = bike.speed;
+      car.wait = 1e9;
+      if (number(L"hit", 0) > 0) car.signal = signal_to::BOTH_SIDES;  // as if we ran into them
+      at += car.length / 2 + 1.5;
+      car.distance = at;
+      if (i == parade - 1) ours = at;
+      at += car.length / 2 + 1.5;
+    }
+    for (int i = 0; i < 9; i++) t.cars[i].distance += bike.distance - ours;
+  };
   game.airTime = number(L"time", 0);  // s, for the clouds and the rain
 
   Controls& c = game.ride.controls;
@@ -77,6 +107,7 @@ int testRide(Game& game, const wchar_t* picture, int count, wchar_t** words) {
   const double seconds = number(L"seconds", 1);
   for (double t = 0; t < seconds; t += 1.0 / 60) {
     ride(1.0 / 60);
+    if (parade > 0) lineUp();
     if (t > seconds - 1.5) game.picture(1, 1.0f / 60);
   }
   if (const double kind = number(L"fall", 0); kind > 0) {

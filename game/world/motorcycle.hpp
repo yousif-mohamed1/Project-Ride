@@ -6,6 +6,8 @@
 #include "render/graphics.hpp"
 #include "play/ride.hpp"
 
+#include <functional>
+
 class Motorcycle {
  public:
   void build(Graphics& g);                       // the paint and the rider
@@ -18,10 +20,21 @@ class Motorcycle {
   void fallenRider(Move at, const Falling& rider, float time, float loose);
   void draw(Graphics& g, bool braking, bool fromHelmet, bool alone = false) const;
 
+  // For the traffic: become a copy of this bike with another shape. It shares everything on the graphics card.
+  void ride(Graphics& g, const Motorcycle& like, int shape);
+  struct OtherLooks {
+    int paint, front, tail;
+  };
+  using Put = std::function<void(int shape, int look, const Move& at, Color color)>;
+  // Gives every piece of one other rider to put. at: where it is on the road.
+  void other(const Move& at, float lean, float speed, double travelled, Color paint, Color cloth, Color helmet,
+             OtherLooks looks, const Put& put);
+
   Move root;  // on the road, between the wheels
   float yaw = 0;
   Move contact(int wheel) const;  // where a tyre touches the road
   Vec head;                       // the rider's, compared with the body
+  float lookDown() const { return model->pose.down; }
   Move body() const { return root * frame * bodyMove; }
 
  private:
@@ -34,6 +47,7 @@ class Motorcycle {
     std::vector<Piece> pieces;
     float wheels[2];
     Move dash;
+    Pose pose;
   };
   std::vector<Model> models;
   const Model* model = nullptr;  // the bike we ride
@@ -53,13 +67,25 @@ class Motorcycle {
   };
   Limb limb(Graphics& g, int look, float startSize, float endSize, float flat = 1);
   struct Half {
-    Limb upperArm, foreArm, glove, thigh, shin;
-    Move boot;
+    Limb upperArm, foreArm, thigh, shin;
+    Move boot, hand;
+    int glove = 0;
   } sides[2];
   Limb torso;
   Move hump, headMove, person;  // person: the whole rider
-  int humpShape = 0, shell = 0, visor = 0, bootShape = 0, suit = 0, red = 0, black = 0, white = 0;
+  int humpShape = 0, shell = 0, visor = 0, bootShape = 0, suit = 0, red = 0, black = 0, white = 0, sleeve = 0,
+      leather = 0;
   float legOut = 0, footDown = 0;  // 0..1: left leg off the peg under braking, right foot on the ground
   bool thrown = false;
   void sit(const View& view, float dt);
+  int cloth = 0;  // of other riders. Each has its own colour
+
+  // A ribbon on the key. The wind pulls at it, and every bump throws it up.
+  static const int KNOTS = 10;
+  Vec ribbon[KNOTS], ribbonBefore[KNOTS];
+  int ribbonLook = 0, ring = 0;
+  float wind = 0, late = 0;  // s of its own time, and what is left of the last frame
+  double fallRate = 0;       // m/s the body went up in the last frame
+  void flutter(const View& view, float dt);
+  void drawRibbon(Graphics& g, const Move& at) const;
 };

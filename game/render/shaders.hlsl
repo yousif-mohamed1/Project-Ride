@@ -16,7 +16,8 @@ cbuffer Frame : register(b1) {
   float3 movement; int softNightPicture;                // for the motion blur, seen from the camera
   float2 screen; float glareStrength; float compass;
   float drops, rain, day, lens;                         // drops: 0..1, again and again, the age of the rings. rain: 1 = it rains
-  float seconds; float3 unusedNumbers;                  // day: 1 = a grey day, 0 = night. lens: 1 = seen by a camera on the helmet
+  float seconds, mood; float2 unusedNumbers;            // day: 1 = a grey day, 0 = night. lens: 1 = seen by a camera on the helmet
+                                                        // mood, by day: 0 = plain, 1 = gloomy, 2 = dusk
   Lamp lamps[48];
 };
 StructuredBuffer<Copy> copies : register(t0, space1);
@@ -102,6 +103,28 @@ float3 mirrorPart(float3 f0, float roughness, float nv) {
   return f0 * part.x + part.y;
 }
 
+// Wet asphalt as a layered material (Lagarde, "Water drop 3b: physically based wet surfaces"). The tar is porous: it
+// drinks water, and then light bounces around inside and comes out darker. On top lies a film of clear water that
+// fills the gaps between the stones first. Only where it is deep enough does it make one smooth surface.
+struct Wet {
+  float shade;      // what is left of the colour of the dry road
+  float cover;      // 0 = bare wet stones, 1 = closed water
+  float roughness;  // of the top layer
+};
+static const float WATER = 0.02;       // what water mirrors straight on: it bends light by 1.33
+static const float SOAKED = 0.36;      // the colour that porous tar keeps
+Wet wetAsphalt(float stone, float puddle, float worn, float patchy, float across, float far) {
+  Wet w;
+  // The road is higher in the middle, so more water stands at its edges. Tyres press it out of their tracks.
+  const float film = 0.20 + 0.34 * patchy - 0.16 * worn + 0.16 * across * across + 1.3 * puddle;
+  w.cover = smoothstep(-0.16, 0.20, film - stone);
+  w.shade = lerp(SOAKED, 0.62, smoothstep(0.25, 0.85, stone));             // hard stones drink less
+  // Far away the stones are smaller than a pixel, but they still scatter the light.
+  const float bare = 0.42, closed = lerp(0.17, 0.055, saturate(puddle * 1.4));
+  w.roughness = lerp(bare, closed, w.cover) + 0.07 * saturate(far / 60) * (1 - puddle);
+  return w;
+}
+
 float cloudy(float2 at) {                                              // smooth noise: 0..1
   const float2 cell = floor(at), f = at - cell, part = f * f * (3 - 2 * f);
   const float4 r = frac(sin(float4(dot(cell, float2(127.1, 311.7)), dot(cell + float2(1, 0), float2(127.1, 311.7)), dot(cell + float2(0, 1), float2(127.1, 311.7)), dot(cell + 1, float2(127.1, 311.7)))) * 43758.5453);
@@ -130,7 +153,16 @@ float3 greySky(float3 way, bool fine) {
   const float belly = smoothstep(0.36, 0.68, thick), wide = heap(at * 0.45 + 20, fine ? 2 : 1);
   float3 color = lerp(float3(0.70, 0.745, 0.81), float3(0.17, 0.205, 0.255), saturate(belly * (0.5 + 0.8 * wide)));
   color *= 1 - 0.12 * rain;
-  return lerp(fogColor, color, smoothstep(0.0, 0.2, up));
+  if (mood < 1.5) return lerp(fogColor, color, smoothstep(0.0, 0.2, up));
+  color = lerp(fogColor * 1.25, color * float3(0.50, 0.72, 0.98) + 0.03, smoothstep(0.0, 0.24, up));
+  // Two rows of mountains in the mist, the far one paler.
+  const float2 round = normalize(float2(c * way.x - s * way.z, s * way.x + c * way.z) + 1e-5);
+  for (int i = 0; i < (fine ? 2 : 0); i++) {
+    const float top = i ? 0.012 + 0.075 * heap(round * 3.1 + 40, 4) : 0.02 + 0.135 * heap(round * 2.2 + 7, 5);
+    const float rock = smoothstep(0.0025, -0.0025, way.y - top) * saturate(0.35 + way.y / top);
+    color = lerp(color, fogColor * (i ? 0.62 : 0.86), rock * (i ? 0.85 : 0.8));
+  }
+  return color;
 }
 
 // The fog colour at the horizon, darker overhead.
@@ -248,7 +280,7 @@ float3 seenAlong(float3 from, float3 way, uint what, float wide) {
   const float3 n = normalize(float3(dot(cross(copy.y.xyz, copy.z.xyz), side), dot(cross(copy.z.xyz, copy.x.xyz), side), dot(cross(copy.x.xyz, copy.y.xyz), side)));
   const Look m = looks[thing.look];
   const float far = ray.CommittedRayT();
-  float3 base = m.color * copy.color;
+  float3 base = m.color * copy.color * (m.roughPicture < 0 ? 1 : 0.45);     // the wet road, seen in a mirror
   // A far thing needs a smaller picture ("ray cones", 26.6).
   if (m.picture >= 0) base *= pictures[NonUniformResourceIndex(m.picture)].SampleLevel(repeated, uv, log2(max(1, far * wide))).rgb;
   float3 color = base;
@@ -309,37 +341,49 @@ float4 shapePixel(Point p) : SV_Target {
     float water = 0;
     if (m.roughPicture >= 0) {
       water = pictures[NonUniformResourceIndex(m.roughPicture)].Sample(repeated, road).r;
-      roughness *= (176 - 144 * water) / 255;                         // water is smooth
+    }
+    float worn = 0, patchy = 0.5;
+    Wet wet = {1, 0, roughness};
+    if (m.road == 1) {
+      // Tyres polish two dark tracks in every lane, and oil drips between them.
+      const float2 lane = float2(frac((p.uv.x * 2 - 8 + 7.2) / 3.6) * 3.6 - 1.8, p.uv.y * 2);
+      const float oil = exp(-pow(lane.x / 0.3, 2));
+      worn = exp(-pow((abs(lane.x) - 0.78) / 0.24, 2));
+      patchy = cloudy(float2(p.uv.x * 1.3, p.uv.y * 0.35)) * 0.6 + cloudy(float2(p.uv.x * 6, p.uv.y * 3)) * 0.4;
+      base *= (1.12 - 0.22 * worn * (0.6 + 0.6 * patchy) - 0.16 * oil) * (0.78 + 0.44 * patchy);
+      if (m.roughPicture >= 0) {
+        const float stone = pictures[NonUniformResourceIndex(m.picture)].Sample(repeated, p.uv).a;
+        wet = wetAsphalt(stone, water, worn, patchy, p.uv.x / 4 - 1, length(eye - p.at));
+        base *= wet.shade;
+        roughness = wet.roughness;
+      }
     }
     roughness = clamp(roughness, 0.0525, 1);
     float3 diffuse = base * (1 - m.metalness);
     float3 f0 = lerp(0.04, base, m.metalness);
     const float nv = saturate(dot(n, v));
+    if (m.roughPicture >= 0) {
+      f0 = WATER;
+      diffuse *= 1 - mirrorPart(f0, roughness, nv);                   // light the water sends back never reaches the tar
+    }
 #ifdef RAYS
     if (m.coat > 0) roughness = max(roughness, 0.5);                  // the paint itself is dull, its lacquer shines
     const float turn = pattern(p.screen.xy);
     const float3 from = p.at + side * (0.002 + 0.0004 * length(eye - p.at));
     if (m.road > 0 || m.flat) nearest = 0.0005;
     if (m.road == 1) {
-      // Tyres polish two dark tracks in every lane, and oil drips between them.
-      const float2 lane = float2(frac((p.uv.x * 2 - 8 + 7.2) / 3.6) * 3.6 - 1.8, p.uv.y * 2);
-      const float worn = exp(-pow((abs(lane.x) - 0.78) / 0.24, 2)), oil = exp(-pow(lane.x / 0.3, 2));
-      const float patchy = cloudy(float2(p.uv.x * 1.3, p.uv.y * 0.35)) * 0.6 + cloudy(float2(p.uv.x * 6, p.uv.y * 3)) * 0.4;
-      const float shade = (1.12 - 0.22 * worn * (0.6 + 0.6 * patchy) - 0.16 * oil) * (0.78 + 0.44 * patchy);
-      base *= shade; diffuse *= shade;
       if (m.roughPicture < 0) roughness -= 0.13 * worn;
       // The stones: how the height changes from here to the next point tilts the surface.
       const float step = 1.0 / 1024;
       Texture2D stones = pictures[NonUniformResourceIndex(m.picture)];
       const float here = stones.Sample(repeated, p.uv).a;
       const float2 slope = float2(stones.Sample(repeated, p.uv + float2(step, 0)).a, stones.Sample(repeated, p.uv + float2(0, step)).a) - here;
-      n = normalize(n + float3(-slope.x, 0, slope.y) * 0.55 * (1 - water));
+      n = normalize(n + float3(-slope.x, 0, slope.y) * 0.55 * (1 - wet.cover));        // closed water lies flat over them
     }
     if (m.roughPicture >= 0) {
-      const float2 tilt = rings(p.uv * 2) * 0.1 * water * saturate(1 - length(eye - p.at) / 25);
+      const float2 tilt = rings(p.uv * 2) * 0.1 * max(water, 0.3 * wet.cover) * saturate(1 - length(eye - p.at) / 25);
       n = normalize(n + float3(tilt.x, 0, tilt.y));
     }
-    if (m.roughPicture >= 0) f0 = 0.02;                               // a film of water
     color = m.roughPicture >= 0 ? 0 : m.glow;
     color += (m.road == 4 || (m.road == 3 && length(eye - p.at) > 25) ? 0.8 : openSky(from, side, turn, day == 0 ? 4 : length(eye - p.at) < 6 ? 8 : length(eye - p.at) < 40 ? 4 : 2)) * diffuse / PI * lerp(groundLight, skyLight, 0.5 * n.y + 0.5);
     for (int i = 0; i < lampCount; i++) {
@@ -392,7 +436,9 @@ float4 shapePixel(Point p) : SV_Target {
     const float up = normalize(lerp(back, n, pow(roughness, 4))).y;
     const float wide = 2 * roughness * roughness / (1 + roughness * roughness);
     const float sky = saturate(0.5 * up / max(sqrt(up * up + wide * wide * (1 - up * up)), 1e-4) + 0.5);
-    color += lerp(groundLight, skyLight, sky) / PI * mirrors;
+    float3 above = lerp(groundLight, skyLight, sky) / PI;
+    if (m.roughPicture >= 0 && day > 0) above = lerp(above, skyAt(normalize(float3(back.x, abs(back.y), back.z)), false), saturate(1.3 - 2.2 * roughness));
+    color += above * mirrors;
     if (m.mirror > 0) {
       const float3 mirrored = pictures[nightPicture].SampleLevel(smooth, nightPlace(back), roughness * 6).rgb;
       color += m.mirror * (mirrored * mirrors + diffuse * pictures[softNightPicture].SampleLevel(smooth, nightPlace(n), 0).rgb);
@@ -561,7 +607,9 @@ float4 finishPixel(Screen s) : SV_Target {
   color = film(color * (1 - (0.45 + 0.4 * lens) * dot(off, off)));                    // a lens is a little darker in the corners
   if (day > 0) {                                                       // a cold, dull day
     const float grey = dot(color, float3(0.2126, 0.7152, 0.0722));
-    color = lerp(grey, color, 0.86) * float3(0.955, 0.995, 1.05);
+    color = lerp(grey, color, mood == 1 ? 0.5 : 0.86) * float3(0.955, 0.995, 1.05);
+    if (mood == 1) color = 0.62 * pow(max(color, 0), 1.22) * float3(0.96, 1.0, 1.07);   // like a film that was exposed too short
+    if (mood == 2) color = pow(max(color, 0), 1.08) * float3(0.86, 0.98, 1.10);
   }
   color = lerp(12.92 * color, 1.055 * pow(max(color, 1e-6), 1 / 2.4) - 0.055, step(0.0031308, color));
   return float4(color + (random(s.screen.xy) - 0.5) / 255, 1);         // hides stripes in the dark sky

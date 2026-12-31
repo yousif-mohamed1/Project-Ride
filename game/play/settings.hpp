@@ -13,13 +13,15 @@ inline const double engine = 1, wind = 1, tyres = 1;
 enum { KEYBOARD, MOUSE, BOTH };
 enum { CRASHES_OFF, CRASHES_ON, CRASHES_HARD };
 enum { CHASE, LOW, HELMET };
+enum { GREY_DAY, AT_NIGHT, GLOOMY, DUSK };  // the order in which they were made, because the number is saved
 
 // Each choice is a place in the list shown by the menu (menu.cpp).
 struct Options {
   int steering = KEYBOARD, assist = 1, sensitivity = 50;
   int wet = 0, traffic = 1, crashes = CRASHES_ON, camera = HELMET, shakeOff = 0, recorded = 0, volume = 80;
-  int night = 0;  // 0 = a grey day
-  int rays = 1;   // ray traced light, when the graphics card can do it
+  int night = GREY_DAY;  // the time of day
+  int hud = 1;           // numbers over the picture. 0 = only what the bike itself shows
+  int rays = 1;          // ray traced light, when the graphics card can do it
   int bike = 0, suspension = 1, gearing = 1, power = 1;
   KeyMap keys;
 };
@@ -38,7 +40,7 @@ struct BikeChoice {
   void (*change)(Config&);
   unsigned paint;
   Voice voice;
-  int body = 0;          // its shape: 0 = Ninja H2R, 1 = S 1000 RR (bodies.cpp)
+  int body = 0;          // its shape: 0 = Ninja H2R, 1 = S 1000 RR, 2 = a cruiser (bodies.cpp)
   float mirror = 0.35f;  // how much the paint looks like metal
   unsigned frame = 0x202327;
   bool slick = false;  // race tyres without grooves

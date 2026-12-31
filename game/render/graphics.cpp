@@ -46,7 +46,7 @@ struct FrameNumbers {  // the same as Frame in shaders.hlsl
   float glare;
   float compass;
   float drops, rain, day, lens;
-  float seconds, unused[3];
+  float seconds, mood, unused[2];
   Lamp lamps[MOST_LAMPS];
 };
 
@@ -819,6 +819,7 @@ static FrameNumbers numbersFor(const Scenery& s, int width, int height) {
   f.clouds = float(s.time * 0.004);
   f.rain = s.rain;
   f.day = s.day;
+  f.mood = s.mood;
   f.lens = s.lens;
   f.seconds = float(std::fmod(s.time, 1000.0));
   f.drops = float(std::fmod(s.time * 1.7, 1.0));

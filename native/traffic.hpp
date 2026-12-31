@@ -7,7 +7,7 @@
 
 // What a Car is, and what its indicators say. They are doubles because everything in a Car is.
 namespace vehicle {
-inline constexpr double CAR = 0, VAN = 1, TRUCK = 2;
+inline constexpr double CAR = 0, VAN = 1, TRUCK = 2, MOTORCYCLE = 3;
 }
 namespace signal_to {
 inline constexpr double NOBODY = 0, LEFT = -1, RIGHT = 1, BOTH_SIDES = 2;  // both sides: it was hit
@@ -23,7 +23,7 @@ struct Car {
   double wait = 0;      // s until it moves over, or thinks about lanes again
   double wanted = 30;   // m/s on an empty road
   double corner = 1e9;  // m/s the road ahead allows
-  double look = 0;      // picks its paint
+  double look = 0;      // picks its shape and paint
 };
 
 struct Obstacle {
