@@ -13,7 +13,7 @@ struct Seat {
 static const Seat SEATS[] = {
     {4.3f, 0, 1.75f, 1.05f, {58, 92}, 0.05f, 1},         // chase
     {2.9f, 0.75f, 0.42f, 0.75f, {62, 100}, 0.2f, 1.3f},  // low
-    {0, 0, 0, 0, {74, 104}, 0.12f, 0.6f},                // helmet
+    {0, 0, 0, 0, {84, 104}, 0.6f, 0.6f},                 // helmet
 };
 
 void Views::update(const View& view, const Motorcycle& bike, int chosen, float shake, float dt) {
@@ -42,8 +42,9 @@ void Views::update(const View& view, const Motorcycle& bike, int chosen, float s
   if (helmet) {
     // Braking lifts the head, so the bike sinks out of view and you see more road.
     follow(sit, view.braking ? view.brake : -0.5 * view.throttle, 5);
-    // Just behind the visor. It moves only half as far sideways, so the bike stays in view.
-    at = bike.body()({bike.head.x * 0.4f, bike.head.y + 0.09f * sit, bike.head.z + 0.17f + 0.05f * sit});
+    // A small camera on the chin of the helmet, close over the bars. It moves only half as far sideways, so the bike
+    // stays in view.
+    at = bike.body()({bike.head.x * 0.4f, bike.head.y - 0.135f + 0.06f * sit, bike.head.z + 0.0f + 0.04f * sit});
     const float way = heading + 0.12f * lean + look + 0.65f * float(view.slide);  // look into the corner
     target = at + Vec{std::sin(way) * 10, -3.4f + 1.3f * sit + 10 * hill, -std::cos(way) * 10};
   } else {

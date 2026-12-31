@@ -23,6 +23,7 @@ static void everythingComesBack() {
   o.assist = 2;
   o.sensitivity = 95;
   o.wet = 1;
+  o.night = 1;
   o.volume = 0;
   o.power = 0;
   o.keys.give(DO_GAS, KEY_UP);
@@ -32,7 +33,8 @@ static void everythingComesBack() {
     CHECK(saveOptions(o, FILE_NAME));
     const Options back = loadOptions(FILE_NAME);
     CHECK(back.steering == o.steering && back.assist == o.assist && back.sensitivity == o.sensitivity);
-    CHECK(back.wet == o.wet && back.volume == o.volume && back.power == o.power && back.bike == o.bike);
+    CHECK(back.wet == o.wet && back.night == o.night && back.volume == o.volume && back.power == o.power &&
+          back.bike == o.bike);
     for (int i = 0; i < ACTION_COUNT; i++) CHECK(back.keys.of(i) == o.keys.of(i));
   }
   CHECK(!exists(FILE_NAME + L".new"));

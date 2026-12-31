@@ -15,7 +15,8 @@ cbuffer Frame : register(b1) {
   float3 overhead; int nightPicture;
   float3 movement; int softNightPicture;                // for the motion blur, seen from the camera
   float2 screen; float glareStrength; float compass;
-  float drops, rain; float2 unusedNumbers;              // drops: 0..1, again and again, the age of the rings. rain: 1 = it rains
+  float drops, rain, day, lens;                         // drops: 0..1, again and again, the age of the rings. rain: 1 = it rains
+  float seconds; float3 unusedNumbers;                  // day: 1 = a grey day, 0 = night. lens: 1 = seen by a camera on the helmet
   Lamp lamps[48];
 };
 StructuredBuffer<Copy> copies : register(t0, space1);
@@ -107,8 +108,34 @@ float cloudy(float2 at) {                                              // smooth
   return lerp(lerp(r.x, r.y, part.x), lerp(r.z, r.w, part.x), part.y);
 }
 
+float heap(float2 at, int count) {                                     // lumps on lumps on lumps, like clouds: 0..1
+  float sum = 0, part = 0.52;
+  for (int i = 0; i < count; i++) {
+    sum += part * cloudy(at);
+    at = float2(0.8 * at.x - 0.6 * at.y, 0.6 * at.x + 0.8 * at.y) * 2.07 + 11.3;
+    part *= 0.5;
+  }
+  return sum;
+}
+
+// A heavy grey sky. The light comes through where the clouds are thin, and most of all low over the horizon.
+// fine: false = for a dull mirror image, where nobody sees small clouds.
+float3 greySky(float3 way, bool fine) {
+  const float up = max(way.y, 0);
+  float s, c;
+  sincos(compass, s, c);
+  const float2 at = float2(c * way.x - s * way.z, s * way.x + c * way.z) / (up + 0.2) * 0.85 + clouds * 3;
+  const float fold = heap(at * 0.7 + 4, fine ? 3 : 1);
+  const float thick = heap(at + 0.8 * fold, fine ? 5 : 2);
+  const float belly = smoothstep(0.36, 0.68, thick), wide = heap(at * 0.45 + 20, fine ? 2 : 1);
+  float3 color = lerp(float3(0.70, 0.745, 0.81), float3(0.17, 0.205, 0.255), saturate(belly * (0.5 + 0.8 * wide)));
+  color *= 1 - 0.12 * rain;
+  return lerp(fogColor, color, smoothstep(0.0, 0.2, up));
+}
+
 // The fog colour at the horizon, darker overhead.
-float3 skyAt(float3 way) {
+float3 skyAt(float3 way, bool fine = true) {
+  if (day > 0) return greySky(way, fine);
   float3 color = lerp(fogColor, overhead, saturate(way.y * 600 / 260));
 #ifdef RAYS
   if (way.y > 0.01) {
@@ -186,15 +213,15 @@ float open(Lamp l, float3 at, float turn, bool careful) {
 }
 
 // How much of the sky can be seen: corners and the road under a car stay dark.
-float openSky(float3 at, float3 n, float turn) {
+float openSky(float3 at, float3 n, float turn, int count) {
   float3 a, b;
   sides(n, a, b);
   float free = 0;
-  for (int i = 0; i < 4; i++) {
-    const float2 spot = onDisc(i, 4, turn);
-    free += blocked(at, normalize(a * spot.x + b * spot.y + n * sqrt(1 - dot(spot, spot))), 2.5) ? 0 : 1;
+  for (int i = 0; i < count; i++) {
+    const float2 spot = onDisc(i, count, turn);
+    free += blocked(at, normalize(a * spot.x + b * spot.y + n * sqrt(1 - dot(spot, spot))), day > 0 ? 9 : 2.5) ? 0 : 1;
   }
-  return free / 4;
+  return free / count;
 }
 
 // What comes back along a ray: the light of the thing it meets, or the sky.
@@ -204,7 +231,7 @@ float3 seenAlong(float3 from, float3 way, uint what, float wide) {
   r.Origin = from; r.Direction = way; r.TMin = 0.01; r.TMax = 600;
   ray.TraceRayInline(world, 0, what, r);
   ray.Proceed();
-  if (ray.CommittedStatus() != COMMITTED_TRIANGLE_HIT) return skyAt(way);
+  if (ray.CommittedStatus() != COMMITTED_TRIANGLE_HIT) return skyAt(way, what != SEEN);
 
   const Thing thing = things[ray.CommittedInstanceID() + ray.CommittedGeometryIndex()];
   const uint first = thing.firstCorner + 3 * ray.CommittedPrimitiveIndex();
@@ -269,6 +296,10 @@ float4 shapePixel(Point p) : SV_Target {
   const Look m = looks[look];
   float3 base = m.color * p.color;
   if (m.picture >= 0) base *= pictures[NonUniformResourceIndex(m.picture)].Sample(repeated, p.uv).rgb;
+  if (m.road == 3) {                                                  // grass: patches of other plants, and blades close by
+    const float patch = heap(p.uv * 0.06, 3), blades = heap(float2(3.7 * p.uv.x + 1.6 * p.uv.y, 2.9 * p.uv.y - 1.9 * p.uv.x), 3), near = saturate(1 - length(eye - p.at) / 45);
+    base *= lerp(float3(0.7, 0.9, 0.85), float3(1.5, 1.2, 0.8), patch) * lerp(1, 0.35 + 1.3 * blades, near);
+  }
   float3 color = base;
   if (!m.plain) {
     const float3 side = normalize(p.normal), v = normalize(eye - p.at);
@@ -310,7 +341,7 @@ float4 shapePixel(Point p) : SV_Target {
     }
     if (m.roughPicture >= 0) f0 = 0.02;                               // a film of water
     color = m.roughPicture >= 0 ? 0 : m.glow;
-    color += openSky(from, side, turn) * diffuse / PI * lerp(groundLight, skyLight, 0.5 * n.y + 0.5);
+    color += (m.road == 4 || (m.road == 3 && length(eye - p.at) > 25) ? 0.8 : openSky(from, side, turn, day == 0 ? 4 : length(eye - p.at) < 6 ? 8 : length(eye - p.at) < 40 ? 4 : 2)) * diffuse / PI * lerp(groundLight, skyLight, 0.5 * n.y + 0.5);
     for (int i = 0; i < lampCount; i++) {
       float3 to;
       float3 light = arriving(lamps[i], p.at, to);
@@ -323,8 +354,9 @@ float4 shapePixel(Point p) : SV_Target {
     // Mirror images. The lamps themselves are already in the light above.
     const float wide = 0.4;
     if (roughness < 0.5 && m.coat == 0) {
+      const bool soft = day > 0 && m.road == 1;                       // closer together, or the edge of the woods would make a pattern
       const int count = roughness < 0.1 ? 1 : 4;
-      const float a = roughness * roughness;
+      const float a = roughness * roughness * (soft ? 0.45 : 1);
       float3 x, y, sum = 0;
       sides(n, x, y);
       for (int k = 0; k < count; k++) {
@@ -408,8 +440,16 @@ float random(float2 at) { return frac(sin(fmod(dot(at, float2(12.9898, 78.233)),
 // smear the picture between the two places. Near things smear a lot, far things barely move.
 [RootSignature(ROOT)]
 float4 blurPixel(Screen s) : SV_Target {
-  const float depth = depths.Load(int2(s.screen.xy), 0);
+  float depth = depths.Load(int2(s.screen.xy), 0);
   const float4 here = pictures[look].SampleLevel(exact, s.uv, 0);
+  if (depth >= 1 && day > 0) {                                         // but a tree that flies past smears over it
+    const float2 away = normalize(s.uv - 0.5 + 1e-4) * screen.y * 0.011, beside = float2(-away.y, away.x);
+    for (int k = 1; k <= 4; k++) {
+      depth = min(depth, depths.Load(int2(clamp(s.screen.xy - away * k, 0, screen - 1)), 0));
+      depth = min(depth, depths.Load(int2(clamp(s.screen.xy + away * k, 0, screen - 1)), 0));
+      depth = min(depth, depths.Load(int2(clamp(s.screen.xy + beside * (k - 2.5), 0, screen - 1)), 0));
+    }
+  }
   if (depth >= 1) return float4(here.rgb, 1);                          // the sky does not smear
   const float4 before = mul(toScreen, float4(seen(s.uv, depth) + movement, 1));
   float2 smear = before.xy / before.w * float2(0.5, -0.5) + 0.5 - s.uv;
@@ -450,11 +490,79 @@ float3 film(float3 color) {
   color = (color * (color + 0.0245786) - 0.000090537) / (color * (0.983729 * color + 0.432951) + 0.238081);
   return saturate(mul(float3x3(1.60475, -0.53108, -0.07367, -0.10208, 1.10813, -0.00605, -0.00327, -0.07276, 1.07602), color));
 }
+// A small wide camera on the helmet. Straight lines bend a little, things right in front of it are not sharp, and
+// in the rain there are drops on its glass. All sizes are parts of the height of the picture.
+static const float MOST_BLUR = 0.011;
+float tooClose(float2 uv) {                                            // how wide a point is smeared: only the bike is that close
+  const float depth = depths.Load(int2(clamp(uv, 0, 0.9999) * screen), 0);
+  return depth >= 1 ? 0 : MOST_BLUR * saturate((0.55 + seen(uv, depth).z) / 0.26);
+}
+// Bends the picture like a wide lens. The corners stay where they are.
+float2 bent(float2 uv) {
+  const float wide = screen.x / screen.y, half = 1 / toScreen._22, corner = length(float2(wide, 1));
+  const float2 p = (uv * 2 - 1) * float2(wide, 1);
+  const float far = max(length(p), 1e-4), most = atan(corner * half);
+  const float from = tan(far / corner * most) / half;
+  return uv + 0.5 * lens * (p * (from / far - 1)) / float2(wide, 1) * 0.5;
+}
+// Drops land, stay for a few seconds while the wind pulls at them, and dry. xy: how they bend the light, z: how thick.
+float3 dropsAt(float2 uv) {
+  float3 all = 0;
+  for (int layer = 0; layer < 2; layer++) {
+    const float cells = layer ? 7 : 3.2;
+    const float2 at = float2(uv.x * screen.x / screen.y, uv.y) * cells + layer * 5.3, cell = floor(at);
+    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+      const float2 c = cell + float2(x, y);
+      const float slot = seconds / (layer ? 2.3 : 4.1) + frac(sin(dot(c, float2(41.3, 289.1))) * 43758.5);
+      const float3 r = frac(sin(float3(dot(c, float2(127.1, 311.7)), dot(c, float2(269.5, 183.3)), dot(c, float2(419.2, 371.9))) + floor(slot) * 7.13) * 43758.5453);
+      if (r.z > (layer ? 0.16 : 0.24)) continue;
+      const float age = frac(slot);
+      const float2 off = at - c - 0.15 - 0.7 * r.xy - (uv - 0.5) * 0.5 * age * age;
+      const float turn = atan2(off.y, off.x), size = (0.07 + 0.75 * r.z) * (1 + 0.10 * sin(2 * turn + r.x * 9) + 0.05 * sin(3 * turn + r.y * 9));
+      const float thick = smoothstep(1, 0.2, length(off) / size) * smoothstep(0, 0.03, age) * smoothstep(1, 0.6, age);
+      if (thick > all.z) all = float3(-off / cells * thick, thick);
+    }
+  }
+  return all;
+}
+float3 throughLens(float2 uv) {
+  const float2 square = float2(screen.y / screen.x, 1);
+  uv = bent(uv);
+  float wet = 0;
+  if (rain > 0) {
+    const float3 drop = dropsAt(uv);
+    uv += drop.xy * 0.9 * square;
+    wet = 0.022 * drop.z;
+  }
+  const float mine = max(tooClose(uv), wet);
+  float around = mine;
+  for (int k = 0; k < 6 && around == 0; k++) around = tooClose(uv + MOST_BLUR * float2(cos(k * 1.047), sin(k * 1.047)) * square);
+  const float3 sharp = pictures[look].SampleLevel(smooth, uv, 0).rgb;
+  if (around == 0) return sharp;
+  const float reach = max(MOST_BLUR, wet);
+  float4 sum = float4(sharp, 1);
+  for (int i = 0; i < 28; i++) {
+    const float far = reach * sqrt((i + 0.5) / 28), a = i * 2.39996323;
+    const float2 spot = uv + far * float2(cos(a), sin(a)) * square;
+    // A point counts here if it is smeared as far as this, or if this pixel is.
+    if (far > mine && far > tooClose(spot)) {
+      sum += float4(sharp, 1);
+      continue;
+    }
+    sum += float4(min(pictures[look].SampleLevel(smooth, spot, 0).rgb, 6), 1);
+  }
+  return sum.rgb / sum.a;
+}
 [RootSignature(ROOT)]
 float4 finishPixel(Screen s) : SV_Target {
-  float3 color = pictures[look].SampleLevel(exact, s.uv, 0).rgb + glareStrength * pictures[firstCopy].SampleLevel(smooth, s.uv, 0).rgb;
+  float3 color = lens > 0 ? throughLens(s.uv) : pictures[look].SampleLevel(exact, s.uv, 0).rgb;
+  color += glareStrength * pictures[firstCopy].SampleLevel(smooth, lens > 0 ? bent(s.uv) : s.uv, 0).rgb;
   const float2 off = s.uv - 0.5;
-  color = film(color * (1 - 0.45 * dot(off, off)));                    // a lens is a little darker in the corners
+  color = film(color * (1 - (0.45 + 0.4 * lens) * dot(off, off)));                    // a lens is a little darker in the corners
+  if (day > 0) {                                                       // a cold, dull day
+    const float grey = dot(color, float3(0.2126, 0.7152, 0.0722));
+    color = lerp(grey, color, 0.86) * float3(0.955, 0.995, 1.05);
+  }
   color = lerp(12.92 * color, 1.055 * pow(max(color, 1e-6), 1 / 2.4) - 0.055, step(0.0031308, color));
   return float4(color + (random(s.screen.xy) - 0.5) / 255, 1);         // hides stripes in the dark sky
 }

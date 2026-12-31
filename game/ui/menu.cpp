@@ -21,6 +21,7 @@ std::vector<Menu::Row> Menu::rows() const {
     all.push_back({"Steering assist", &Options::assist, {"Off", "Light", "Strong"}});
     all.push_back({"Mouse sensitivity", &Options::sensitivity, {}, 10, 150, 5});
   }
+  all.push_back({"Time of day", &Options::night, {"Day", "Night"}});
   all.push_back({"Road", &Options::wet, {"Dry", "Wet, raining"}});
   all.push_back({"Traffic", &Options::traffic, {"None", "Light", "Heavy"}});
   all.push_back({"Crashes", &Options::crashes, {"Off", "On", "No electronics"}});
@@ -127,8 +128,10 @@ std::vector<Menu::Place> Menu::places() {
     return made;
   }
   const float from = LEFT + 158 * grow, wide = LEFT + this->wide() - from;
+  // A long page has its lines closer together, or its buttons would not fit.
+  const float next = page == SETTINGS ? std::min(52.0f, (height - 292) / float(all.size())) : 52;
   float y = 180;
-  for (int i = 0; i < int(all.size()); i++, y += 52) {
+  for (int i = 0; i < int(all.size()); i++, y += next) {
     const int count = int(all[size_t(i)].choices.size());
     if (count == 0) {  // a slider: 9 more on both sides, for its round handle
       made.push_back({from - 9, y, wide - 60 + 18, 40, i, -1});

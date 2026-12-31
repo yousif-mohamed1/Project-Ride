@@ -14,6 +14,29 @@ static Shape wheels(float track, float radius, const std::vector<float>& places)
   return all;
 }
 
+// What every car has around its wheels: dark arches, tyres, and light rims with five spokes.
+static Shape arches(float half, float radius, const std::vector<float>& places) {
+  Shape all;
+  for (const float z : places)
+    for (const float side : {-1.0f, 1.0f})
+      all.add(cylinder(radius + 0.06f, radius + 0.06f, 0.02f, 28)
+                  .moved(moveTo({side * half, radius + 0.02f, -z}) * turnZ(3.14159265f / 2)));
+  return all;
+}
+static Shape rims(float half, float radius, const std::vector<float>& places) {
+  Shape all;
+  for (const float z : places)
+    for (const float side : {-1.0f, 1.0f}) {
+      const Move at = moveTo({side * half, radius, -z});
+      const float r = radius * 0.7f;
+      all.add(turned({{r, side * -0.02f}, {r, side * 0.01f}, {r * 0.88f, side * 0.01f}, {r * 0.88f, side * -0.02f}}, 28)
+                  .moved(at));
+      for (int i = 0; i < 5; i++)
+        all.add(box({0.02f, r * 0.95f, 0.05f}, {0, r * 0.45f, 0}).moved(at * turnX(6.2831853f * float(i) / 5)));
+    }
+  return all;
+}
+
 void Cars::build(Graphics& g) {
   const auto look = [&](unsigned color, float roughness, float metalness) {
     Look l;
@@ -65,20 +88,50 @@ void Cars::build(Graphics& g) {
                 tailZ,
                 half};
   };
-  kinds[0] = kind(slab(1.8f,
-                       {{-2.15f, 0.32f},
-                        {2.1f, 0.3f},
-                        {2.2f, 0.55f},
-                        {2.05f, 0.74f},
-                        {0.95f, 0.92f},
-                        {-1.75f, 0.97f},
-                        {-2.18f, 0.9f}},
-                       0.08f, 2)
-                      .add(slab(1.42f, {{0.2f, 1.38f}, {-1.05f, 1.4f}, {-1.0f, 1.44f}, {0.1f, 1.43f}}, 0.05f, 2)),
-                  slab(1.5f, {{1.05f, 0.88f}, {0.22f, 1.4f}, {-1.08f, 1.41f}, {-1.85f, 0.94f}}, 0.12f, 2)
-                      .add(wheels(0.82f, 0.32f, {1.35f, -1.32f})),
-                  {}, pair({0.34f, 0.12f, 0.06f}, 0.66f, 0.66f, -2.17f),
-                  pair({0.36f, 0.11f, 0.05f}, 0.66f, 0.8f, 2.22f), 0.86f, 0.8f, 2.2f, 2.25f);
+  // tall: how much higher the body and the roof of the second one are.
+  const auto car = [&](float tall, float tail) {
+    const std::vector<float> axles = {1.36f, -1.34f};
+    const float roof = 1.42f + tall, belt = 0.92f + 0.45f * tall, wheel = 0.33f + 0.12f * tall;
+    Shape body = loft({{-2.2f, 0.42f, belt - 0.12f, 0.74f, 0.7f},
+                       {-2.12f, 0.33f, belt + 0.01f, 0.83f, 0.75f},
+                       {-1.7f, 0.27f, belt + 0.03f, 0.89f, 0.75f},
+                       {-0.6f, 0.24f, belt, 0.905f, 0.75f},
+                       {0.7f, 0.24f, belt - 0.02f, 0.905f, 0.75f},
+                       {1.5f, 0.26f, belt - 0.10f, 0.88f, 0.75f},
+                       {2.05f, 0.31f, belt - 0.24f, 0.80f, 0.7f},
+                       {2.2f, 0.4f, belt - 0.36f, 0.68f, 0.7f}},
+                      36);
+    body.add(loft({{-1.0f - tail, roof - 0.075f, roof - 0.03f, 0.54f, 0.6f},
+                   {-0.5f, roof - 0.05f, roof + 0.015f, 0.585f, 0.6f},
+                   {0.05f, roof - 0.075f, roof - 0.015f, 0.565f, 0.6f},
+                   {0.22f, roof - 0.12f, roof - 0.075f, 0.545f, 0.6f}},
+                  24));
+    for (const float side : {-1.0f, 1.0f}) {  // the posts of the windows, and the mirrors
+      body.add(tube({{side * 0.70f, belt - 0.03f, -1.12f}, {side * 0.56f, roof - 0.07f, -0.16f}}, {0.032f, 0.028f}, 8));
+      body.add(tube({{side * 0.725f, belt, 0.42f}, {side * 0.60f, roof - 0.05f, 0.36f}}, {0.024f, 0.022f}, 8));
+      body.add(
+          tube({{side * 0.69f, belt, 1.42f + tail}, {side * 0.55f, roof - 0.06f, 0.96f + tail}}, {0.055f, 0.04f}, 8));
+      body.add(ball(1, 14, 10).moved(moveTo({side * 0.95f, belt + 0.07f, -0.78f}) * stretch({0.11f, 0.065f, 0.06f})));
+    }
+    Shape glass = loft({{-1.62f - 0.6f * tail, belt - 0.04f, belt + 0.03f, 0.66f, 0.7f},
+                        {-1.0f - tail, belt - 0.05f, roof - 0.05f, 0.66f, 0.55f},
+                        {-0.5f, belt - 0.05f, roof - 0.012f, 0.70f, 0.55f},
+                        {0.05f, belt - 0.05f, roof - 0.04f, 0.70f, 0.55f},
+                        {0.3f, belt - 0.05f, roof - 0.13f, 0.69f, 0.55f},
+                        {1.2f, belt - 0.12f, belt - 0.03f, 0.66f, 0.7f}},
+                       28);
+    glass.add(wheels(0.80f, wheel, axles)).add(arches(0.902f, wheel, axles));
+    glass.add(box({1.36f, 0.17f, 0.05f}, {0, 0.42f, 2.17f})).add(box({1.2f, 0.16f, 0.05f}, {0, 0.46f, -2.17f}));
+    Shape light = rims(0.918f, wheel, axles);
+    light.add(box({0.5f, 0.11f, 0.02f}, {0, 0.60f, 2.215f}));  // number plate
+    const float high = belt - 0.10f;
+    Shape back = pair({0.40f, 0.085f, 0.05f}, 0.555f, high, 2.185f);
+    back.add(pair({0.05f, 0.12f, 0.16f}, 0.765f, high, 2.10f)).add(box({0.8f, 0.022f, 0.04f}, {0, high, 2.195f}));
+    return kind(body, glass, light, pair({0.32f, 0.085f, 0.06f}, 0.56f, belt - 0.33f, -2.14f), back, 0.80f, high, 2.17f,
+                2.25f);
+  };
+  kinds[0] = car(0, 0);
+  kinds[3] = car(0.27f, 0.75f);
   kinds[1] = kind(  // van
       slab(2,
            {{-2.65f, 0.35f},
@@ -105,7 +158,7 @@ void Cars::build(Graphics& g) {
       pair({0.4f, 0.16f, 0.06f}, 0.95f, 0.95f, 6.48f), 1.15f, 0.95f, 6.48f, 6.5f);
 }
 
-void Cars::draw(Graphics& g, const View& view, const Highway& road, float dt) {
+void Cars::draw(Graphics& g, const View& view, const Highway& road, bool day, float dt) {
   static const Color PAINTS[] = {light(0xd8dce2), light(0x14171c), light(0x6d747e), light(0x9aa1ab),
                                  light(0x20365c), light(0x7c1518), light(0xe9ebee), light(0x2c4a3a)};
   time += dt;
@@ -113,13 +166,15 @@ void Cars::draw(Graphics& g, const View& view, const Highway& road, float dt) {
   std::map<std::pair<int, int>, std::vector<Copy>> all;  // copies of each shape and look
   std::vector<Copy> shadows, beams;
   lights.clear();
+  g.looks[size_t(tail)].color = light(0xff1208) * (day ? 2.6f : 1.3f);
   for (int i = 0; i < int(view.traffic->count); i++) {
     const Car& car = view.traffic->cars[i];
     Move at;
     if (!road.place(at, car.distance - car.speed * view.behind, car.x)) continue;
     // Moving over, it points a little that way.
     at = at * turnY(-std::clamp(float((laneX(car.lane) - car.x) * 0.05), -0.05f, 0.05f));
-    const Kind& kind = kinds[int(car.kind)];
+    const bool high = int(car.kind) == 0 && (int(car.look * 24) & 1);  // half of the cars
+    const Kind& kind = kinds[high ? 3 : int(car.kind)];
     // The blur needs to know what moves along with us: how much slower or faster it goes than the bike.
     const float drift = std::min(1.0f, float(std::abs(1 - car.speed / std::max(view.speed, 1.0))));
     const auto put = [&](int shape, int look, const Move& where, Color color = {}) {
@@ -149,7 +204,7 @@ void Cars::draw(Graphics& g, const View& view, const Highway& road, float dt) {
       l.close = 8;
       l.wide = std::cos(0.5f);
       l.narrow = std::cos(0.12f);
-      lights.push_back(l);
+      if (!day) lights.push_back(l);
       const bool braking = car.acceleration < -0.6 || car.speed < 0.3;
       l = {};
       l.at = at({0, kind.tailY, kind.half + 0.15f});
@@ -163,7 +218,7 @@ void Cars::draw(Graphics& g, const View& view, const Highway& road, float dt) {
       continue;
     }
     shadows.emplace_back(at * moveTo({0, 0.04f, 0}) * stretch({float(car.width) * 1.5f, 1, float(car.length) * 1.25f}));
-    beams.emplace_back(at * moveTo({0, 0.05f, -kind.half - 8}) * stretch({6, 1, 18}));
+    if (!day) beams.emplace_back(at * moveTo({0, 0.05f, -kind.half - 8}) * stretch({6, 1, 18}));
   }
   for (const auto& [what, copies] : all) g.draw(Layer::World, Blend::Solid, what.first, what.second, copies);
   g.draw(Layer::World, Blend::Glass, spot, shadow, shadows);

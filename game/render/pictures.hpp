@@ -11,6 +11,7 @@ struct Picture {
 void startPictures();
 Picture arrowPicture(int side);  // side: 1 = right, -1 = left
 Picture speedPicture(int side, int kmh);
+Picture warningPicture(int kind);  // for a sign that stands on its corner: 0 = danger, 1 = bends, 2 = crossroads
 // White in the middle, fading to black at the edge. half: how bright it is at "at" (0..1) of the way.
 Picture softSpot(int size, float start, float at, float half);
 // Rubber, one block of the pattern: TREAD_WIDE m across. slick: a race tyre, without grooves, only the marks of the

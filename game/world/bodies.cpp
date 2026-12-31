@@ -99,10 +99,97 @@ struct Builder {
     }
   }
 
+  // What the rider looks down on: the top clamp that holds the fork, with its nuts, and the switches on the bars.
+  void cockpit() {
+    const Move tilt = moveTo({0, -0.004f, 0}) * turnX(FORK_ANGLE);  // square to the fork
+    const auto on = [&](Finish finish, Shape shape, Vec at) { add(STEERING, finish, shape.moved(tilt * moveTo(at))); };
+    on(SILVER,
+       loft({{-0.088f, -0.012f, 0.004f, 0.02f, 0.6f},
+             {-0.075f, -0.014f, 0.010f, 0.034f, 0.6f},
+             {-0.045f, -0.014f, 0.012f, 0.042f, 0.6f},
+             {-0.022f, -0.012f, 0.010f, 0.062f, 0.6f},
+             {-0.004f, -0.012f, 0.008f, 0.118f, 0.6f},
+             {0.022f, -0.012f, 0.008f, 0.137f, 0.6f},
+             {0.040f, -0.010f, 0.004f, 0.120f, 0.6f}},
+            36),
+       {});
+    on(DARK, cylinder(0.030f, 0.033f, 0.012f, 40), {0, 0.015f, 0.046f});  // the nut of the steering
+    on(STEEL, cylinder(0.022f, 0.024f, 0.006f, 6), {0, 0.023f, 0.046f});
+    on(DARK, cylinder(0.011f, 0.011f, 0.004f, 24), {0, 0.027f, 0.046f});
+    for (const float side : {-1.0f, 1.0f}) {
+      on(DARK, cylinder(0.031f, 0.033f, 0.020f, 40), {side * 0.105f, 0.013f, -0.010f});  // the ends of the fork
+      on(GOLD, cylinder(0.020f, 0.022f, 0.006f, 6), {side * 0.105f, 0.025f, -0.010f});
+      on(DARK, cylinder(0.008f, 0.008f, 0.004f, 16), {side * 0.105f, 0.029f, -0.010f});
+      on(DARK, box({0.034f, 0.004f, 0.012f}), {side * 0.052f, 0.0095f, -0.004f});  // hollows in the metal
+      on(STEEL, cylinder(0.005f, 0.005f, 0.012f, 6).moved(turnX(PI / 2)), {side * 0.125f, -0.003f, 0.022f});
+      // Cables from the bars to the middle.
+      add(STEERING, RUBBER,
+          tube({{side * 0.2f, -0.085f, -0.03f}, {side * 0.15f, -0.035f, -0.085f}, {side * 0.06f, -0.06f, -0.1f}},
+               {0.005f, 0.005f, 0.005f}, 8));
+      // The block with switches next to each grip.
+      const Move block = moveTo({side * 0.196f, -0.092f, 0.026f}) * turnY(-side * 0.3f);
+      const auto put = [&](Finish finish, Vec size, Vec at) {
+        add(STEERING, finish, box(size, {side * at.x, at.y, at.z}).moved(block));
+      };
+      add(STEERING, DARK,
+          slab(0.042f, {{-0.026f, -0.022f}, {0.024f, -0.022f}, {0.026f, 0.016f}, {-0.022f, 0.022f}}, 0.005f, 2)
+              .moved(block));
+      if (side > 0) {
+        put(RED, {0.020f, 0.012f, 0.026f}, {0, 0.024f, -0.004f});  // stops the engine
+        put(STEEL, {0.012f, 0.006f, 0.008f}, {0, 0.010f, 0.026f});
+      } else {
+        put(METAL, {0.014f, 0.007f, 0.012f}, {0, 0.023f, 0.004f});
+        put(RED, {0.008f, 0.006f, 0.006f}, {-0.008f, 0.004f, 0.026f});
+        put(STEEL, {0.010f, 0.006f, 0.006f}, {0.006f, 0.004f, 0.026f});
+      }
+      add(STEERING, METAL,
+          tube({{side * 0.352f, -0.1143f, 0.0838f}, {side * 0.375f, -0.1167f, 0.0915f}},
+               {0.0165f, 0.0145f}));  // its end
+    }
+  }
+
+  // Mirrors on arms, turned so the rider sees the road behind. foot, middle: forwards, up and to the right.
+  void mirrors(Vec foot, Vec middle) {
+    static const Vec EYES = {0, 1.36f, 0};
+    for (const float side : {-1.0f, 1.0f}) {
+      const Vec at = {side * middle.x, middle.y, middle.z}, from = {side * foot.x, foot.y, foot.z};
+      const Vec out = normalize(normalize(EYES - at) + normalize(Vec{side * 0.10f, -0.01f, 1}));
+      const Vec right = normalize(cross({0, 1, 0}, out));
+      const Move face = {right, cross(out, right), out, at};
+      // The glass is a little round, so it shows more. Its outline is a box with very round corners.
+      static const int RINGS = 5, AROUND = 40;
+      const auto outline = [&](float angle, float part) {
+        const float c = std::cos(angle), s = std::sin(angle);
+        const auto rounder = [](float v) { return std::copysign(std::pow(std::abs(v), 0.62f), v); };
+        const float x = 0.084f * part * rounder(c), y = 0.044f * part * rounder(s) * (1 + 0.14f * side * rounder(c));
+        return Vec{x, y, 0};
+      };
+      Shape glass;
+      for (int r = 0; r <= RINGS; r++)
+        for (int i = 0; i <= AROUND; i++) {
+          const Vec p = outline(2 * PI * float(i) / AROUND, float(r) / RINGS);
+          glass.points.push_back({p, normalize({p.x / 0.75f, p.y / 0.75f, 1})});
+        }
+      const auto corner = [&](int r, int i) { return unsigned(r * (AROUND + 1) + i); };
+      for (int r = 0; r < RINGS; r++)
+        for (int i = 0; i < AROUND; i++)
+          glass.corners.insert(glass.corners.end(), {corner(r, i), corner(r + 1, i), corner(r + 1, i + 1), corner(r, i),
+                                                     corner(r + 1, i + 1), corner(r, i + 1)});
+      add(BODY, MIRROR, glass.moved(face * moveTo({0, 0, 0.001f})));
+      std::vector<Vec> rim;
+      for (int i = 0; i <= 24; i++) rim.push_back(outline(2 * PI * float(i) / 24, 1.03f));
+      add(BODY, DARK, tube(rim, std::vector<float>(rim.size(), 0.0045f), 8, 2).moved(face));
+      add(BODY, DARK, ball(1, 32, 16).moved(face * moveTo({0, 0, -0.008f}) * stretch({0.087f, 0.047f, 0.006f})));
+      add(BODY, DARK, ball(1, 28, 16).moved(face * moveTo({0, 0, -0.034f}) * stretch({0.080f, 0.043f, 0.030f})));
+      const Vec back = face({-side * 0.05f, -0.012f, -0.04f});
+      add(BODY, DARK,
+          tube({from, from + (back - from) * 0.5f + Vec{0, 0.012f, 0}, back}, {0.013f, 0.008f, 0.010f}, 12));
+    }
+  }
+
   // Upside-down fork, clip-on bars, levers, and the brakes in front.
   void front(Finish outer, float axle, float disc) {
-    add(STEERING, DARK,
-        loft({{-0.05f, -0.06f, -0.03f, 0.12f, 0.8f}, {0.03f, -0.06f, -0.03f, 0.13f, 0.8f}}));  // top clamp
+    cockpit();
     add(STEERING, DARK,
         loft({{0.05f, -0.235f, -0.195f, 0.12f, 0.8f}, {0.12f, -0.235f, -0.195f, 0.13f, 0.8f}}));  // lower clamp
     const float lean = std::tan(FORK_ANGLE);
@@ -354,6 +441,7 @@ Body ninjaH2R() {
          skin({p(0.56f, 0.585f, 0.34f), p(0.41f, 0.59f, 0.34f)}, {p(0.545f, 0.48f, 0.34f), p(0.42f, 0.49f, 0.34f)},
               0.001f, 0.006f));
   b.dash(0.562f, 0.99f, 0.62f);
+  b.mirrors(p(0.56f, 0.95f, 0.13f), p(0.54f, 1.12f, 0.34f));  // from the H2, its brother for the road
   b.edge({p(0.37f, 1.02f, -0.135f), p(0.43f, 1.095f, -0.095f), p(0.465f, 1.135f, -0.045f), p(0.475f, 1.145f, 0),
           p(0.465f, 1.135f, 0.045f), p(0.43f, 1.095f, 0.095f), p(0.37f, 1.02f, 0.135f)});
 
@@ -546,14 +634,7 @@ Body s1000RR() {
              {p(0.50f, 0.935f, -0.165f), p(0.60f, 0.95f, -0.12f), p(0.675f, 0.925f, -0.06f), p(0.69f, 0.915f, 0),
               p(0.675f, 0.925f, 0.06f), p(0.60f, 0.95f, 0.12f), p(0.50f, 0.935f, 0.165f)},
              0.02f, 0.004f));
-  b.both(BODY, DARK,
-         tube({p(0.56f, 0.95f, 0.13f), p(0.55f, 1.03f, 0.22f), p(0.55f, 1.06f, 0.27f)}, {0.008f, 0.009f, 0.012f},
-              10));  // mirrors
-  b.both(BODY, DARK,
-         loft({{0.53f, 1.04f, 1.12f, 0.062f, 0.4f},
-               {0.56f, 1.035f, 1.125f, 0.065f, 0.4f},
-               {0.60f, 1.05f, 1.105f, 0.045f, 0.4f}})
-             .moved(moveTo({0.33f, 0, 0})));
+  b.mirrors(p(0.56f, 0.95f, 0.13f), p(0.55f, 1.10f, 0.33f));
   b.dash(0.57f, 1.0f, 0.62f);
   b.edge({p(0.36f, 1.01f, -0.135f), p(0.43f, 1.11f, -0.095f), p(0.475f, 1.16f, -0.045f), p(0.485f, 1.17f, 0),
           p(0.475f, 1.16f, 0.045f), p(0.43f, 1.11f, 0.095f), p(0.36f, 1.01f, 0.135f)});

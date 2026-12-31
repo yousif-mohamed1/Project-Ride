@@ -35,6 +35,10 @@ void Motorcycle::build(Graphics& g) {
       const Picture p = treadPicture(slick, float(i) / 3);
       treads[slick][i] = g.addPicture(p.width, p.height, p.pixels.data(), true);
     }
+  looks[SILVER] = look(0xaeb4bc, 0.56f, 0.25f);
+  looks[RED] = look(0xc80f16, 0.5f);
+  looks[MIRROR] = look(0xd4d8dc, 0.055f, 1);
+  g.looks[size_t(looks[MIRROR])].mirror = 1;
   looks[SPOKES] = look(0x15171a, 0.5f);
   ghost = look(0x15171a, 0.5f);
   dash.build(g);
@@ -58,7 +62,7 @@ void Motorcycle::build(Graphics& g) {
   bootShape = g.addShape(box({0.09f, 0.09f, 0.27f}));
   for (Half& s : sides) {
     s.upperArm = limb(g, suit, 0.07f, 0.05f);
-    s.foreArm = limb(g, red, 0.05f, 0.042f);
+    s.foreArm = limb(g, red, 0.052f, 0.042f);
     s.glove = limb(g, black, 0.045f, 0.045f);
     s.thigh = limb(g, suit, 0.095f, 0.07f);
     s.shin = limb(g, red, 0.068f, 0.05f);
@@ -333,7 +337,10 @@ void Motorcycle::draw(Graphics& g, bool braking, bool fromHelmet, bool alone) co
   put(visor, black, me * headMove);
   layer = Layer::Bike;
   for (const Half& s : sides) {
-    for (const Limb* l : {&s.upperArm, &s.foreArm, &s.glove, &s.thigh, &s.shin}) between(*l);
+    layer = fromHelmet ? Layer::Unseen : Layer::Bike;  // so close to the camera that it would be cut open
+    between(s.upperArm);
+    layer = Layer::Bike;
+    for (const Limb* l : {&s.foreArm, &s.glove, &s.thigh, &s.shin}) between(*l);
     put(bootShape, black, me * s.boot);
   }
 }
