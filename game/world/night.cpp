@@ -7,8 +7,8 @@ struct LightBox {
   Color color;
 };
 
-// The light that comes from one direction.
-static Color seen(Vec way) {
+// The light that comes from one direction at night.
+static Color seenAtNight(Vec way) {
   static const LightBox BOXES[] = {{{-3, 0, -9}, {2.5f, 0.15f, 0.8f}, light(0xffb060) * 30},
                                    {{12, 0, 0}, {0.15f, 3, 3}, light(0x6080b0) * 0.8f}};
   Color found = light(0x10151f);
@@ -31,9 +31,20 @@ static Color seen(Vec way) {
   return found;
 }
 
-// A picture of every direction. spread(u, v): a direction around straight ahead, for two numbers 0..1.
+// The same on a grey day: bright low over the horizon, wet grass and road below it.
+static Color seenByDay(Vec way) {
+  const auto between = [](Color a, Color b, float part) {
+    return Color{mix(a.r, b.r, part), mix(a.g, b.g, part), mix(a.b, b.b, part)};
+  };
+  const Color horizon = {0.62f, 0.67f, 0.73f}, overhead = {0.42f, 0.47f, 0.54f}, land = {0.05f, 0.065f, 0.05f};
+  if (way.y > 0) return between(horizon, overhead, std::min(1.0f, way.y * 2));
+  return between(horizon, land, std::min(1.0f, -way.y * 9));
+}
+
+// A picture of every direction. seen: the light from a direction. spread(u, v): a direction around straight ahead, for
+// two numbers 0..1.
 template <class Spread>
-static std::vector<float> paint(int width, int height, int samples, Spread spread) {
+static std::vector<float> paint(Color (*seen)(Vec), int width, int height, int samples, Spread spread) {
   std::vector<float> pixels;
   for (int y = 0; y < height; y++)
     for (int x = 0; x < width; x++) {
@@ -63,11 +74,12 @@ static std::vector<float> paint(int width, int height, int samples, Spread sprea
 }
 
 // Each smaller picture is what a rougher surface mirrors ("Real-Time Rendering", 8.5).
-Night buildNight(Graphics& g) {
+Night buildNight(Graphics& g, bool day) {
+  const auto seen = day ? seenByDay : seenAtNight;
   std::vector<std::vector<float>> levels;
   for (int i = 0; i < 7; i++) {
     const float roughness = std::max(0.05f, float(i) / 6), a = roughness * roughness;
-    levels.push_back(paint(128 >> i, 64 >> i, 256, [&](float u, float v) {
+    levels.push_back(paint(seen, 128 >> i, 64 >> i, day ? 64 : 256, [&](float u, float v) {
       const float c = std::sqrt((1 - u) / (1 + (a * a - 1) * u)), s = std::sqrt(1 - c * c);
       const Vec half = {s * std::cos(2 * PI * v), s * std::sin(2 * PI * v), c};
       const Vec d = half * (2 * half.z) - Vec{0, 0, 1};
@@ -77,7 +89,7 @@ Night buildNight(Graphics& g) {
   Night night;
   night.sharp = g.addLight(128, 64, levels);
   // For dull things every direction counts evenly, and paint() already counts the slanted ones less.
-  night.soft = g.addLight(32, 16, {paint(32, 16, 2048, [](float u, float v) {
+  night.soft = g.addLight(32, 16, {paint(seen, 32, 16, day ? 256 : 2048, [](float u, float v) {
                             const float c = 1 - u, s = std::sqrt(1 - c * c);
                             return Vec{s * std::cos(2 * PI * v), s * std::sin(2 * PI * v), c};
                           })});

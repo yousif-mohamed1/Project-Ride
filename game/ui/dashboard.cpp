@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 static const Ink WHITE = {}, YELLOW = {0xffb02e}, GREEN = {0x38d9a9};
 
@@ -21,10 +22,20 @@ void drawDashboard(Screen& s, const Ride& ride, const Options& options, bool mut
     x += text(key, x, 30, 14, 700) + 4;
     x += text(what, x, 30, 14, 400) + 14;
   };
-  next("Esc", "menu and keys");
-  next(key(DO_CAMERA), std::string("camera: ") + CAMERAS[options.camera]);
-  next(key(DO_ROAD), std::string("road: ") + (options.wet ? "wet" : "dry"));
-  next(key(DO_SOUND), std::string("sound: ") + (muted ? "off" : "on"));
+  const std::pair<std::string, std::string> keys[] = {
+      {"Esc", "menu and keys"},
+      {key(DO_CAMERA), std::string("camera: ") + CAMERAS[options.camera]},
+      {key(DO_ROAD), std::string("road: ") + (options.wet ? "wet" : "dry")},
+      {key(DO_SOUND), std::string("sound: ") + (muted ? "off" : "on")}};
+  if (!options.night) {  // small white letters cannot be read on a pale sky
+    const Ink shade = {0x0b0e13, 0.45f};
+    float wide = 0;
+    for (const auto& [name, what] : keys) wide += s.widthOf(name, 14, 700) + s.widthOf(what, 14, 400) + 18;
+    s.box(8, 10, wide + 10, 30, 8, shade);
+    const float side = 55 + s.widthOf("000 km/h", 15, 600) + s.widthOf("0-100", 15, 400);
+    s.box(s.width - side, 10, side - 8, 82, 8, shade);
+  }
+  for (const auto& [name, what] : keys) next(name, what);
 
   const auto record = [&](const char* name, const std::string& value, float y) {
     text(value, s.width - 20, y, 15, 600, WHITE, 1);

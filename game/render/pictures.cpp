@@ -88,6 +88,32 @@ Picture speedPicture(int side, int kmh) {
   });
 }
 
+Picture warningPicture(int kind) {
+  return paint(256, 256, [&](Gdiplus::Graphics& g) {
+    g.Clear(YELLOW);
+    Pen border(BLACK, 7), line(BLACK, 22);
+    g.DrawRectangle(&border, 10, 10, 236, 236);
+    SolidBrush black(BLACK);
+    // The sign stands on one corner, so its picture is turned back.
+    g.TranslateTransform(128, 128);
+    g.RotateTransform(45);
+    if (kind == 0) {
+      const PointF mark[] = {{-15, -88}, {15, -88}, {9, 28}, {-9, 28}};
+      g.FillPolygon(&black, mark, 4);
+      g.FillEllipse(&black, -14, 48, 28, 28);
+    } else if (kind == 1) {
+      GraphicsPath path;
+      path.AddBezier(PointF(-22, 88), PointF(-22, 20), PointF(30, 30), PointF(24, -40));
+      g.DrawPath(&line, &path);
+      const PointF head[] = {{-14, -36}, {20, -96}, {62, -42}};
+      g.FillPolygon(&black, head, 3);
+    } else {
+      g.FillRectangle(&black, -12, -88, 24, 176);
+      g.FillRectangle(&black, -76, -14, 152, 24);
+    }
+  });
+}
+
 Picture treadPicture(bool slick, float smear) {
   const int SIZE = 256;
   Picture p = paint(SIZE, SIZE, [&](Gdiplus::Graphics& g) {

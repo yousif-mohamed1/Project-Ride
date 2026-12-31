@@ -15,10 +15,11 @@
 #include <random>
 
 // What there is to do before the menu can open, and the ms it takes on a normal PC.
-#define STEP_COSTS                                                                                   \
-  {"Building the road", 180}, {"Painting tyres and dials", 60}, {"Building the Ninja H2R", 110},     \
-      {"Building the S 1000 RR", 110}, {"Building the garage", 25}, {"Painting the night sky", 115}, \
-      {"Handing it all to the graphics card", 100}, {"Tuning the engine sound", 10}, {"Test riding your bike", 55}
+#define STEP_COSTS                                                                                              \
+  {"Building the road", 180}, {"Planting trees", 60}, {"Painting tyres and dials", 60},                         \
+      {"Building the Ninja H2R", 110}, {"Building the S 1000 RR", 110}, {"Building the garage", 25},            \
+      {"Painting the sky", 150}, {"Handing it all to the graphics card", 100}, {"Tuning the engine sound", 10}, \
+      {"Test riding your bike", 55}
 
 static Game* game = nullptr;
 
@@ -52,6 +53,7 @@ void Game::build() {
   };
 
   work([&] { highway.build(graphics, makeConfig({})); });
+  work([&] { countryside.build(graphics); });
   work([&] { bike.build(graphics); });
   work([&] { bike.addModel(graphics, ninjaH2R()); });
   work([&] { bike.addModel(graphics, s1000RR()); });
@@ -70,7 +72,8 @@ void Game::build() {
     shadowLook = graphics.addLook(look);
     shadowShape = graphics.addShape(floorPlane(0.95f, 2.5f));
     touchShape = graphics.addShape(floorPlane(0.3f, 0.62f));
-    night = buildNight(graphics);
+    night = buildNight(graphics, false);
+    greyDay = buildNight(graphics, true);
   });
   work([&] { graphics.load(); });
   work([&] { menu.hasRecording = !hidden && sound.open(); });
@@ -100,7 +103,8 @@ void Game::build() {
 // Picks the traffic of the next ride.
 double Game::nextSeed() const {
   const double next = seed > 0 ? seed : 1 + double(std::random_device{}() % 1000000);
-  logLine("Traffic: seed %.0f, amount %d, bike %d, wet %d", next, options.traffic, options.bike, options.wet);
+  logLine("Traffic: seed %.0f, amount %d, bike %d, wet %d, night %d", next, options.traffic, options.bike, options.wet,
+          options.night);
   return next;
 }
 

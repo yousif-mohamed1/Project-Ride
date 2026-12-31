@@ -21,6 +21,9 @@ enum Finish {
   GLASS,
   TAIL,
   LAMP,
+  SILVER,
+  RED,
+  MIRROR,
   FINISHES
 };
 

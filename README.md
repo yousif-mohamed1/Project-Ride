@@ -1,6 +1,6 @@
 # Project Ride
 
-A night highway superbike game for Windows, built around real motorcycle physics. You lean to turn, you countersteer, you shift by hand, and if you ask too much of the tyres, you fall off.
+A highway superbike game for Windows, on a grey rainy day or at night, built around real motorcycle physics. You lean to turn, you countersteer, you shift by hand, and if you ask too much of the tyres, you fall off.
 
 ![The start menu: a Ninja H2R in a ray traced garage](images/start-menu.jpg)
 
@@ -18,15 +18,28 @@ You need 64-bit Windows 10 or 11 and a DirectX 12 graphics card. If it is slow, 
 
 ## Photos
 
-![S 1000 RR in a corner](images/s1000rr-corner.jpg)
+![Riding in the rain by day, seen from the helmet](images/day-rain-helmet.jpg)
 
-| Ninja H2R on the road | Its dashboard works: needle, speed, gear and boost |
+| Overtaking on a dry road | The S 1000 RR in the rain, with the road behind in its mirrors |
 |---|---|
-| ![Ninja H2R from the side](images/h2r-road.jpg) | ![Helmet camera with the dashboard](images/h2r-helmet.jpg) |
-| **Low camera** | **Rain** |
-| ![Leaning, seen from the low camera](images/h2r-corner.jpg) | ![Riding on a wet road](images/rain.jpg) |
+| ![Helmet camera, passing a car](images/day-dry-helmet.jpg) | ![Helmet camera of the S 1000 RR](images/day-s1000rr-helmet.jpg) |
+| **A corner, with a bridge behind it** | **The wet road mirrors the woods** |
+| ![S 1000 RR in a corner by day](images/day-corner.jpg) | ![Ninja H2R in a wet corner](images/day-wet-corner.jpg) |
+| **Under a bridge** | **The same ride at night** |
+| ![Ninja H2R in front of a bridge](images/day-bridge.jpg) | ![Helmet camera at night in the rain](images/night-helmet.jpg) |
 | **The garage** | **Loading, with real progress** |
 | ![Choosing the S 1000 RR](images/garage-s1000rr.jpg) | ![The loading screen](images/loading.jpg) |
+
+<details>
+<summary>Photos of version 0.31, before there was daylight</summary>
+
+![S 1000 RR in a corner](images/s1000rr-corner.jpg)
+![Ninja H2R from the side](images/h2r-road.jpg)
+![Helmet camera with the dashboard](images/h2r-helmet.jpg)
+![Leaning, seen from the low camera](images/h2r-corner.jpg)
+![Riding on a wet road](images/rain.jpg)
+
+</details>
 
 <details>
 <summary>Photos of the older version 0.30</summary>
@@ -55,9 +68,11 @@ You need 64-bit Windows 10 or 11 and a DirectX 12 graphics card. If it is slow, 
 - **A wet road** with rain, puddles, reflections and less grip.
 - **A calculated engine sound**, with a supercharger. The game comes without recordings, but it can play your own (see [Engine sound](#engine-sound)).
 - **Corner signs** with a safe speed, and arrow boards that show the bend at night.
-- **Three cameras:** chase, low and helmet. They look into the bend.
+- **Day or night.** By day there are heavy clouds, grassy hills, woods, bridges, warning signs and cones. Choose it under **Settings > Time of day**.
+- **Three cameras:** chase, low and helmet. They look into the bend. The helmet camera tips with the bike, sees the mirrors and the bars from close by, and gets drops on its lens in the rain.
+- **Mirrors that work,** with ray tracing on: they show the road and the traffic behind you.
 
-The rider is still a simple figure, and the road is always at night.
+The rider is still a simple figure. The woods and hills are only there by day.
 
 ## Controls
 
@@ -106,7 +121,7 @@ Version 0.30, made with JavaScript, is no longer in this folder. It is still und
 
 - `game/play/settings.cpp`: the numbers of every bike. Start here if you want to play with them
 - `game/play/`: the rules of a ride, the controls and the corner signs
-- `game/world/`: the bikes, the highway, the cars, the garage and the cameras
+- `game/world/`: the bikes, the highway, the countryside, the cars, the garage and the cameras
 - `game/render/`: DirectX 12 and the ray tracing
 - `game/ui/`: the menu, the dashboard and the saved options
 - `game/sound/`: the engine sound

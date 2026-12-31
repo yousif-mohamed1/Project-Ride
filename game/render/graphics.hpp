@@ -21,7 +21,7 @@ struct Look {
   float fog = 1;
   float coat = 0;  // clear lacquer over the paint: 1 = a car
   float line = 0;  // 1 = the normals of the points are colours
-  int road = 0;    // 1 = asphalt with stones and wheel tracks, 2 = another flat floor
+  int road = 0;    // 1 = asphalt with stones and wheel tracks, 2 = another flat floor, 3 = grass, 4 = leaves
   int flat = 0;    // 1 = paint on the road, too thin for a shadow
   int spare[2] = {};
 };
@@ -73,6 +73,8 @@ struct Scenery {  // the light and the air of this frame
   float fogDensity = 0, mirrorTurn = 0, glare = 0;
   float compass = 0;  // which way the road goes, so the sky stays where it is
   float rain = 0;     // 1 = it rains: the clouds have no gaps
+  float day = 0;      // 1 = a grey day, 0 = night
+  float lens = 0;     // 1 = seen by a small camera on the helmet
   double time = 0;    // s, moves the clouds and the rings of the rain
   Vec blur;           // m the world moves while the shutter is open
   Lamp lamps[MOST_LAMPS];

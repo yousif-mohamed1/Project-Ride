@@ -19,7 +19,7 @@ static const UINT64 ROOM = 16 << 20;  // bytes for everything that is new in a f
 static const DXGI_FORMAT WIDE = DXGI_FORMAT_R16G16B16A16_FLOAT, DEEP = DXGI_FORMAT_D32_FLOAT,
                          SCREEN = DXGI_FORMAT_R8G8B8A8_UNORM;
 enum {
-  MOST_PICTURES = 64,
+  MOST_PICTURES = 96,
   WORLD_PICTURE = MOST_PICTURES,
   DEPTH_PICTURE,
   FULL_PICTURE,
@@ -45,7 +45,8 @@ struct FrameNumbers {  // the same as Frame in shaders.hlsl
   float screen[2];
   float glare;
   float compass;
-  float drops, rain, unused[2];
+  float drops, rain, day, lens;
+  float seconds, unused[3];
   Lamp lamps[MOST_LAMPS];
 };
 
@@ -55,7 +56,7 @@ struct Thing {
   int firstPoint;
   unsigned look, copy;
 };
-static const int MOST_THINGS = 8192;
+static const int MOST_THINGS = 8192, MOST_BANDS = 16;
 
 // The card reads these as plain rows of numbers, so shaders.hlsl must have the same rows. Change both together.
 static_assert(sizeof(Look) == 80 && offsetof(Look, opacity) == 32 && offsetof(Look, mirror) == 48 &&
@@ -71,7 +72,8 @@ static_assert(offsetof(FrameNumbers, eye) == 192 && offsetof(FrameNumbers, fog) 
               offsetof(FrameNumbers, sky) == 224 && offsetof(FrameNumbers, ground) == 240 &&
               offsetof(FrameNumbers, overhead) == 256 && offsetof(FrameNumbers, movement) == 272 &&
               offsetof(FrameNumbers, screen) == 288 && offsetof(FrameNumbers, drops) == 304 &&
-              offsetof(FrameNumbers, lamps) == 320 && sizeof(FrameNumbers) == 320 + 48 * sizeof(Lamp));
+              offsetof(FrameNumbers, seconds) == 320 && offsetof(FrameNumbers, lamps) == 336 &&
+              sizeof(FrameNumbers) == 336 + 48 * sizeof(Lamp));
 enum { SEEN = 1, SHINING = 2, CASTS = 4 };  // SHINING: gives light, so it does not cast a shadow. CASTS: it does
 
 // What the steps of one picture hand on to each other. The addresses are in the memory of the card.
@@ -682,7 +684,7 @@ void Graphics::growTrees() {
     total += (count(c.treeRoom(Card::shapeTree(&shape, 1, true))) + 255) & ~UINT64(255);
   }
   // Room for the bands along the road (every frame new) and for all copies.
-  std::vector<D3D12_RAYTRACING_GEOMETRY_DESC> bands(16, c.triangles(0, 1024, 0, 3072));
+  std::vector<D3D12_RAYTRACING_GEOMETRY_DESC> bands(MOST_BANDS, c.triangles(0, 65536, 0, 3 * 8192));
   const UINT64 bandSize = count(c.treeRoom(Card::shapeTree(bands.data(), UINT(bands.size()), false))),
                worldSize = count(c.treeRoom(Card::copyTree(0, MOST_THINGS)));
   const auto TREE = D3D12_RESOURCE_STATE_RAYTRACING_ACCELERATION_STRUCTURE;
@@ -816,6 +818,9 @@ static FrameNumbers numbersFor(const Scenery& s, int width, int height) {
   // Worked out here, because the card counts too roughly for a long ride.
   f.clouds = float(s.time * 0.004);
   f.rain = s.rain;
+  f.day = s.day;
+  f.lens = s.lens;
+  f.seconds = float(std::fmod(s.time, 1000.0));
   f.drops = float(std::fmod(s.time * 1.7, 1.0));
   memcpy(f.lamps, s.lamps, sizeof f.lamps);
   return f;
@@ -866,7 +871,7 @@ void Graphics::handOverForRays(Frame& f) {
   spot(copies.back(), c.bandTree->GetGPUVirtualAddress(), SEEN | CASTS);
   std::vector<unsigned> starts;
   for (const Part& p : parts) {
-    if (p.blend != Blend::Solid || p.kind != 1 || starts.size() == 16) continue;
+    if (p.blend != Blend::Solid || p.kind != 1 || starts.size() == MOST_BANDS) continue;
     starts.push_back(unsigned(bandCorners.size()));
     things.push_back({starts.back(), -1, unsigned(p.look), f.still});
     for (unsigned i = p.first; i + 2 < p.first + p.count; i++) {
@@ -1016,11 +1021,13 @@ void Graphics::paintGlare() {
 void Graphics::paintScreen(const Frame& f, int screen) {
   Card& c = *card;
   c.change(c.back[screen], D3D12_RESOURCE_STATE_PRESENT, RENDER);
+  c.change(c.depth, D3D12_RESOURCE_STATE_DEPTH_WRITE, READ);  // the lens wants to know how close the bike is
   const auto target = c.target(screen);
   c.list->OMSetRenderTargets(1, &target, FALSE, nullptr);
   c.size(width, height);
   c.constants(GLARE_PICTURE, FULL_PICTURE);
   c.cover(c.finish);
+  c.change(c.depth, READ, D3D12_RESOURCE_STATE_DEPTH_WRITE);
   if (!flats.empty()) {
     const D3D12_VERTEX_BUFFER_VIEW view = {f.flats, UINT(flats.size() * sizeof(FlatPoint)), sizeof(FlatPoint)};
     c.constants(0, unsigned(letters));
