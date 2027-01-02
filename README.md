@@ -2,9 +2,9 @@
 
 A highway superbike game for Windows, in sunshine, in the rain, at dusk or at night, built around real motorcycle physics. You lean to turn, you countersteer, you shift by hand, and if you ask too much of the tyres, you fall off.
 
-![The start menu: a Ninja H2R in a ray traced showroom](images/start-menu.jpg)
+![Helmet camera of the S 1000 RR on the Autobahn in the evening](images/evening-helmet.jpg)
 
-The whole game is one C++ program with DirectX 12 and ray tracing. The Autobahn with its houses, the trees and flowers, the BMW, most of the traffic and the rider are modelled in Blender, and so are the pictures of what they are made of: leather, roof tiles, bark (see `models/`). The Ninja H2R, the cruiser, the shape of the land and the garage are built in code.
+The whole game is one C++ program with DirectX 12 and ray tracing. The Autobahn with its houses, the trees and flowers, the BMW, the showroom, most of the traffic and the rider are modelled in Blender, and so are the pictures of what they are made of: leather, roof tiles, bark (see `models/`). The Ninja H2R, the cruiser and the shape of the land are built in code.
 
 ## Download
 
@@ -18,6 +18,23 @@ You need 64-bit Windows 10 or 11 and a DirectX 12 graphics card. If it is slow, 
 
 ## Photos
 
+![The start menu: the S 1000 RR in the showroom](images/showroom.jpg)
+
+| The S 1000 RR, in carbon | The garage, with the Ninja H2R |
+|---|---|
+| ![The S 1000 RR on the road in the evening](images/evening-s1000rr.jpg) | ![Choosing a bike in the garage](images/showroom-garage.jpg) |
+| **At speed he lies on the tank** | **On the brakes his body is a parachute** |
+| ![The rider behind the screen at 240 km/h](images/tuck.jpg) | ![The rider sits up under braking](images/brake.jpg) |
+| **Day** | **Leaning into a bend** |
+| ![Helmet camera by day](images/autobahn-helmet.jpg) | ![Helmet camera in a bend](images/evening-corner.jpg) |
+| **A gloomy day in the rain** | **The city at night** |
+| ![Helmet camera in the rain](images/autobahn-rain.jpg) | ![Helmet camera at night](images/autobahn-night.jpg) |
+| **Past a village** | **Evening traffic** |
+| ![The Ninja H2R beside half-timbered houses](images/autobahn-village.jpg) | ![Passing cars in the evening](images/evening-traffic.jpg) |
+
+<details>
+<summary>Photos from before the Autobahn was modelled in Blender</summary>
+
 ![A wet road at night: the lamp breaks up over the stones](images/wet-night.jpg)
 
 | Other riders lean into the bend with you | New cars, vans and trucks, and a bridge |
@@ -27,8 +44,12 @@ You need 64-bit Windows 10 or 11 and a DirectX 12 graphics card. If it is slow, 
 | ![Helmet camera of the S 1000 RR at dusk](images/dusk-helmet.jpg) | ![Helmet camera of the cruiser at dusk](images/cruiser-dusk.jpg) |
 | **A gloomy day in the rain** | **Brake lights in the wet road** |
 | ![Helmet camera in heavy rain](images/gloomy-rain.jpg) | ![S 1000 RR on a wet road at dusk](images/wet-dusk.jpg) |
-| **The garage** | **Loading, with real progress** |
-| ![Choosing the S 1000 RR](images/garage-s1000rr.jpg) | ![The loading screen](images/loading.jpg) |
+| **The garage** | **The start menu** |
+| ![Choosing the S 1000 RR](images/garage-s1000rr.jpg) | ![The start menu with the Ninja H2R](images/start-menu.jpg) |
+
+![The loading screen](images/loading.jpg)
+
+</details>
 
 <details>
 <summary>Photos of the first version with daylight</summary>
