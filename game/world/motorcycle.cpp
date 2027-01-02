@@ -1,8 +1,8 @@
 #include "world/motorcycle.hpp"
 
 #include "native/road.hpp"
-#include "render/models.hpp"
 #include "render/pictures.hpp"
+#include "render/surfaces.hpp"
 
 static const float PI = 3.14159265f;
 static const float TYRE_ROUNDNESS = (TYRE_ROUND[0] + TYRE_ROUND[1]) / 2;
@@ -10,7 +10,7 @@ static const float TYRE_SQUEEZE =
     0.007f;  // m a tyre is pressed flat under the weight. It touches the road over about 14 cm
 static const float WHEELBASE = 2 * HALF_WHEELBASE;
 
-static const Vec KEY = {-0.012f, 1.022f, -0.492f};  // where the ribbon is tied
+static const Vec KEY = {-0.012f, 1.000f, -0.480f};  // where the ribbon is tied
 
 static float limit(double value, float low, float high) { return std::clamp(float(value), low, high); }
 
@@ -28,6 +28,12 @@ void Motorcycle::build(Graphics& g) {
   looks[FRAME] = look(0x202327, 0.4f, 0.2f, 0.5f);
   looks[DARK] = look(0x15171a, 0.55f);
   looks[CARBON] = look(0x1a1c1f, 0.3f, 0, 1);
+  const auto madeOf = [&](Finish finish, const char* surface, float bump) {
+    g.looks[size_t(looks[finish])].surface = surfacePicture(g, surface);
+    g.looks[size_t(looks[finish])].bump = bump;
+  };
+  madeOf(DARK, "leather", 0.00018f);
+  madeOf(CARBON, "carbon", 0.0002f);
   looks[METAL] = look(0x85898f, 0.52f, 0.7f);
   looks[STEEL] = look(0xb9bcc0, 0.09f, 1);
   looks[PIPE] = look(0xa8957f, 0.09f, 1);  // titanium, coloured by the heat
@@ -43,7 +49,7 @@ void Motorcycle::build(Graphics& g) {
   ghost = look(0x15171a, 0.5f);
   dash.build(g);
   looks[GLASS] = look(0x223044, 0.08f);
-  g.looks[size_t(looks[GLASS])].opacity = 0.35f;
+  g.looks[size_t(looks[GLASS])].opacity = 0.16f;
   looks[TAIL] = look(0x400000, 1);
   Look bright;
   bright.plain = 1;
@@ -61,7 +67,7 @@ void Motorcycle::build(Graphics& g) {
   std::vector<int> cloth;
   std::vector<Cloth> own;
   for (const auto& m : rider.materials) {
-    cloth.push_back(g.addLook(lookOf(m)));
+    cloth.push_back(addMaterial(g, m));
     if (m.name == "suit red") stripe = cloth.back();
     if (m.name == "suit white") pale = cloth.back();
     own.push_back(m.name == "suit"        ? SUIT
@@ -92,10 +98,23 @@ void Motorcycle::build(Graphics& g) {
 void Motorcycle::addModel(Graphics& g, const Body& body) {
   Model m;
   std::vector<int> own;
-  for (const Look& l : body.looks) own.push_back(g.addLook(l));
+  for (size_t i = 0; i < body.looks.size(); i++) {
+    Look l = body.looks[i];
+    if (i < body.surfaces.size()) l.surface = surfacePicture(g, body.surfaces[i]);
+    own.push_back(g.addLook(l));
+  }
   for (const auto& p : body.pieces) {
     const bool known = p.finish < FINISHES;
-    m.pieces.push_back({p.part, known ? looks[p.finish] : own[size_t(p.finish - FINISHES)], g.addShape(p.shape),
+    Shape shape = p.shape;
+    if (known && g.looks[size_t(looks[p.finish])].surface >= 0) {  // made in code, so nobody has laid the picture yet
+      const float size = p.finish == CARBON ? 0.05f : 0.10f;       // m
+      for (Vertex& v : shape.points) {
+        const float x = std::abs(v.normal.x), y = std::abs(v.normal.y), z = std::abs(v.normal.z);
+        v.u = (x > y && x > z ? v.at.z : v.at.x) / size;
+        v.v = (y > x && y > z ? v.at.z : v.at.y) / size;
+      }
+    }
+    m.pieces.push_back({p.part, known ? looks[p.finish] : own[size_t(p.finish - FINISHES)], g.addShape(shape),
                         known ? Finish(p.finish) : FINISHES});
   }
   m.wheels[0] = body.wheels[0];
@@ -121,12 +140,37 @@ void Motorcycle::choose(Graphics& g, const BikeChoice& choice, double redline) {
   const bool chrome = choice.mirror > 0.8f;
   paint.roughness = chrome ? 0.09f : 0.3f;
   paint.coat = chrome ? 0.0f : 1.0f;
+  paint.surface = choice.carbon ? surfacePicture(g, "carbon") : -1;
+  paint.bump = choice.carbon ? 0.00015f : 0;
   g.looks[size_t(looks[FRAME])].color = light(choice.frame);
 }
 
 void Motorcycle::ride(const Motorcycle& like, int shape) {
   *this = like;
   model = &models[size_t(shape)];  // of its own list
+}
+
+void Motorcycle::bare(Color paint, const OtherLooks& other, const Put& put, bool glass) const {
+  const Move onFrame = root * frame, onBody = onFrame * bodyMove;
+  const Move places[] = {
+      onBody, onBody * steering, onBody * steering * fork, onBody * swingarm, onFrame * wheels[0], onFrame * wheels[1]};
+  for (const Piece& p : model->pieces) {
+    if (p.finish == GLASS && !glass) continue;
+    const int look = p.finish == PAINT  ? other.paint
+                     : p.finish == TAIL ? other.tail
+                     : p.finish == LAMP ? other.front
+                                        : p.look;
+    put(p.shape, look, places[p.part], p.finish == PAINT ? paint : Color{});
+  }
+}
+
+void Motorcycle::parked(const Move& at, Color paint, const OtherLooks& looks, const Put& put) {
+  View v;
+  v.wheelFront = v.wheelRear = v.bodyFront = v.bodyRear = roadHeight(0);
+  v.steerAngle = -0.25;
+  update(v, 0);
+  root = at;
+  bare(paint, looks, put, true);
 }
 
 void Motorcycle::other(const Move& at, float lean, float speed, double travelled, Color paint, Color suit, Color helmet,
@@ -142,17 +186,8 @@ void Motorcycle::other(const Move& at, float lean, float speed, double travelled
   const float down = std::abs(std::sin(lean));
   root = at * moveTo({-TYRE_ROUNDNESS * std::sin(lean), 0.17f * down * down * down * down - TYRE_SQUEEZE, 0}) *
          turnZ(-lean);
-  const Move onFrame = root * frame, onBody = onFrame * bodyMove;
-  const Move places[] = {
-      onBody, onBody * steering, onBody * steering * fork, onBody * swingarm, onFrame * wheels[0], onFrame * wheels[1]};
-  for (const Piece& p : model->pieces) {
-    if (p.finish == GLASS) continue;
-    const int look = p.finish == PAINT  ? other.paint
-                     : p.finish == TAIL ? other.tail
-                     : p.finish == LAMP ? other.front
-                                        : p.look;
-    put(p.shape, look, places[p.part], p.finish == PAINT ? paint : Color{});
-  }
+  bare(paint, other, put, false);
+  const Move onBody = body();
   dress([&](int part, const Move& where) {
     for (const Worn& w : worn[part]) {
       const bool shiny = w.cloth == SHELL || w.cloth == BAND;
@@ -371,7 +406,8 @@ void Motorcycle::fallenRider(Move at, const Falling& rider, double kind, float r
   }
 }
 
-static const float SITTING = 0.93f;  // radians the back of a rider on a superbike leans forward
+// Radians the back of a rider on a superbike leans forward: as usual, flat on the tank, and up in the wind.
+static const float SITTING = 0.93f, LYING = 1.46f, RISEN = 0.50f;
 
 Vec Motorcycle::upright() const {
   const Pose& p = model->pose;
@@ -396,28 +432,40 @@ void Motorcycle::sit(const View& view, float dt) {
   footDown += ((stopped ? 1.0f : 0.0f) - footDown) * ease(6);
 
   const Pose& pose = model->pose;
-  const float angle =
-      pose.bent * (crouch > 0 ? mix(SITTING, 1.2f, crouch) : mix(SITTING, 0.78f, -crouch)) + sitting.nod;
+  // Nobody can lie down behind high bars.
+  const float tucked = std::max(0.0f, crouch) * std::min(1.0f, pose.bent * pose.bent), risen = std::max(0.0f, -crouch);
+  float angle = pose.bent * (crouch > 0 ? mix(SITTING, LYING, crouch) : mix(SITTING, RISEN, risen)) + sitting.nod;
   hips = {0.15f * hang + 0.08f * footDown, pose.hips.y - 0.03f * std::abs(hang) - 0.05f * footDown + sitting.up,
-          pose.hips.z + float(view.bodyBack)};
+          pose.hips.z + float(view.bodyBack) * (1 - 0.6f * risen) + 0.05f * tucked};
+  hips.y += 0.02f * risen - 0.035f * tucked;
+  // He sits up until his arms are almost straight. They cannot get any longer.
+  const Vec middle = {0, pose.grip.y + STEER_AXIS.y, pose.grip.z + STEER_AXIS.z + 0.07f};
+  for (int i = 0; i < 40; i++) {
+    const Vec far = hips + Vec{0, std::cos(angle), -std::sin(angle)} * 0.46f - middle;
+    if (far.y * far.y + far.z * far.z < 0.585f * 0.585f || angle > 1.3f) break;
+    angle += 0.02f;
+  }
   const Vec spine = normalize({0.24f * hang, std::cos(angle), -std::sin(angle)});
   chest = hips + spine * 0.46f + Vec{sitting.sway, 0, 0};
   const Move twist = turnY(-0.3f * sitting.gaze);  // the shoulders turn with the head
   across = twist.x;
   // Eyes level with the horizon, looking through the corner.
-  head = chest + spine * 0.12f + Vec{0.06f * hang + 0.4f * sitting.sway, 0.15f, -0.15f * sitting.neck};
+  // Tucked in, the chin is on the tank: the neck reaches forwards instead of up.
+  head = chest + spine * (0.12f - 0.03f * tucked) +
+         Vec{0.06f * hang + 0.4f * sitting.sway, 0.15f - 0.085f * tucked + 0.02f * risen,
+             -0.15f * sitting.neck - 0.10f * tucked};
   headMove = moveTo(head) * facing(0.08f - sitting.neck, -sitting.gaze - 0.15f * hang, 0.6f * float(view.lean));
 
   for (int i = 0; i < 2; i++) {
     Half& s = sides[i];
     const float side = i ? 1.0f : -1.0f;
     const float inside = std::max(0.0f, side * hang);  // 1 on the inside of the corner
-    const float tucked = std::max(0.0f, crouch);
     s.shoulder = chest + across * (side * 0.17f) - Vec{0, side * 0.05f * hang, 0};
     // The fist holds the grip, and the wrist is behind it, in line with the forearm.
     const Vec grip = steering({side * pose.grip.x, pose.grip.y, pose.grip.z}),
               bar = normalize(steering.turn({pose.along.x, side * pose.along.y, side * pose.along.z}));
-    const Vec pole = {side * (0.9f + 0.5f * inside - 0.3f * tucked), -0.7f, 0.35f};
+    // Lying down he pulls his elbows in, against his knees. Sitting up they point out, into the wind.
+    const Vec pole = {side * (0.9f + 0.5f * inside - 0.55f * tucked + 0.5f * risen), -0.7f - 0.3f * tucked, 0.35f};
     s.wrist = grip;
     for (int round = 0; round < 2; round++) {
       s.elbow = findJoint(s.shoulder, s.wrist, 0.31f, 0.3f, pole);
@@ -436,7 +484,8 @@ void Motorcycle::sit(const View& view, float dt) {
     s.ankle = side < 0 ? s.ankle + (Vec{-0.44f, 0.42f, 0.36f} - s.ankle) * legOut
                        : s.ankle + (Vec{0.36f, 0.1f, 0.2f} - s.ankle) * footDown;
     s.knee = findJoint(s.hip, s.ankle, 0.42f, 0.42f,
-                       {side * (0.2f + 1.5f * inside), 0.15f, -1});  // the inside knee opens out
+                       {side * (0.2f + 1.5f * inside - 0.2f * tucked + 0.25f * risen), 0.15f,
+                        -1});  // the inside knee opens out, and both hold the tank when he lies on it
     s.boot.at = s.ankle;
   }
   seated = body();

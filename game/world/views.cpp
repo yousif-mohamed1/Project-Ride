@@ -55,19 +55,33 @@ void Views::update(const View& view, const Motorcycle& bike, int chosen, float s
 
   Vec at, target;
   if (helmet) {
-    // Braking lifts the head, so the bike sinks out of view and you see more road.
-    carry(sit, sitRate, view.braking ? view.brake : -0.5 * view.throttle, 9);
-    // On the chin of the helmet, low behind the screen. It goes where his head goes: down behind the screen, up to
-    // brake, and off to the inside of a bend. But only a part of the way, so the bike stays in view.
+    // It goes where his head goes: down behind the screen when he lies on the tank, far up into the wind to brake, and
+    // off to the inside of a bend. But only a part of the way, so the bike stays in view. A head is heavy: it starts
+    // softly, and goes a little too far before it comes to rest.
+    const float low = std::min(1.0f, bike.pose().bent * bike.pose().bent);  // nobody lies down behind high bars
+    const float lively = std::min(dt, 0.05f);
+    sitRate += (49 * (float(view.tuck) - sit) - 2 * 0.72f * 7 * sitRate) * lively;
+    sit += sitRate * lively;
+    const float down = low * std::max(0.0f, sit), rise = std::max(0.0f, -sit);
+    const float sense = std::min(shake, 1.0f);  // the setting: how much the camera moves
+    // Everything that pushes his head: the brakes, the gas and the wind. Between two gears it nods.
+    carry(push, pushRate, std::clamp(view.acceleration / 10, -1.2, 1.2), 11);
     const Vec moved = bike.head - bike.upright();
-    at = bike.body()(bike.pose().eye +
-                     Vec{0.3f * moved.x, 0.25f * moved.y + 0.02f * sit, 0.25f * moved.z + 0.02f * sit} +
-                     bike.shaken() * (0.6f * std::min(shake, 1.0f)));
+    at = bike.body()(
+        bike.pose().eye +
+        Vec{0.3f * moved.x, -0.135f * down + 0.085f * rise, -0.055f * down + 0.045f * rise + sense * 0.022f * push} +
+        bike.shaken() * (0.6f * sense));
     at.y += bounce;
+    // The engine tingles in the bars and in the tank he lies on. Too fast to see, but you feel it.
+    const float tingle = sense * (0.00025f + 0.00045f * down) * float(std::min(view.rpm / 14000, 1.0));
+    at.y += tingle * std::sin(time * 251);
+    at.x += 0.7f * tingle * std::sin(time * 173);
     const float way = heading + 0.08f * lean + 0.6f * bike.gaze() + 0.65f * float(view.slide);  // look into the corner
     // The faster, the further away he looks. His back turns around the hips, so a head that goes up also looks up.
-    target = at + Vec{std::sin(way) * 10, -10 * bike.pose().down + 0.4f * fast + 0.9f * sit + 10 * hill + 10 * bounce,
-                      -std::cos(way) * 10};
+    // Lying down he looks up from under his brows, along the road. The brakes press his chin down, and the gas lifts
+    // it.
+    const float nose = -bike.pose().down * (1 - 0.62f * down - 0.30f * rise) + 0.02f * fast + sense * 0.030f * push;
+    target = at + Vec{std::sin(way) * 10, 10 * (nose + hill + bounce), -std::cos(way) * 10};
   } else {
     const float s = std::sin(turn), c = std::cos(turn), back = seat.back * (1 - 0.2f * fast) + pull;
     // Glide to the other side of the bike when the right-hand rail gets close.
@@ -92,6 +106,8 @@ void Views::update(const View& view, const Motorcycle& bike, int chosen, float s
   const Vec back = normalize(at - target), right = normalize(cross({0, 1, 0}, back));
   camera.place = Move{right, cross(back, right), back, at} *
                  turnX(0.0016f * rail * wave(83, 47) - (helmet ? 0.25f * std::min(shake, 1.0f) * bike.nodding() : 0)) *
-                 turnY(0.0012f * rail * wave(59, 97)) * turnZ(-seat.roll * lean + 0.002f * rail * wave(37, 67));
-  camera.angle = mix(seat.angle[0], seat.angle[1], fast);
+                 turnY(0.0012f * rail * wave(59, 97)) *
+                 turnZ(-seat.roll * lean + 0.002f * rail * wave(37, 67) +
+                       (helmet ? 0.9f * std::min(shake, 1.0f) * bike.shaken().x : 0));
+  camera.angle = mix(seat.angle[0], seat.angle[1], fast) - (helmet ? 5 * std::max(0.0f, sit) : 0);
 }

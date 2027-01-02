@@ -7,6 +7,11 @@ import random
 
 OTHER = -20.5  # m, the middle of the lanes that come towards us
 
+# What they are made of, how many metres the picture covers, and how deep it is.
+MADE_OF = {'zinc': ('zinc', .9, 0), 'steel': ('zinc', .9, 0), 'concrete': ('concrete', 3, .006), 'kerb': ('concrete', 2, .005), 'noise': ('concrete', 3.2, .004),
+           'plaster': ('plaster', 3.2, .006), 'facade': ('concrete', 5, .004), 'floor': ('plaster', 6, .002), 'roof': ('tiles', 2.2, .055), 'slate': ('slate', 2.8, .022),
+           'stone': ('stones', 2.3, .035), 'brick': ('brick', 1.9, .012), 'timber': ('boards', 1.4, .006), 'wood': ('boards', .9, .006), 'barn': ('boards', 1.5, .016),
+           'door': ('boards', 1.1, .010), 'shutter': ('boards', .7, .008), 'straw': ('bark', .8, .03), 'yard': ('gravel', 2, .012), 'hedge': ('gravel', .9, .09)}
 for name, color, rough, metal in (
         ('zinc', (.52, .55, .57), .5, .25), ('steel', (.20, .22, .24), .6, .3), ('concrete', (.36, .36, .345), .9, 0),
         ('joint', (.12, .12, .115), .95, 0), ('white', (.74, .75, .74), .55, 0), ('black', (.025, .025, .027), .6, 0),
@@ -18,8 +23,9 @@ for name, color, rough, metal in (
         ('noise', (.20, .27, .22), .9, 0), ('clear', (.28, .38, .40), .15, 0), ('blade', (.75, .77, .78), .45, 0),
         ('red', (.55, .02, .015), .45, 0), ('tiles', (.44, .43, .40), .55, 0), ('kerb', (.28, .28, .27), .9, 0),
         ('straw', (.48, .36, .14), .95, 0), ('wood', (.17, .12, .08), .9, 0), ('grass', (.09, .14, .04), 1, 0),
-        ('yellow', (.75, .48, .02), .5, 0)):
-    material(name, color, rough, metal)
+        ('yellow', (.75, .48, .02), .5, 0), ('shutter', (.055, .12, .075), .7, 0), ('yard', (.20, .185, .16), 1, 0), ('hedge', (.030, .065, .018), 1, 0),
+        ('flower', (.60, .02, .03), .8, 0), ('leaf', (.05, .11, .025), .9, 0), ('curtain', (.62, .60, .55), .9, 0), ('copper', (.16, .30, .24), .6, .2)):
+    material(name, color, rough, metal, **dict(zip(('surface', 'size', 'bump'), MADE_OF.get(name, ()))))
 material('night window', (1, .68, .34), .2, glow=.8)  # lit at night, dark glass by day
 material('tunnel light', (1, .80, .55), .5, glow=6)
 material('sos light', (1, .55, .08), .5, glow=1.2)
@@ -138,43 +144,124 @@ box('clear', (.05, 3.84, 1.15), (0, 0, 3.93))
 box('steel', (.09, 3.9, .06), (0, 0, 4.53))
 
 # --- Houses. The front looks to -y. ---
-def window(x, y, z, w, h, side=0, lit=False, frame='white', wide=.07):
-    """A window in a wall. side: 0 = in front, 1 = right, 2 = back, 3 = left."""
-    t = turn(math.pi / 2 * side)
-    bm_at = lambda at: t @ Vector(at)
-    glass = 'night window' if lit else 'window'
-    def part(mat, size, at):
-        bm = bmesh.new()
-        bmesh.ops.create_cube(bm, size=1)
-        bm.transform(t @ Matrix.Translation(at) @ Matrix.Diagonal((*size, 1)))
-        put(bm, mat, 'window')
-    part(glass, (w, .04, h), (x, y - .01, z))
+def piece(mat, size, at, side=0, turn_=None, **more):
+    """A box on a wall. side: 0 = in front, 1 = right, 2 = back, 3 = left. y looks into the house."""
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1)
+    bm.transform(turn(math.pi / 2 * side) @ Matrix.Translation(at) @ (turn_ or Matrix()) @ Matrix.Diagonal((*size, 1)))
+    return put(bm, mat, 'piece', **more)
+
+
+def window(x, y, z, w, h, side=0, lit=False, frame='white', wide=.07, shutters=False, flowers=False, sill='stone'):
+    """A window that lies deep in its wall, with a frame, a sill, a curtain, and sometimes shutters and flowers."""
+    part = lambda mat, size, at, **more: piece(mat, size, at, side, **more)
+    part('night window' if lit else 'window', (w, .02, h), (x, y + .01, z))
     for s in (-1, 1):
-        part(frame, (wide, .09, h + wide), (x + s * w / 2, y - .03, z))
-        part(frame, (w + wide * 1.04, .094, wide), (x, y - .03, z + s * h / 2))
+        part(frame, (wide, .07, h + wide), (x + s * w / 2, y - .015, z))
+        part(frame, (w + wide * 1.1, .078, wide), (x, y - .015, z + s * h / 2))
+        part('plaster', (.10, .10, h + .32), (x + s * (w / 2 + .10), y - .035, z))  # the plaster around it stands out
+    part('plaster', (w + .32, .108, .11), (x, y - .035, z + h / 2 + .105))
     if w > .7:
-        part(frame, (wide * .7, .07, h), (x, y - .03, z))
+        part(frame, (wide * .8, .06, h), (x, y - .014, z))
+        part(frame, (w, .052, wide * .5), (x, y - .012, z + h * .2))
+    part(sill, (w + .34, .22, .07), (x, y - .09, z - h / 2 - .08), bevel=.012, steps=1)
+    if shutters:
+        for s in (-1, 1):
+            at = x + s * (w / 2 + .17 + w / 4)
+            part('shutter', (w / 2, .05, h + .1), (at, y - .075, z))
+            for d in (-1, 1):
+                part('shutter', (w / 2 - .02, .025, .10), (at, y - .11, z + d * h * .34))
+    if flowers:
+        part('timber', (w + .1, .20, .18), (x, y - .24, z - h / 2 + .06))
+        for i in range(int(w / .09)):
+            p = (x - w / 2 + .09 * i + .05 * random.random(), y - .26 - .08 * random.random(), z - h / 2 + .20 + .09 * random.random())
+            bm = bmesh.new()
+            bmesh.ops.create_icosphere(bm, subdivisions=1, radius=.055 + .03 * random.random())
+            bm.transform(turn(math.pi / 2 * side) @ Matrix.Translation(p))
+            put(bm, 'flower' if random.random() < .62 else 'leaf', 'flower')
 
 
-def gable(mat, wide, deep, low, high, roof, over=.5, thick=.18):
+def gable(mat, wide, deep, low, high, roof, over=.5, thick=.12, board='timber', gutters=True):
     """The triangle walls and a roof with two sides; the ridge runs along y."""
     prism(mat, [(-wide / 2, low), (0, high), (wide / 2, low)], -deep / 2, deep / 2, axis='y')
     slope = math.atan2(high - low, wide / 2)
+    reach = (wide / 2 + over) / math.cos(slope)
     for s in (-1, 1):
-        reach = (wide / 2 + over) / math.cos(slope)
-        at = (s * (wide / 2 + over) / 2, 0, high - (wide / 2 + over) / 2 * math.tan(slope) + thick * .6)
-        box(roof, (reach, deep + 2 * over, thick), at, turn=Matrix.Rotation(s * slope, 4, 'Y'))
-        for k in range(1, int(reach / .9)):
-            x = s * k * .9 * math.cos(slope)
-            box(roof, (.08, deep + 2 * over, .06), (x, 0, high - k * .9 * math.sin(slope) + thick * 1.3), turn=Matrix.Rotation(s * slope, 4, 'Y'))
-    box(roof, (.3, deep + 2 * over, .14), (0, 0, high + thick * 1.3), bevel=.04)
+        t = Matrix.Translation((s * (wide / 2 + over) / 2, 0, high - (wide / 2 + over) / 2 * math.tan(slope) + thick * .75)) @ Matrix.Rotation(s * slope, 4, 'Y')
+        bm = bmesh.new()
+        bmesh.ops.create_cube(bm, size=1)
+        bm.transform(t @ Matrix.Diagonal((reach, deep + 2 * over, thick, 1)))
+        put(bm, roof, 'roof')
+        for e in (-1, 1):  # boards along the gable, and the last row of tiles over them
+            box(board, (reach, .06, .24), t @ Vector((0, e * (deep / 2 + over + .02), -.05)), turn=Matrix.Rotation(s * slope, 4, 'Y'))
+            box(roof, (reach, .16, .07), t @ Vector((0, e * (deep / 2 + over - .02), thick * .7)), turn=Matrix.Rotation(s * slope, 4, 'Y'), bevel=.02, steps=1)
+        edge = t @ Vector((s * reach / 2, 0, -.02))
+        for k in range(int(deep / .9) + 1):  # the ends of the rafters
+            y = -deep / 2 + k * deep / int(deep / .9)
+            box(board, (over * 1.1, .10, .14), (s * (wide / 2 + over * .45), y, edge.z + over * .45 * math.tan(slope) - .14), turn=Matrix.Rotation(s * slope, 4, 'Y'))
+        if gutters:
+            rod('zinc', (edge.x + s * .05, -deep / 2 - over, edge.z - .05), (edge.x + s * .05, deep / 2 + over, edge.z - .05), .065, sides=10)
+            for e in (-1, 1):
+                pipe('zinc', [(edge.x + s * .05, e * (deep / 2 - .25), edge.z - .05), (s * (wide / 2 + .10), e * (deep / 2 - .25), edge.z - .55), (s * (wide / 2 + .08), e * (deep / 2 - .25), .1)], .042, sides=8, steps=2)
+    n = int((deep + 2 * over) / .38)
+    for k in range(n):  # ridge tiles
+        y = -deep / 2 - over + (k + .5) * (deep + 2 * over) / n
+        rod(roof, (0, y - .21, high + thick * 1.05), (0, y + .21, high + thick * 1.05 + .025), .105, .12, sides=10)
+
+
+def chimney(x, y, z, high, wide=.75, pots=2):
+    box('brick', (wide, wide * .8, high), (x, y, z))
+    box('concrete', (wide + .16, wide * .8 + .16, .09), (x, y, z + high / 2 + .03))
+    box('zinc', (wide + .3, wide * .8 + .3, .10), (x, y, z - high / 2 + .55 * high * .3))
+    for i in range(pots):
+        rod('roof', (x + (i - (pots - 1) / 2) * .28, y, z + high / 2), (x + (i - (pots - 1) / 2) * .28, y, z + high / 2 + .38), .10, .085, sides=12)
+
+
+def skylight(s, y, along, wide, over, low, high):
+    """A window in the roof. along: how far down from the ridge, 0..1."""
+    slope = math.atan2(high - low, wide / 2)
+    d = along * wide / 2
+    t = Matrix.Rotation(s * slope, 4, 'Y')
+    at = Vector((s * d, y, high - d * math.tan(slope) + .2))
+    box('zinc', (1.25, .92, .12), at, turn=t)
+    box('window', (1.05, .72, .03), at + Vector((0, 0, .06)), turn=t)
+
+
+def door(x, y, side=0, mat='door', w=1.1, h=2.15, steps_=2):
+    piece(mat, (w, .07, h), (x, y - .01, h / 2 + .12), side)
+    for s in (-1, 1):
+        piece('stone', (.16, .18, h + .2), (x + s * (w / 2 + .08), y - .05, h / 2 + .14), side)
+    piece('stone', (w + .5, .20, .18), (x, y - .06, h + .30), side)
+    piece('night window', (w * .5, .03, h * .24), (x, y - .05, h * .80), side)
+    piece('yellow', (.03, .07, .14), (x + w * .38, y - .07, h * .52), side)
+    for i in range(steps_):
+        piece('stone', (w + .5 + .3 * i, .34 * (i + 1), .14), (x, y - .17 * (i + 1), .05 - .14 * i), side, bevel=.02, steps=1)
+
+
+def garden(wide, deep, front, seed):
+    """A yard in front, a hedge around the house, and a path to the door."""
+    random.seed(seed)
+    box('yard', (2.0, front, .5), (0, -deep / 2 - front / 2, -.18))
+    for x1, x2 in ((-wide / 2 - 3, -1.5), (1.5, wide / 2 + 3)):
+        n = max(2, int((x2 - x1) / .8))
+        for i in range(n):  # the hedge is a row of round bushes, cut by hand
+            bm = bmesh.new()
+            bmesh.ops.create_icosphere(bm, subdivisions=2, radius=.62)
+            for v in bm.verts:
+                v.co *= .88 + .24 * random.random()
+                v.co.z = min(v.co.z, .50 + .05 * random.random())
+            bm.transform(Matrix.Translation((x1 + (i + .5) * (x2 - x1) / n, -deep / 2 - front, .42)) @ Matrix.Diagonal((1.0, .72, 1.05, 1)))
+            put(bm, 'hedge', 'hedge', smooth=80)
+    for s in (-1, 1):
+        box('stone', (.38, .38, 1.5), (s * 1.25, -deep / 2 - front, .3), bevel=.02, steps=1)
+        box('concrete', (.5, .5, .10), (s * 1.25, -deep / 2 - front, 1.08), bevel=.02, steps=1)
 
 
 random.seed(4)
 into('timber house')  # Fachwerk
-box('stone', (9.0, 12.0, 6), (0, 0, -2.6))
+box('stone', (9.0, 12.0, 6), (0, 0, -2.55))
 box('plaster', (8.8, 11.8, 5.6), (0, 0, 3.1))
-gable('plaster', 8.8, 11.8, 5.8, 11.0, 'roof')
+gable('plaster', 8.8, 11.8, 5.8, 11.0, 'roof', .65)
 beams = 0
 def beam(x1, z1, x2, z2, side, w=.20):
     global beams
@@ -185,82 +272,115 @@ def beam(x1, z1, x2, z2, side, w=.20):
     t = turn(math.pi / 2 * side) @ Matrix.Translation(((x1 + x2) / 2, -deep - .03 - .0023 * (beams % 23), (z1 + z2) / 2)) @ Matrix.Rotation(-math.atan2(way.z, way.x), 4, 'Y')
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=1)
-    bm.transform(t @ Matrix.Diagonal((way.length, .12, w, 1)))
-    put(bm, 'timber', 'beam')
+    bm.transform(t @ Matrix.Diagonal((way.length, .12, w * (.88 + .22 * random.random()), 1)))
+    put(bm, 'timber', 'beam', bevel=.012, steps=1)
 for side in range(4):
     half = (8.8 if side % 2 == 0 else 11.8) / 2
-    for z in (.5, 3.1, 5.75):
-        beam(-half, z, half, z, side)
+    for z in (.5, 3.1, 5.75 if side % 2 == 0 else 5.58):
+        beam(-half, z, half, z, side, .24)
+    beam(-half, 3.36, half, 3.36, side, .16)
     count = 5 if side % 2 == 0 else 7
+    gap = (2 * half - .2) / (count - 1)
     for i in range(count):
-        x = -half + .1 + (2 * half - .2) * i / (count - 1)
-        beam(x, .5, x, 5.75, side)
-    for z in (.5, 3.1):
-        beam(-half + .1, z, -half + (2 * half) / (count - 1), z + 2.6, side, .16)
-        beam(half - .1, z, half - (2 * half) / (count - 1), z + 2.6, side, .16)
+        beam(-half + .1 + gap * i, .5, -half + .1 + gap * i, 5.75 if side % 2 == 0 else 5.6, side)
+    for z in (.5, 3.4):
+        beam(-half + .1, z, -half + .1 + gap, z + 2.3, side, .16)
+        beam(half - .1, z, half - .1 - gap, z + 2.3, side, .16)
     for i in range(1, count - 2):
-        x = -half + .1 + (2 * half - .2) * (i + .5) / (count - 1)
-        for z in (1.95, 4.5):
+        x = -half + .1 + gap * (i + .5)
+        for z in (2.0, 4.6):
             if side == 0 and z < 3 and i == 1:
                 continue
-            window(x, -(11.8 if side % 2 == 0 else 8.8) / 2, z, .95, 1.2, side, random.random() < .5)
+            beam(x - gap / 2, z - .78, x + gap / 2, z - .78, side, .13)
+            if z > 3:  # crossed beams under the windows
+                beam(x - gap / 2 + .1, 3.42, x + gap / 2 - .1, z - .82, side, .11)
+            window(x, -(11.8 if side % 2 == 0 else 8.8) / 2, z, .92, 1.15, side, random.random() < .5, flowers=z > 3 and random.random() < .7, sill='timber')
     if side % 2 == 0:
-        beam(-2.9, 7.5, 2.9, 7.5, side)
+        for z, wide in ((7.5, 2.9), (9.25, 1.45)):
+            beam(-wide, z, wide, z, side)
         beam(0, 7.5, 0, 10.6, side)
         beam(-2.9, 7.5, 0, 9.3, side, .16)
         beam(2.9, 7.5, 0, 9.3, side, .16)
-        for x in (-1.5, 1.5):
-            beam(x, 5.75, x, 7.5, side)
-        window(0, -5.9, 6.6, .9, 1.1, side, random.random() < .5)
-box('door', (1.1, .1, 2.2), (-.9, -5.96, 1.45), bevel=.02)
-box('brick', (.8, .8, 2.6), (1.6, 2.5, 10.6))
+        for x in (-2.6, -1.1, 1.1, 2.6):
+            beam(x, 5.75, x, 7.5 if abs(x) < 2 else 7.4, side)
+        window(0, -5.9, 6.65, .9, 1.05, side, random.random() < .5, flowers=side == 0, sill='timber')
+door(-.95, -5.95)
+chimney(1.6, 2.5, 10.6, 2.6)
+for y in (-2.5, 1.0):
+    skylight(-1, y, .55, 8.8, .65, 5.8, 11.0)
+garden(8.8, 11.8, 4.2, 2)
 
 into('house')  # a plain village house
-box('plaster', (8.4, 10.4, 11), (0, 0, -.3))
-gable('plaster', 8.4, 10.4, 5.2, 9.6, 'roof')
+box('stone', (8.6, 10.6, 5.5), (0, 0, -2.3))
+box('plaster', (8.4, 10.4, 10.6), (0, 0, -.1))
+gable('plaster', 8.4, 10.4, 5.2, 9.6, 'roof', .6)
 for side in range(4):
     half, deep = ((4.2, 5.2) if side % 2 == 0 else (5.2, 4.2))
-    for x in (-half * .55, half * .55):
-        for z in (1.5, 4.1):
-            window(x, -deep, z, 1.1, 1.3, side, random.random() < .5)
+    for x in (-half * .58, half * .58):
+        for z in (1.75, 4.15):
+            window(x, -deep, z, 1.05, 1.25, side, random.random() < .5, shutters=True, flowers=z > 3 and side == 0)
     if side % 2 == 0:
-        window(0, -deep, 6.7, 1.0, 1.1, side, True)
-box('door', (1.1, .1, 2.1), (0, -5.24, 1.0), bevel=.02)
-box('stone', (1.8, 1.4, .5), (0, -5.8, -.1))
+        window(0, -deep, 6.9, 1.0, 1.1, side, True, shutters=True)
+        window(0, -deep, 4.15, .7, 1.1, side, random.random() < .5)
+door(0, -5.25)
+for s in (-1, 1):  # a small roof over the door
+    box('timber', (.10, 1.1, .10), (s * .85, -5.75, 2.62), turn=Matrix.Rotation(.45, 4, 'X'))
+box('roof', (2.3, 1.35, .08), (0, -5.85, 2.95), turn=Matrix.Rotation(.42, 4, 'X'))
 for y in (-2, 2):  # dormers
-    box('plaster', (1.6, 1.5, 1.5), (3.0, y, 7.0))
-    box('roof', (2.3, 1.9, .14), (3.0, y, 7.85), turn=Matrix.Rotation(.2, 4, 'Y'))
-    window(y, -3.82, 7.1, .9, .9, 1, random.random() < .5)
-box('brick', (.7, .7, 2.2), (-1.4, 1.5, 9.5))
+    box('plaster', (1.7, 1.5, 1.5), (2.6, y, 7.0))
+    for e in (-1, 1):
+        box('roof', (2.5, 1.15, .09), (2.7, y + e * .48, 8.02), turn=Matrix.Rotation(-e * .62, 4, 'X'))
+    prism('plaster', [(y - .75, 7.7), (y, 8.28), (y + .75, 7.7)], 1.8, 3.44, axis='x')
+    window(y, -3.46, 7.1, .85, .95, 1, random.random() < .5)
+chimney(-1.4, 1.5, 9.3, 2.4)
+garden(8.4, 10.4, 4.6, 3)
 
 into('barn')
-box('stone', (13, 24, 7), (0, 0, -2.6))
-box('barn', (12.9, 23.9, 4.6), (0, 0, 3.0))
-gable('barn', 12.9, 23.9, 5.3, 10.4, 'slate', .7)
+box('stone', (13, 24, 7), (0, 0, -2.4))
+box('barn', (12.9, 23.9, 4.4), (0, 0, 3.1))
+gable('barn', 12.9, 23.9, 5.3, 10.4, 'slate', .8)
 for s in (-1, 1):
-    for i in range(24):
-        box('wood', (.05, .07, 4.4), (s * 6.47, -11.5 + i, 3.0))
-    for i in range(14):
-        box('wood', (.07, .05, 4.4), (-6 + 12 / 13 * i, s * 11.98, 3.0))
-box('wood', (4.6, .15, 4.3), (0, -12.0, 2.8))
-for x in (-2.3, 0, 2.3):
-    box('white', (.14, .05, 4.3), (x, -12.1, 2.8))
-for z in (.7, 2.8, 4.9):
-    box('white', (4.7, .05, .14), (0, -12.1, z))
+    for i in range(7):
+        box('wood', (.16, .22, 4.4), (s * 6.47, -11.7 + 3.9 * i, 3.1), bevel=.02, steps=1)
+    for z in (1.1, 5.2):
+        box('wood', (.12, 23.8, .22), (s * 6.48, 0, z))
+    for i in range(5):
+        box('wood', (.22, .14, 4.4), (-6.2 + 3.1 * i, s * 11.98, 3.1), bevel=.02, steps=1)
+for x in (-1.2, 1.2):  # a door in two halves that slides
+    box('door', (2.35, .12, 4.3), (x, -12.02, 2.9))
+    for z in (.95, 2.9, 4.85):
+        box('white', (2.3, .07, .16), (x, -12.11, z))
+    for z in (1.92, 3.87):
+        for e in (-1, 1):
+            box('white', (2.75, .045 + .006 * e, .13), (x, -12.105, z), turn=Matrix.Rotation(e * .70, 4, 'Y'))
+box('steel', (7.6, .16, .12), (0, -12.10, 5.25))
+window(0, -11.96, 7.6, 1.3, 1.2)
+for i in range(7):  # bales and wood at its side
+    spin('straw', [(.02, -.6), (.70, -.6), (.75, -.5), (.75, .5), (.70, .6), (.02, .6)], (7.6, -8 + 1.55 * i if i < 4 else -7.2 + 1.55 * (i - 4), .78 if i < 4 else 2.08), 'x', 20, False)
+box('yard', (15, 7, .5), (0, -15.4, -.2))
 
 into('church')
 box('plaster', (9, 18, 14), (0, 5, -.5))
-gable('plaster', 9, 18, 6.5, 12.5, 'roof')
+gable('plaster', 9, 18, 6.5, 12.5, 'roof', .5)
 for o in list(kit.group.objects)[1:]:
     for v in o.data.vertices:
         v.co.y += 5
+box('stone', (9.3, 18.3, 1.6), (0, 5, .2))
+box('stone', (5.8, 5.8, 2.4), (0, -6.4, .3))
+for s in (-1, 1):
+    for y in (-2.3, 1.25, 4.75, 8.25, 11.8):  # buttresses
+        prism('stone', [(s * 4.4, -1), (s * 5.5, -1), (s * 5.3, 3.2), (s * 4.4, 5.4)], y - .32, y + .32, axis='y')
+    for x in (-1, 1):
+        for y in (-1, 1):
+            box('stone', (.55, .55, 21), (x * 2.5, -6.4 + y * 2.5, 9.9)) if s > 0 else None
+door(0, -9.12, w=1.9, h=3.1)
 box('plaster', (5.4, 5.4, 26), (0, -6.4, 7.6))
 for z in (6.5, 13.5, 20.3):
     box('stone', (5.8, 5.8, .35), (0, -6.4, z))
 rows = []
 for r, z in ((2.95, 20.5), (2.1, 22.2), (1.35, 26), (.02, 34)):
     rows.append([(r * math.cos(math.pi / 4 * k + math.pi / 8) * 1.06, -6.4 + r * math.sin(math.pi / 4 * k + math.pi / 8) * 1.06, z) for k in range(8)])
-grid('slate', rows, closed=True, caps=True)
+grid('copper', rows, closed=True, caps=True)
 rod('yellow', (0, -6.4, 33.5), (0, -6.4, 36), .07)
 box('yellow', (1.1, .1, .1), (0, -6.4, 35.2))
 for side in range(4):
@@ -268,6 +388,11 @@ for side in range(4):
     bmesh.ops.create_cone(bm, cap_ends=True, segments=32, radius1=1.15, radius2=1.15, depth=.1)
     bm.transform(Matrix.Translation((0, -6.4, 17.3)) @ turn(math.pi / 2 * side) @ Matrix.Translation((0, -2.73, 0)) @ Matrix.Rotation(math.pi / 2, 4, 'X'))
     put(bm, 'white', 'clock')
+    for k in range(12):
+        bm = bmesh.new()
+        bmesh.ops.create_cube(bm, size=1)
+        bm.transform(Matrix.Translation((0, -6.4, 17.3)) @ turn(math.pi / 2 * side) @ Matrix.Translation((0, -2.79, 0)) @ Matrix.Rotation(math.pi / 6 * k, 4, 'Y') @ Matrix.Translation((0, 0, .95)) @ Matrix.Diagonal((.07 if k % 3 else .11, .03, .2, 1)))
+        put(bm, 'black', 'hour')
     for size, z, tilt in (((.11, .06, .9), .35, 0), ((.13, .06, .7), 0, 1.2)):
         bm = bmesh.new()
         bmesh.ops.create_cube(bm, size=1)
@@ -318,6 +443,35 @@ def office(name, wide, deep, floors, tall, walls, ribs, across, across_deep, lit
             part(ribs, (w, .36, tall * .36), (0, -d / 2 + .12, f * tall + .05))
         for i in range(n + 1):
             part(walls, (.24, .3, high), (-w / 2 + cell * i, -d / 2 + .12, high / 2))
+        for f in range(floors):
+            for i in range(n):
+                x, z, luck = -w / 2 + cell * (i + .5), f * tall + tall * .55, random.random()
+                part('steel', (.06, .10, tall * .62), (x, -d / 2 + .13, z))                      # the frame in the middle
+                if luck < .45:  # blinds, each at its own height
+                    down = tall * .62 * (.25 + .6 * random.random())
+                    part('curtain', (cell - .30, .03, down), (x, -d / 2 + .13, z + tall * .31 - down / 2))
+        for f in range(floors):
+            part('joint', (w, .05, .05), (0, -d / 2 - .08, f * tall + tall * .22))
+        if name == 'flats' and side % 2 == 0:  # balconies
+            for f in range(1, floors):
+                for i in range(1, n, 2):
+                    x, z = -w / 2 + cell * i + cell * .5, f * tall + .02
+                    part('concrete', (cell * .96, 1.4, .18), (x, -d / 2 - .68, z))
+                    part('clear' if (f + i) % 3 else 'white', (cell * .92, .05, .95), (x, -d / 2 - 1.33, z + .58))
+                    part('steel', (cell * .96, .07, .06), (x, -d / 2 - 1.33, z + 1.09))
+                    for s in (-1, 1):
+                        part('steel', (.05, 1.3, .05), (x + s * cell * .46, -d / 2 - .70, z + 1.09))
+                        part('steel', (.05, .05, 1.05), (x + s * cell * .46, -d / 2 - 1.33, z + .55))
+        part('stone' if name == 'flats' else 'steel', (w + .15, .5, .55), (0, -d / 2 + .1, .2))      # the foot of the house
+        part(ribs, (w + .5, .6, .30), (0, -d / 2 + .05, high + .75))                                  # the edge of the roof
+    part = lambda mat, size, at: box(mat, size, at)
+    for k in range(5):  # machines for the air
+        part('zinc', (1.8 + random.random(), 1.4 + random.random(), 1.1), (wide * (random.random() - .5) * .7, deep * (random.random() - .5) * .7, high + 1.5))
+    rod('zinc', (wide * .2, deep * .2, high + 1), (wide * .2, deep * .2, high + 6.5), .05, sides=6)
+    if name != 'tower':
+        for s in (-1, 1):
+            box('night window', (wide * .28, .06, 2.3), (0, s * (deep / 2 + .02), 1.3))
+            box('steel', (wide * .32, 2.0, .18), (0, s * (deep / 2 + .8), 2.75))
 
 office('office', 27, 17, 6, 3.4, 'facade', 'floor', 9, 6, .35, 1)
 office('flats', 17, 15, 9, 3.0, 'brick', 'plaster', 6, 5, .45, 2)
@@ -360,13 +514,11 @@ for i in range(3):
     grid('blade', rows, closed=True, caps=True, smooth=60)
 
 into('bale')
-spin('straw', [(.02, -.62), (.70, -.62), (.76, -.55), (.76, .55), (.70, .62), (.02, .62)], (0, 0, .7), 'x', 28, False)
-for r in (.25, .45, .62):
-    spin('wood', [(r, -.635), (r + .025, -.635), (r + .025, .635), (r, .635)], (0, 0, .7), 'x', 28)
+spin('straw', [(.02, -.60), (.20, -.63), (.45, -.60), (.70, -.61), (.76, -.54), (.755, 0), (.76, .54), (.70, .61), (.45, .60), (.20, .63), (.02, .60)], (0, 0, .7), 'x', 36, False)
 into('fence')
-box('wood', (.12, .12, 1.9), (0, 0, .3), bevel=.015, steps=1)
-for z in (.55, .85, 1.1):
-    rod('zinc', (-.07, -2.05, z), (-.07, 2.05, z), .012, sides=5)
+rod('wood', (.02, 0, -.6), (-.02, .03, 1.28), .075, .062, sides=9)
+for z, tilt in ((.52, .03), (1.02, -.02)):  # split rails
+    rod('wood', (-.09, -2.12, z - tilt), (-.07, 2.12, z + tilt), .055, .045, sides=7)
 
 # --- The viaduct over the lake, both carriageways. Its deck repeats every 2 m. ---
 into('deck')
@@ -463,9 +615,9 @@ for i in range(25):
 
 if '--photo' in sys.argv:
     out = sys.argv[sys.argv.index('--photo') + 1]
-    photo(out + '/a1.png', ['timber house'], (13, -17, 6), (0, 0, 4))
-    photo(out + '/a2.png', ['church'], (26, -34, 9), (0, 0, 13), lens=35)
-    photo(out + '/a3.png', ['gantry', 'bridge'], (-3, -26, 2), (0, 0, 5.5), lens=35)
-    photo(out + '/a4.png', ['portal', 'tube', 'cover', 'tunnel lamps'], (-3, -34, 3), (-8, 0, 5), lens=28)
+    views = {'a': (['timber house'], (14, -19, 7), (0, 0, 4), 50), 'b': (['house'], (14, -18, 6), (0, 0, 4), 50), 'c': (['church'], (30, -36, 9), (0, 0, 14), 35), 'd': (['barn'], (22, -32, 8), (0, -2, 4), 45),
+             'e': (['flats'], (26, -38, 14), (0, 0, 13), 35), 'f': (['office'], (32, -40, 12), (0, 0, 9), 35)}
+    for k in (sys.argv[-1] if sys.argv[-1] in views else 'abcdef'):
+        photo(f'{out}/a_{k}.png', views[k][0], views[k][1], views[k][2], lens=views[k][3], size=(760, 560))
 else:
     save('autobahn')

@@ -5,6 +5,8 @@
 
 #include "render/graphics.hpp"
 
+#include <string>
+
 // What a piece is fixed to.
 enum Part { BODY, STEERING, FORK, SWINGARM, FRONT_WHEEL, REAR_WHEEL };
 enum Finish {
@@ -34,8 +36,8 @@ struct Pose {
   Vec hips = {0, 0.98f, 0.34f}, peg = {0.205f, 0.42f, 0.2975f};
   float toes = -0.35f;           // radians the boot points up
   float bent = 1;                // how far the back leans forward: 0 = straight up
-  Vec eye = {0, 1.27f, -0.06f};  // where the camera on the helmet is. The mirrors are set for it
-  float down = 0.19f;            // it looks this steeply down
+  Vec eye = {0, 1.325f, 0.01f};  // where the camera on the helmet is. The mirrors are set for it
+  float down = 0.37f;            // it looks this steeply down
   bool ribbon = true;            // hangs from the key
   bool phone = false;            // on the bars, and it shows the way
   Move screen;                   // of that phone, compared with the bars
@@ -49,7 +51,8 @@ struct Body {
   };
   std::vector<Piece> pieces;  // one for each part and finish
   std::vector<Look> looks;
-  float wheels[2];  // m, radius of the front and the back wheel
+  std::vector<std::string> surfaces;  // what each of these is made of: a picture, or nothing
+  float wheels[2];                    // m, radius of the front and the back wheel
   Pose pose;
   Move dash;  // the middle of the dashboard. It looks at the rider
 };

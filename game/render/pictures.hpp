@@ -23,6 +23,11 @@ Picture softSpot(int size, float start, float at, float half);
 inline const float TREAD_WIDE = 0.24f;
 inline const int TREAD_BLOCKS = 11;  // times the pattern fits around a wheel
 Picture treadPicture(bool slick, float smear);
+// A place on the curved rev scale of the colour display, and the way out of the curve, in the pixels of its picture.
+struct RevPlace {
+  float x, y, outX, outY;
+};
+RevPlace revPlace(float part);
 // The face of the dashboard, 1200 x 640. kind: 0 = a round dial and an LCD, 1 = a colour screen, 2 = only a dial, 640 x
 // 640.
 Picture dashPicture(int kind);
@@ -30,6 +35,7 @@ Picture ribbonPicture();
 Picture digitPicture(bool dark = false);  // dark: on a bright screen. 0-9, N, L, R and nothing: 14 next to each other
 Picture dialNumbers();                    // 0-15 next to each other, for the round dial
 Picture concretePicture();
+Picture openPicture(const void* file, size_t size);  // a PNG, with its alpha. Nothing in it if the file is broken
 bool savePicture(const wchar_t* file, int width, int height, const std::vector<unsigned char>& pixels);
 
 struct Letter {

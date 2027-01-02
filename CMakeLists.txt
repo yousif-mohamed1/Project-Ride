@@ -54,11 +54,16 @@ foreach(mesh ${MESHES})
   cmake_path(GET mesh STEM name)
   string(APPEND MODELS "${name} 10 \"${mesh}\"\n")
 endforeach()
+file(GLOB SURFACES CONFIGURE_DEPENDS models/surfaces/*.png)
+foreach(surface ${SURFACES})
+  cmake_path(GET surface STEM name)
+  string(APPEND MODELS "surface_${name} 10 \"${surface}\"\n")
+endforeach()
 configure_file(game/app.rc.in app.rc @ONLY)
 configure_file(game/version.cpp.in version.cpp @ONLY)
 add_custom_command(OUTPUT "${CMAKE_BINARY_DIR}/app.res"
   COMMAND "${ZIG}" rc /:auto-includes none -- "${CMAKE_BINARY_DIR}/app.rc" "${CMAKE_BINARY_DIR}/app.res"
-  DEPENDS "${CMAKE_BINARY_DIR}/app.rc" game/icon.ico ${MESHES} VERBATIM)
+  DEPENDS "${CMAKE_BINARY_DIR}/app.rc" game/icon.ico ${MESHES} ${SURFACES} VERBATIM)
 
 set_source_files_properties("${CMAKE_BINARY_DIR}/app.res" PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
 

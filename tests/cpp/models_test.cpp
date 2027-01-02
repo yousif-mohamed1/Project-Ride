@@ -22,6 +22,8 @@ static void has(const char* name, std::vector<std::string> things) {
     CHECK(found);
   }
   for (const auto& p : model.pieces) CHECK(p.material >= 0 && p.material < int(model.materials.size()));
+  for (const auto& m : model.materials)  // what it is made of must be there as a picture
+    CHECK(m.surface.empty() || std::ifstream(MODELS "surfaces/" + m.surface + ".png").good());
 
   // Cut off anywhere: nothing may be read past the end.
   for (size_t i = 0; i < 40; i++) {
@@ -38,6 +40,11 @@ int main() {
   for (const char* part : {"upper arm", "forearm", "hand", "thigh", "shin", "boot leg", "boot"})
     for (const char* side : {" left", " right"}) rider.push_back(std::string(part) + side);
   has("rider", rider);
+  has("showroom", {"showroom"});
+  std::vector<std::string> plants = {"grass", "tall grass", "poppies", "daisies", "cornflowers"};
+  for (const char* tree : {"oak", "beech", "birch", "pine", "spruce", "young spruce", "hazel", "bush"})
+    for (const char* far : {" near", " mid", " far"}) plants.push_back(std::string(tree) + far);
+  has("trees", plants);
   CHECK(readModel(nullptr, 0).pieces.empty());
   return done();
 }

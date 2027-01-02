@@ -19,7 +19,7 @@ static const UINT64 ROOM = 16 << 20;  // bytes for everything that is new in a f
 static const DXGI_FORMAT WIDE = DXGI_FORMAT_R16G16B16A16_FLOAT, DEEP = DXGI_FORMAT_D32_FLOAT,
                          SCREEN = DXGI_FORMAT_R8G8B8A8_UNORM;
 enum {
-  MOST_PICTURES = 96,
+  MOST_PICTURES = 128,
   WORLD_PICTURE = MOST_PICTURES,
   DEPTH_PICTURE,
   FULL_PICTURE,
@@ -859,7 +859,7 @@ void Graphics::handOverForRays(Frame& f) {
     spots.push_back(d);
   };
   for (const Part& p : parts) {
-    if (p.blend != Blend::Solid || p.kind) continue;
+    if (p.blend != Blend::Solid || p.kind || p.layer == Layer::Painted) continue;
     const auto& place = c.places[size_t(p.shape)];
     if (static bool told = false; !told && things.size() + p.count > MOST_THINGS - 64) {
       told = true;
@@ -930,7 +930,8 @@ void Graphics::drawLayer(const Frame& f, Layer layer, bool solid, bool onlyDepth
                                           UINT(c.allPoints.size() * sizeof(Vertex)), sizeof(Vertex)};
   const D3D12_VERTEX_BUFFER_VIEW fresh = {f.moving, UINT(moving.size() * sizeof(Vertex)), sizeof(Vertex)};
   for (const Part& p : parts) {
-    if (p.layer != layer || (p.blend == Blend::Solid) != solid) continue;
+    const Layer on = p.layer == Layer::Painted ? Layer::World : p.layer;
+    if (on != layer || (p.blend == Blend::Solid) != solid) continue;
     if (onlyDepth && p.kind == 2) continue;
     c.list->SetPipelineState(onlyDepth                            ? c.deep
                              : p.kind == 2                        ? c.line[int(p.blend)]

@@ -700,7 +700,11 @@ Body s1000RR() {
     int finish = FINISHES + int(body.looks.size());
     for (const auto& [name, known] : KNOWN)
       if (m.name == name) finish = known;
-    if (finish >= FINISHES) body.looks.push_back(lookOf(m));
+    if (finish >= FINISHES) {
+      body.looks.push_back(lookOf(m));
+      body.looks.back().bump = m.bump;
+      body.surfaces.push_back(m.surface);
+    }
     finishes.push_back(finish);
   }
   for (const auto& piece : model.pieces)

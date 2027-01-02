@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <functional>
 #include <string>
 
@@ -17,6 +18,26 @@ void startPictures() {
   GdiplusStartup(&token, &input, nullptr);
 }
 
+static Picture pixelsOf(Bitmap& bitmap) {
+  const int width = int(bitmap.GetWidth()), height = int(bitmap.GetHeight());
+  Picture result = {width, height, std::vector<unsigned char>(size_t(4 * width * height))};
+  BitmapData data;
+  Rect all(0, 0, width, height);
+  if (bitmap.LockBits(&all, ImageLockModeRead, PixelFormat32bppARGB, &data) != Ok) return {};
+  for (int y = 0; y < height; y++) {
+    const auto* row = static_cast<const unsigned char*>(data.Scan0) + y * data.Stride;
+    for (int x = 0; x < width; x++) {
+      auto* p = &result.pixels[size_t(4 * (y * width + x))];
+      p[0] = row[4 * x + 2];
+      p[1] = row[4 * x + 1];
+      p[2] = row[4 * x];
+      p[3] = row[4 * x + 3];
+    }
+  }
+  bitmap.UnlockBits(&data);
+  return result;
+}
+
 static Picture paint(int width, int height, const std::function<void(Gdiplus::Graphics&)>& draw) {
   Bitmap bitmap(width, height, PixelFormat32bppARGB);
   {
@@ -25,21 +46,25 @@ static Picture paint(int width, int height, const std::function<void(Gdiplus::Gr
     g.SetTextRenderingHint(TextRenderingHintAntiAlias);
     draw(g);
   }
-  Picture result = {width, height, std::vector<unsigned char>(size_t(4 * width * height))};
-  BitmapData data;
-  Rect all(0, 0, width, height);
-  bitmap.LockBits(&all, ImageLockModeRead, PixelFormat32bppARGB, &data);
-  for (int y = 0; y < height; y++) {
-    const auto* row = static_cast<const unsigned char*>(data.Scan0) + y * data.Stride;
-    for (int x = 0; x < width; x++) {
-      auto* p = &result.pixels[size_t(4 * (y * width + x))];
-      p[0] = row[4 * x + 2];
-      p[1] = row[4 * x + 1];
-      p[2] = row[4 * x];
-      p[3] = 255;
-    }
+  Picture result = pixelsOf(bitmap);
+  for (size_t i = 3; i < result.pixels.size(); i += 4) result.pixels[i] = 255;
+  return result;
+}
+
+Picture openPicture(const void* file, size_t size) {
+  const HGLOBAL copy = GlobalAlloc(GMEM_MOVEABLE, size);
+  void* to = copy ? GlobalLock(copy) : nullptr;
+  if (!to) return {};
+  memcpy(to, file, size);
+  GlobalUnlock(copy);
+  IStream* stream = nullptr;
+  if (FAILED(CreateStreamOnHGlobal(copy, TRUE, &stream))) return {};
+  Picture result;
+  {
+    Bitmap bitmap(stream);
+    if (bitmap.GetLastStatus() == Ok) result = pixelsOf(bitmap);
   }
-  bitmap.UnlockBits(&data);
+  stream->Release();  // and the copy with it
   return result;
 }
 
@@ -251,6 +276,23 @@ static void words(Gdiplus::Graphics& g, const wchar_t* text, float x, float y, f
   g.DrawString(text, -1, &font, PointF(x, y), &middle, &brush);
 }
 
+// The middle of the curved scale on the colour display. part: 0 = no revs, 1 = 16,000.
+RevPlace revPlace(float part) {
+  static const float X[] = {78, 120, 190, 285, 395, 520, 660, 800, 935},
+                     Y[] = {478, 400, 320, 250, 205, 182, 176, 182, 200};
+  const auto at = [](const float* p, float t) {  // a smooth line through the points
+    const float f = std::clamp(t, 0.0f, 1.0f) * 8;
+    const int i = std::min(int(f), 7);
+    const float u = f - float(i), a = p[i], b = p[i + 1], before = i ? p[i - 1] : 2 * a - b,
+                after = i < 7 ? p[i + 2] : 2 * b - a;
+    return 0.5f * (2 * a + (b - before) * u + (2 * before - 5 * a + 4 * b - after) * u * u +
+                   (3 * a - before - 3 * b + after) * u * u * u);
+  };
+  const float dx = at(X, part + 0.01f) - at(X, part - 0.01f), dy = at(Y, part + 0.01f) - at(Y, part - 0.01f),
+              size = std::sqrt(dx * dx + dy * dy);
+  return {at(X, part), at(Y, part), dy / size, -dx / size};
+}
+
 Picture dashPicture(int kind) {
   const Color pale(255, 170, 176, 186), line(255, 70, 76, 86), red(255, 220, 34, 30);
   if (kind == 2)  // km/h from 0 to 220: 270 degrees, from the lower left over the top
@@ -287,18 +329,47 @@ Picture dashPicture(int kind) {
       words(g, L"BOOST", 1010, 440, 34, pale);
       return;
     }
-    // The revs are a hill that fills up from the left. Dash::draw fills it.
-    Pen thin(line, 4), rim(pale, 7), hot(red, 8);
-    g.DrawRectangle(&rim, 12, 12, 1176, 616);
-    for (int i = 0; i <= 14; i++) {
-      const float x = 60 + 72 * float(i);
-      g.DrawLine(&thin, PointF(x, 512), PointF(x, 530));
-      if (i % 2 == 0) words(g, std::to_wstring(i).c_str(), x, 566, 46, i >= 14 ? red : pale);
+    // A curved scale for the revs. Dash::draw fills it.
+    Pen thin(line, 3), rim(pale, 6), hot(red, 7);
+    const Color white(255, 226, 230, 236);
+    std::vector<PointF> edge, warning;
+    for (int i = 0; i <= 64; i++) {
+      const RevPlace at = revPlace(float(i) / 64);
+      (i < 54 ? edge : warning).push_back(PointF(at.x + 34 * at.outX, at.y + 34 * at.outY));
+      if (i == 53) warning.push_back(edge.back());
     }
-    g.DrawLine(&thin, PointF(60, 510), PointF(985, 510));
-    g.DrawRectangle(&hot, 1000, 352, 160, 200);
-    words(g, L"km/h", 520, 170, 44, pale);
-    words(g, L"LEAN", 830, 90, 40, pale);
+    g.DrawLines(&rim, edge.data(), int(edge.size()));
+    g.DrawLines(&hot, warning.data(), int(warning.size()));
+    for (int i = 0; i <= 16; i += 2) {
+      const RevPlace at = revPlace(float(i) / 16);
+      g.DrawLine(i >= 14 ? &hot : &rim, PointF(at.x + 30 * at.outX, at.y + 30 * at.outY),
+                 PointF(at.x + 46 * at.outX, at.y + 46 * at.outY));
+      if (i) words(g, std::to_wstring(i).c_str(), at.x + 74 * at.outX, at.y + 74 * at.outY, 44, i >= 14 ? red : white);
+    }
+    words(g, L"x1000 r/min", 205, 520, 26, pale);
+    words(g, L"km/h", 800, 462, 42, white);
+    // Which set-up it is in, and three colours beside it.
+    SolidBrush badge(Color(255, 20, 74, 140)), box(Color(255, 14, 17, 21));
+    const PointF plate[] = {PointF(24, 92), PointF(206, 92), PointF(182, 150), PointF(24, 150)};
+    g.FillPolygon(&badge, plate, 4);
+    words(g, L"RACE", 104, 122, 44, white);
+    const Color colors[] = {Color(255, 40, 130, 220), Color(255, 18, 42, 130), Color(255, 214, 28, 32)};
+    for (int i = 0; i < 3; i++) {
+      SolidBrush b(colors[i]);
+      const float x = 1052 + 32 * float(i);
+      const PointF bar[] = {PointF(x + 22, 92), PointF(x + 50, 92), PointF(x + 28, 150), PointF(x, 150)};
+      g.FillPolygon(&b, bar, 4);
+    }
+    g.FillRectangle(&box, 960, 330, 190, 190);
+    g.DrawRectangle(&thin, 960, 330, 190, 190);
+    g.DrawLine(&thin, 24, 74, 1176, 74);
+    g.DrawLine(&thin, 24, 556, 1176, 556);
+    words(g, L"TRIP", 76, 40, 36, pale);
+    words(g, L"km", 330, 42, 36, pale);
+    words(g, L"LEAN", 930, 40, 36, pale);
+    words(g, L"ABS", 80, 598, 34, pale);
+    words(g, L"DTC", 210, 598, 34, pale);
+    words(g, L"SHIFT", 1100, 598, 34, pale);
   });
 }
 

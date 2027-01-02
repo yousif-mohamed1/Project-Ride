@@ -87,3 +87,20 @@ test('sitting up catches the wind', () => {
   };
   assert.ok(slow(-1) < slow(1) - 0.8);
 });
+
+test('he lies down at speed, comes up when he closes the gas, and is a parachute under the brakes', () => {
+  const ride = (input, kmh, seconds = 1.5) => {
+    const bike = { ...createBike(), speed: kmh / 3.6, gear: 6, tuck: 0 };
+    for (let t = 0; t < seconds; t += DT) { bike.speed = kmh / 3.6; stepBike(bike, { throttle: 0, brake: 0, steer: 0, ...input }, open, DT); }
+    return bike.tuck;
+  };
+  const flat = ride({ throttle: 1 }, 250); const town = ride({ throttle: 1 }, 50); const coasting = ride({}, 250); const braking = ride({ brake: 1 }, 250);
+  console.log(`tuck: ${flat.toFixed(2)} at 250 km/h, ${town.toFixed(2)} at 50, ${coasting.toFixed(2)} with the gas closed, ${braking.toFixed(2)} on the brakes`);
+  assert.ok(flat > 0.95 && Math.abs(town) < 0.05 && coasting < -0.5 && braking < -0.95);
+  const wind = (tuck) => {  // m/s^2 that only the air takes, at 250 km/h
+    const at = (cfg) => { const bike = { ...createBike(), speed: 250 / 3.6, gear: 6, tuck }; stepBike(bike, { throttle: 0, brake: 0, steer: 0, clutch: true }, cfg, DT); return bike.acceleration; };
+    return at({ ...open, airDensity: 1e-9 }) - at(open);
+  };
+  console.log(`the air slows ${wind(1).toFixed(1)} m/s^2 tucked in, ${wind(-1).toFixed(1)} sitting up`);
+  assert.ok(wind(-1) / wind(1) > 1.4 && wind(-1) / wind(1) < 1.6);  // 0.500 against 0.347 m2 in the wind tunnel
+});

@@ -21,7 +21,7 @@ std::vector<Menu::Row> Menu::rows() const {
     all.push_back({"Steering assist", &Options::assist, {"Off", "Light", "Strong"}});
     all.push_back({"Mouse sensitivity", &Options::sensitivity, {}, 10, 150, 5});
   }
-  all.push_back({"Time of day", &Options::night, {"Day", "Night", "Gloomy", "Dusk"}});
+  all.push_back({"Time of day", &Options::night, {"Day", "Night", "Gloomy", "Dusk", "Evening"}});
   all.push_back({"Road", &Options::wet, {"Dry", "Wet, raining"}});
   all.push_back({"Traffic", &Options::traffic, {"None", "Light", "Heavy"}});
   all.push_back({"Crashes", &Options::crashes, {"Off", "On", "No electronics"}});

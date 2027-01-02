@@ -100,7 +100,7 @@ test('dropping from 6th to 4th at 300 km/h drags the bike down to what 4th can d
   console.log(`300 km/h, 6th to 4th, after 4 s: ${held.kmh.toFixed(0)} km/h holding the gas, ${closed.kmh.toFixed(0)} without; staying in 6th ${sixth.kmh.toFixed(0)}`);
   assert.ok(Math.abs(held.kmh - limit) < 8);
   assert.ok(closed.kmh < sixth.kmh - 5);
-  assert.ok(closed.hardest < -6 && closed.hardest > -11 && closed.highest <= cfg.redlineRpm * 1.05);
+  assert.ok(closed.hardest < -6 && closed.hardest > -12 && closed.highest <= cfg.redlineRpm * 1.05);
 });
 
 test('each gear ends at the speed read from the RIDE 5 dashboard', () => {

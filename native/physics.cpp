@@ -98,10 +98,14 @@ static void moveRider(Bike& bike, const Input& input, const Config& cfg, double 
                                                clamp(bike.speed / 5, 0, 1)  // stopped: sit normally
                                          : (lifting ? cfg.slideBack : -cfg.slideForward) * input.throttle;
   moveBody(bike.bodyBack, bike.bodyBackRate, back, cfg, dt);
+  // On the gas he lies down on the tank, lower the faster he goes. In a bend he has to lift his head to see. As soon
+  // as he closes the gas he comes up into the wind, and under the brakes he makes himself as big as he can.
+  const double fast = clamp((bike.speed - 15) / 30, 0, 1);
+  const double lying = clamp(2 * input.throttle, 0, 1) * (1 - 0.5 * clamp(std::abs(bike.lean) / 0.8, 0, 1));
   const double tuck = input.brake > 0.05 ? -least(1, 1.5 * input.brake)
                       : lifting          ? 0
-                                         : clamp((bike.speed - 15) / 30, 0, 1) * input.throttle;
-  bike.tuck += (tuck - bike.tuck) * (1 - exp(-(input.brake > 0.05 ? 7 : 3) * dt));
+                                         : fast * (lying - 0.6 * (1 - clamp(4 * input.throttle, 0, 1)));
+  bike.tuck += (tuck - bike.tuck) * (1 - exp(-(input.brake > 0.05 ? 7 : tuck < bike.tuck ? 4 : 3) * dt));
 }
 
 static double heatGrip(double heat, const Config& cfg);
@@ -112,7 +116,12 @@ static Config withRider(const Bike& bike, const Config& cfg) {
   const double share = cfg.riderMass / cfg.mass;
   now.cgToRear -= share * bike.bodyBack;
   now.cgHeight -= share * cfg.tuckDown * bike.tuck;
-  now.dragArea += cfg.sitUpDrag * (1 - bike.tuck) / 2;
+  // In a wind tunnel a sport bike had a drag area of 0.347 m2 with the rider tucked in, 0.472 when he sat as usual, and
+  // 0.500 upright (Warwick 2023). So most of it comes as soon as the head and the shoulders leave the screen.
+  const double caught = cfg.sitUpDrag * (1 - pow(clamp((1 + bike.tuck) / 2, 0, 1), 2.5));
+  now.dragArea += caught;
+  // That wind pushes against his chest, high above the rest of the bike. It holds the back wheel down when he brakes.
+  now.windHeight = (cfg.windHeight * cfg.dragArea + (cfg.riderHeight + 0.15 - cfg.cgHeight) * caught) / now.dragArea;
   now.tyreGrip *= heatGrip(bike.rearHeat, cfg);
   return now;
 }

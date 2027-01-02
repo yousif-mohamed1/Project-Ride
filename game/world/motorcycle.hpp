@@ -30,6 +30,9 @@ class Motorcycle {
   // Gives every piece of one other rider to put. at: where it is on the road.
   void other(const Move& at, float lean, float speed, double travelled, Color paint, Color suit, Color helmet,
              OtherLooks looks, const Put& put);
+  // The same for a bike without a rider that stands still, with its screen.
+  void parked(const Move& at, Color paint, const OtherLooks& looks, const Put& put);
+  bool seeThrough(int look) const { return look == looks[GLASS]; }
 
   Move root;  // on the road, between the wheels
   float yaw = 0;
@@ -100,6 +103,7 @@ class Motorcycle {
   Move seated;  // the bike he last sat on, in the picture
   Vec road;     // the road under it
   void sit(const View& view, float dt);
+  void bare(Color paint, const OtherLooks& looks, const Put& put, bool glass) const;
   void drawRider(Graphics& g, bool fromHelmet) const;
   void dress(const std::function<void(int part, const Move& at)>& put) const;  // where every part of him is
 

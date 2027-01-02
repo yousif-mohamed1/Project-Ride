@@ -32,7 +32,7 @@ static Config normalBike() {
   // Air and road
   c.airDensity = 1.2;
   c.dragArea = 0.31;     // drag coefficient x frontal area, rider tucked in. Superbikes: 0.30 to 0.35 (Cossalter)
-  c.sitUpDrag = 0.1;     // more when the rider sits up to brake
+  c.sitUpDrag = 0.153;   // more when the rider sits up to brake, like a parachute (Warwick 2023, in a wind tunnel)
   c.liftArea = 0.03;     // the air also lifts the front. Most: 0.06 to 0.12 (Cossalter), but the H2 has small wings
   c.windHeight = 0.05;   // m above the weight where the wind pushes: at high speed the front gets light
   c.tyrePressure = 2.7;  // bar. Softer tyres roll harder, most of all at high speed
@@ -54,7 +54,7 @@ static Config normalBike() {
   c.idleRpm = 1300;
   c.redlineRpm = 14500;
   c.launchRpm = 7500;           // rpm held by slipping the clutch when starting in 1st gear
-  c.engineBrakeAtRedline = 28;  // Nm with the throttle closed. A CBR600RR measured 21. Fits RIDE 5
+  c.engineBrakeAtRedline = 23;  // Nm with the throttle closed. A CBR600RR measured 21. With the wind it fits RIDE 5
   c.overRevBrake = 60;          // extra Nm when a low gear forces the engine past the redline
 
   c.ramAir = 0.1;  // extra power at 300 km/h, from the wind pushed into the engine (0.1 = 10%)
@@ -404,7 +404,16 @@ static const BikeChoice BIKES[] = {
                                                                                                        // a deep growl
     {"sport-600", "Sport 600", makeLight, 0xe8b80c, {0, 0.8, {0, 0.25, 0.5, 0.75}}, 1},
     {"ninja-h2r", "Ninja H2R", makeH2R, 0x7d8187, {1.35, 1.1, {0, 0.25, 0.5, 0.75}, 1}, 0, 0.95f, 0x1c9a2c, true},
-    {"s-1000-rr", "S 1000 RR", makeS1000RR, 0x6f8294, {0, 0.95, {0, 0.25, 0.5, 0.75}, 0, 9000}, 1, 0.6f},
+    {"s-1000-rr",
+     "S 1000 RR",
+     makeS1000RR,
+     0x3a3c41,
+     {0, 0.95, {0, 0.25, 0.5, 0.75}, 0, 9000},
+     1,
+     0,
+     0x202327,
+     false,
+     true},
     {"cruiser-1800", "Cruiser 1800", makeCruiser, 0x1d2622, {0, 1.5, {0, 0.02, 0.4375, 0.4575}}, 2, 0.3f, 0x101214},
 };
 int bikeCount() { return int(std::size(BIKES)); }

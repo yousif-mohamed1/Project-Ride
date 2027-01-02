@@ -17,8 +17,13 @@ def into(name, origin=(0, 0, 0)):
         group.instance_offset = origin
 
 
-def material(name, color, rough=0.6, metal=0.0, coat=0.0, glow=0.0):
+def material(name, color, rough=0.6, metal=0.0, coat=0.0, glow=0.0, surface='', size=1.0, bump=0.0, both=False):
+    """surface: a picture in models/surfaces that covers size x size metres and is bump metres deep. both: seen from both sides."""
     m = bpy.data.materials.new(name)
+    if surface:
+        m['surface'], m['size'], m['bump'] = surface, size, bump
+    if both:
+        m['both'] = True
     m.use_nodes = True
     node = next(n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
     for key, value in (('Base Color', (*color, 1)), ('Roughness', rough), ('Metallic', metal), ('Coat Weight', coat)):
@@ -228,6 +233,141 @@ class Surface:
         if both and not whole:
             other_side([thing])
         return thing
+
+
+def cage(mat, rows, folds=(), ribs=(), levels=3, thick=.004, left=True, mats=None):
+    """Bodywork: a smooth skin over a net of points {row by row, from the top or the middle outwards}. folds: {row: how sharp
+    0..1}, ribs: the same for columns. mats: {name: [(row, column) of its faces]}. It starts at x = 0: one piece over both sides."""
+    folds, ribs = dict(folds), dict(ribs)
+    whole = all(abs(p[0]) < 1e-6 for p in rows[0])
+    bm = bmesh.new()
+    lines = [[bm.verts.new(p) for p in row] for row in rows]
+    names = [mat, *(mats or {})]
+    of = {cell: i + 1 for i, cells in enumerate((mats or {}).values()) for cell in cells}
+    for r in range(len(rows) - 1):
+        for c in range(len(rows[0]) - 1):
+            f = bm.faces.new((lines[r][c], lines[r][c + 1], lines[r + 1][c + 1], lines[r + 1][c]))
+            f.material_index, f.smooth = of.get((r, c), 0), True
+    crease = bm.edges.layers.float.new('crease_edge')
+    for r, sharp in folds.items():
+        for c in range(len(rows[0]) - 1):
+            bm.edges.get((lines[r][c], lines[r][c + 1]))[crease] = sharp
+    for c, sharp in ribs.items():
+        for r in range(len(rows) - 1):
+            bm.edges.get((lines[r][c], lines[r + 1][c]))[crease] = sharp
+    bm.normal_update()
+    turned = sum((f.normal.x * 1.0 + f.normal.z * .6) * f.calc_area() for f in bm.faces) < 0
+    if turned:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
+    mesh = bpy.data.meshes.new('cage')
+    bm.to_mesh(mesh)
+    bm.free()
+    for n in names:
+        mesh.materials.append(bpy.data.materials[n])
+    thing = bpy.data.objects.new('cage', mesh)
+    group.objects.link(thing)
+    if whole:
+        m = thing.modifiers.new('mirror', 'MIRROR')
+        m.use_clip, m.merge_threshold = True, .0005
+    m = thing.modifiers.new('round', 'SUBSURF')
+    m.levels = m.render_levels = levels
+    m.boundary_smooth = 'PRESERVE_CORNERS'
+    if thick:
+        m = thing.modifiers.new('thick', 'SOLIDIFY')
+        m.thickness, m.offset = thick, -1
+        m = thing.modifiers.new('bevel', 'BEVEL')
+        m.width, m.segments, m.limit_method, m.angle_limit = thick * .25, 1, 'ANGLE', math.radians(60)
+    if left and not whole:
+        other_side([thing])
+    return thing
+
+
+def cut(thing, cutter):
+    """Takes the shape of cutter out of thing, before its edges are rounded."""
+    m = thing.modifiers.new('cut', 'BOOLEAN')
+    m.object, m.operation, m.solver = cutter, 'DIFFERENCE', 'EXACT'
+    thing.modifiers.move(len(thing.modifiers) - 1, 0)
+    cutter.hide_render = True
+
+
+def corners(points, r, steps=4):
+    """An outline with straight sides and round corners."""
+    out = []
+    for i, b in enumerate(points):
+        a, b, c = Vector(points[i - 1]), Vector(b), Vector(points[(i + 1) % len(points)])
+        p, q = b + (a - b).normalized() * r, b + (c - b).normalized() * r
+        for k in range(steps + 1):
+            t = k / steps
+            out.append(tuple(p * (1 - t) ** 2 + b * 2 * t * (1 - t) + q * t * t))
+    return out
+
+
+def sticker(mat, outline, on, way=(-1, 0, 0), out=.0007, fine=.012, left=True):
+    """A flat shape seen from one side, laid over the bodywork. outline: (forward, up) points, or a flat mesh in those
+    coordinates, or (right, up) if it is seen from the front, or (right, forward) from above. way: where it is thrown to. on: the things it may land on."""
+    from mathutils.bvhtree import BVHTree
+    bpy.context.view_layer.update()
+    graph = bpy.context.evaluated_depsgraph_get()
+    verts, faces = [], []
+    for t in on:
+        seen = t.evaluated_get(graph)
+        m = seen.to_mesh()
+        base = len(verts)
+        verts += [v.co.copy() for v in m.vertices]
+        faces += [[base + i for i in p.vertices] for p in m.polygons]
+        seen.to_mesh_clear()
+    tree = BVHTree.FromPolygons(verts, faces)
+    bm = bmesh.new()
+    if isinstance(outline, bpy.types.Mesh):
+        bm.from_mesh(outline)
+    else:
+        bm.faces.new([bm.verts.new((a, b, 0)) for a, b in outline])
+    low = [min(v.co[i] for v in bm.verts) for i in (0, 1)]
+    high = [max(v.co[i] for v in bm.verts) for i in (0, 1)]
+    for i in (0, 1):  # cut it into a fine net, so it can bend
+        for k in range(1, int((high[i] - low[i]) / fine) + 1):
+            no = Vector((1, 0, 0)) if i == 0 else Vector((0, 1, 0))
+            bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=no * (low[i] + fine * k), plane_no=no)
+    way = Vector(way).normalized()
+    lost = []
+    for v in bm.verts:
+        flat = Vector((v.co.x, v.co.y, 0)) if abs(way.z) > .9 else Vector((v.co.x, 0, v.co.y)) if abs(way.y) > .9 else Vector((0, v.co.x, v.co.y))
+        start = flat - way * 1.5
+        hit, n, _, _ = tree.ray_cast(start, way)
+        if hit is None:
+            lost.append(v)
+            continue
+        if n.dot(way) > 0:
+            n = -n
+        v.co = hit + n * out
+    bmesh.ops.delete(bm, geom=lost, context='VERTS')
+    bm.normal_update()
+    for f in bm.faces:
+        f.smooth = True
+        if f.normal.dot(way) > 0:
+            f.normal_flip()
+    mesh = bpy.data.meshes.new('sticker')
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.materials.append(bpy.data.materials[mat])
+    thing = bpy.data.objects.new('sticker', mesh)
+    group.objects.link(thing)
+    if left:
+        other_side([thing])
+    return thing
+
+
+def words(text, high, slant=0.0, wide=1.0):
+    """Letters as a flat mesh around (0, 0), to use as a sticker or to put somewhere."""
+    c = bpy.data.curves.new('words', 'FONT')
+    c.body, c.size, c.align_x, c.align_y, c.shear = text, high * 1.4, 'CENTER', 'CENTER', slant
+    thing = bpy.data.objects.new('words', c)
+    bpy.context.scene.collection.objects.link(thing)
+    bpy.context.view_layer.update()
+    mesh = bpy.data.meshes.new_from_object(thing.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    bpy.data.objects.remove(thing)
+    mesh.transform(Matrix.Diagonal((wide, 1, 1, 1)))
+    return mesh
 
 
 def loft(mat, slices, sides=40, steps=6, **more):

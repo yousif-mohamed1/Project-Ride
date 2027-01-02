@@ -2,81 +2,13 @@
 
 #include "native/road.hpp"
 #include "render/pictures.hpp"
+#include "render/surfaces.hpp"
 
-#include <random>
-
-static const float PI = 3.14159265f, GRID = 2;  // m between two slices
-static const float EDGE = 8, FAR_EDGE = 110;    // m from the middle of the road where the land starts and ends
+static const float GRID = 2;                  // m between two slices
+static const float EDGE = 8, FAR_EDGE = 110;  // m from the middle of the road where the land starts and ends
 static const float RINGS[] = {EDGE, 9.8f, 13, 19, 28, 40, 56, 80, FAR_EDGE};
 static const int RING_COUNT = int(std::size(RINGS));
 static const int BRIDGE_GAP = 420;  // slices, at least, from one bridge to the next
-
-// Both sides of every triangle, because a leaf has no inside.
-static void leaf(Shape& s, const Vec (&at)[3], Vec normal, float u, float v) {
-  const unsigned first = unsigned(s.points.size());
-  for (const Vec& p : at) s.points.push_back({p, normal, u, v});
-  s.corners.insert(s.corners.end(), {first, first + 1, first + 2, first, first + 2, first + 1});
-}
-
-struct Blob {
-  Vec at, size;
-};
-// A crown: dark balls with leaves all around them. u picks the green, v goes from the shade to the light.
-static Shape crown(const std::vector<Blob>& blobs, int count, float leafSize, unsigned seed) {
-  std::minstd_rand random(seed);
-  const auto any = [&] { return float(random() % 100000) / 100000; };
-  float low = 1e9f, high = -1e9f;
-  for (const Blob& b : blobs) {
-    low = std::min(low, b.at.y - b.size.y);
-    high = std::max(high, b.at.y + b.size.y);
-  }
-  Shape all;
-  for (const Blob& b : blobs) {
-    Shape core = ball(1, 9, 6).moved(moveTo(b.at) * stretch(b.size * 0.84f));
-    for (Vertex& p : core.points) {
-      p.u = 0.3f;
-      p.v = 0.06f + 0.22f * smooth(low, high, p.at.y);
-    }
-    all.add(core);
-  }
-  for (int i = 0; i < count; i++) {
-    const Blob& b = blobs[size_t(i) % blobs.size()];
-    const float around = 2 * PI * any(), up = 2 * any() - 1, flat = std::sqrt(1 - up * up), out = 0.8f + 0.28f * any();
-    const Vec way = {flat * std::cos(around), up, flat * std::sin(around)};
-    const Vec at = b.at + Vec{way.x * b.size.x, way.y * b.size.y, way.z * b.size.z} * out;
-    const Vec side = normalize({any() - 0.5f, any() - 0.5f, any() - 0.5f}),
-              other = normalize(cross(side, {any() - 0.5f, any() - 0.5f, any() - 0.5f}));
-    const float size = leafSize * (0.6f + 0.8f * any());
-    leaf(all, {at + side * size, at + other * (0.6f * size) - side * (0.5f * size), at - other * size},
-         normalize(way + Vec{0, 0.5f, 0}), 0.62f * any(),
-         std::min(0.97f, 0.16f + 0.5f * smooth(low, high, at.y) + 0.25f * std::max(0.0f, up) + 0.12f * any()));
-  }
-  return all;
-}
-
-// A fir: rings of branches that hang down, wide below and narrow on top.
-static Shape fir(int count, float leafSize, unsigned seed) {
-  std::minstd_rand random(seed);
-  const auto any = [&] { return float(random() % 100000) / 100000; };
-  Shape all = cylinder(0.05f, 1.45f, 10.2f, 9).moved(moveTo({0, 6.9f, 0}));
-  for (Vertex& p : all.points) {
-    p.u = 0.1f;
-    p.v = 0.08f;
-  }
-  for (int i = 0; i < count; i++) {
-    const float part = std::sqrt(any()), high = 12.6f - 11.1f * part, around = 2 * PI * any();
-    const float steps = high * 1.1f - std::floor(high * 1.1f);  // the rings
-    const float out = (0.15f + 2.5f * part) * (1.15f - 0.55f * steps) * (0.72f + 0.34f * any());
-    const Vec way = {std::cos(around), 0, std::sin(around)}, side = {-way.z, 0, way.x};
-    const Vec at = way * out + Vec{0, high, 0};
-    const float size = leafSize * (0.7f + 0.7f * any());
-    leaf(all,
-         {at + way * size + Vec{0, -0.5f * size, 0}, at - way * size + side * (0.55f * size),
-          at - way * size - side * (0.55f * size)},
-         normalize(way + Vec{0, 0.7f, 0}), 0.05f + 0.25f * any(), 0.2f + 0.45f * (1 - steps) + 0.2f * any());
-  }
-  return all;
-}
 
 // The greens: from left to right other leaves, from top to bottom more light.
 static Picture leafPicture() {
@@ -145,66 +77,36 @@ void Land::build(Graphics& g) {
     if (good) bridges.push_back(i);
   }
 
-  const auto look = [&](Color color, float roughness = 1) {
-    Look l;
-    l.color = color;
-    l.roughness = roughness;
-    return g.addLook(l);
-  };
   Look l;
   l.color = {0.088f, 0.142f, 0.040f};
   l.road = 3;
+  l.surface = surfacePicture(g, "meadow");
+  l.bump = 0.05f;
   grass = g.addLook(l);
   const Picture greens = leafPicture();
-  l = {};
-  l.picture = g.addPicture(greens.width, greens.height, greens.pixels.data(), true, false);
-  l.color = Color{} * 1.15f;
-  l.road = 4;
-  leaves = g.addLook(l);
-  l.road = 0;
-  l.color = {0.95f, 0.98f, 0.75f};
-  blades = g.addLook(l);
-  bark = look({0.055f, 0.045f, 0.036f});
-
-  // Trees: how many leaves and how big, near and far.
-  static const int COUNT[SIZES] = {2300, 480, 110};
-  static const float SIZE[SIZES] = {0.20f, 0.42f, 0.85f};
-  const std::vector<Blob> broad = {{{0, 5.4f, 0}, {2.5f, 2.2f, 2.5f}},
-                                   {{1.7f, 4.5f, 0.6f}, {1.7f, 1.5f, 1.7f}},
-                                   {{-1.6f, 4.7f, 0.9f}, {1.7f, 1.6f, 1.6f}},
-                                   {{0.3f, 4.3f, -1.8f}, {1.8f, 1.5f, 1.6f}},
-                                   {{0.5f, 7.4f, 0.3f}, {1.7f, 1.5f, 1.7f}},
-                                   {{-0.9f, 6.9f, -0.8f}, {1.6f, 1.4f, 1.6f}},
-                                   {{0.2f, 3.3f, 1.6f}, {1.5f, 1.1f, 1.3f}}},
-                          slim = {{{0, 3.6f, 0}, {1.3f, 1.8f, 1.3f}},
-                                  {{0.5f, 5.6f, 0.2f}, {1.5f, 1.9f, 1.4f}},
-                                  {{-0.5f, 7.6f, -0.1f}, {1.35f, 1.9f, 1.4f}},
-                                  {{0.2f, 9.6f, 0.2f}, {1.05f, 1.8f, 1.05f}},
-                                  {{-0.8f, 4.6f, -0.6f}, {1.1f, 1.3f, 1.1f}}},
-                          bush = {{{0, 0.7f, 0}, {1.2f, 1.0f, 1.0f}},
-                                  {{1.0f, 0.5f, 0.3f}, {0.9f, 0.75f, 0.8f}},
-                                  {{-0.9f, 0.55f, -0.2f}, {0.95f, 0.85f, 0.85f}}};
-  for (int s = 0; s < SIZES; s++) {
-    crowns[0][s] = g.addShape(crown(broad, COUNT[s], SIZE[s], 11));
-    crowns[1][s] = g.addShape(crown(slim, COUNT[s] * 3 / 4, SIZE[s], 12));
-    crowns[2][s] = g.addShape(fir(COUNT[s] * 3 / 4, SIZE[s] * 1.5f, 13));
-    crowns[3][s] = g.addShape(crown(bush, COUNT[s] / 4, SIZE[s] * 0.75f, 14));
+  const Model model = loadModel("trees");
+  const int picture = g.addPicture(greens.width, greens.height, greens.pixels.data(), true, false);
+  std::vector<int> looks;
+  for (Model::Material m : model.materials) {
+    if (m.name == "leaves") m.color = Color{} * 1.15f;
+    if (m.name == "stalks") m.color = {0.95f, 0.98f, 0.75f};
+    looks.push_back(addMaterial(g, m));
+    Look& green = g.looks.back();
+    if (m.name == "leaves" || m.name == "stalks") green.picture = picture;
+    if (m.surface.empty()) green.road = 4;
   }
-  trunks[0] = g.addShape(cylinder(0.14f, 0.24f, 4, 9).moved(moveTo({0, 1.6f, 0})));
-  trunks[1] = g.addShape(cylinder(0.08f, 0.16f, 4, 9).moved(moveTo({0, 1.5f, 0})));
-  trunks[2] = g.addShape(cylinder(0.14f, 0.2f, 3, 9).moved(moveTo({0, 0.8f, 0})));
-
-  Shape blade;
-  std::minstd_rand random(21);
-  const auto any = [&] { return float(random() % 100000) / 100000; };
-  for (int i = 0; i < 90; i++) {
-    const Vec foot = {1.7f * (any() - 0.5f), -0.05f, 2.2f * (any() - 0.5f)};
-    const float way = 2 * PI * any(), high = 0.16f + 0.32f * any() * any(), wide = 0.012f + 0.016f * any();
-    const Vec side = Vec{std::cos(way), 0, std::sin(way)} * wide;
-    leaf(blade, {foot - side, foot + side, foot + Vec{0.25f * (any() - 0.5f), high, 0.25f * (any() - 0.5f)}},
-         normalize({0.3f * (any() - 0.5f), 1, 0.3f * (any() - 0.5f)}), 0.25f + 0.72f * any(), 0.45f + 0.45f * any());
+  // The names of the collections in Blender, in the order of Plant.
+  static const char* const NAMES[] = {"oak", "beech", "birch", "pine", "spruce", "young spruce", "hazel", "bush"};
+  static const char* const FAR[] = {" near", " mid", " far"};
+  static const char* const GRASS[] = {"grass", "tall grass", "poppies", "daisies", "cornflowers"};
+  for (const auto& p : model.pieces) {
+    const Piece piece = {g.addShape(p.shape), looks[size_t(p.material)]};
+    for (int kind = 0; kind < PLANTS; kind++)
+      for (int size = 0; size < SIZES; size++)
+        if (p.thing == std::string(NAMES[kind]) + FAR[size]) trees[kind][size].push_back(piece);
+    for (int kind = 0; kind < TUFTS; kind++)
+      if (p.thing == GRASS[kind]) tufts[kind].push_back(piece);
   }
-  tuft = g.addShape(blade);
 }
 
 // The same lap again and again, also before the start.
@@ -254,7 +156,12 @@ float Land::below(long number) const {
 void Land::hills(Graphics& g, const std::vector<RoadSlice>& road, float floor) {
   const int count = int(road.size()), wide = RING_COUNT + 1;
   std::vector<Vec> at(size_t(count * wide));
-  std::vector<float> far(size_t(count * wide));
+  std::vector<float> far(size_t(count * wide)), farms(road.size());
+  for (int i = 0; i < count; i++) {  // a normal longer than 1 says: here are fields
+    const float spot = onLap(road[size_t(i)].number);
+    farms[size_t(i)] = 1 - std::max({place::city(spot), place::lake(spot), place::forest(spot), place::mountain(spot),
+                                     place::tunnel(spot)});
+  }
   for (int side = 0; side < 2; side++) {
     for (int i = 0; i < count; i++) {
       const RoadSlice& s = road[size_t(i)];
@@ -277,7 +184,7 @@ void Land::hills(Graphics& g, const std::vector<RoadSlice>& road, float floor) {
       if (n.y < 0) n = n * -1;
       const size_t here = size_t(i * wide + k);
       n = length(n) > 1e-4f ? normalize(n) : Vec{0, 1, 0};
-      points.push_back({at[here], n, far[here], float(road[size_t(i)].number % 4096) * GRID});
+      points.push_back({at[here], n * (1 + farms[size_t(i)]), far[here], float(road[size_t(i)].number % 4096) * GRID});
     };
     points.clear();
     for (int k = 0; k + 1 < wide; k++) {
@@ -296,57 +203,91 @@ void Land::hills(Graphics& g, const std::vector<RoadSlice>& road, float floor) {
 }
 
 void Land::plants(Graphics& g, const std::vector<RoadSlice>& road, int here) {
-  std::vector<Copy> trees[KINDS][SIZES], stems[KINDS], tufts;
+  std::vector<Copy> copies[PLANTS][SIZES], low[TUFTS];
   for (int i = 0; i < int(road.size()); i++) {
     const RoadSlice& s = road[size_t(i)];
     const int away = std::abs(i - here);
-    const auto spot = [&](int side, float x, float turn, float size) {
+    const auto spot = [&](int side, float x, float turn, Vec size) {
       const float way = place::beside(side, x);
-      Move m = turnY(turn) * stretch({size, size, size});
+      Move m = turnY(turn) * stretch(size);
       m.at = {s.x + way * s.cos, s.y + height(s.number, side, x), s.z + way * s.sin};
       return m;
     };
+    const float at = onLap(s.number);
     for (int side = 0; side < 2; side++) {
       const float most = room(s.number, side);
-      if (away < 42 && place::lake(onLap(s.number)) <= 0 && !inTunnel(double(s.number) * GRID))
-        for (int k = 0; k < 3; k++) {
+      if (away < 48 && place::lake(at) <= 0 && !inTunnel(double(s.number) * GRID))
+        for (int k = 0; k < (away < 24 ? 4 : 3); k++) {
           const float x = 8.9f + 1.5f * float(k) + 0.8f * chance(s.number, side, 40 + k);
           if (x > most) continue;
-          const float size = 0.75f + 0.6f * chance(s.number, side, 50 + k);
-          tufts.emplace_back(spot(side, x, 6 * chance(s.number, side, 60 + k), size));
+          const float size = 0.75f + 0.6f * chance(s.number, side, 50 + k), other = chance(s.number, side, 55 + k);
+          // Flowers stand together, and not everywhere.
+          const float bloom = wave(float(s.number) * GRID / 37, 70 + side) * (1 - place::mountain(at));
+          const int kind = bloom > 0.55f && other < 0.6f ? 2 + int(s.number / 90 % 3 + 3) % 3 : other < 0.72f ? 0 : 1;
+          low[kind].emplace_back(spot(side, x, 6 * chance(s.number, side, 60 + k), {size, size, size}));
         }
-      const float spotAt = onLap(s.number);
-      if (s.number % 2 || nearBridge(s.number, 7) || place::lake(spotAt) > 0 || place::tunnel(spotAt) > 0.3f) continue;
-      const float wild = std::max(0.8f * place::forest(spotAt), 0.55f * place::mountain(spotAt)),
-                  tame = std::max(place::city(spotAt), 0.9f * place::fields(spotAt));
+      if (s.number % 2 || nearBridge(s.number, 7) || place::lake(at) > 0 || place::tunnel(at) > 0.3f) continue;
+      const float wild = std::max(0.8f * place::forest(at), 0.55f * place::mountain(at)),
+                  tame = std::max(place::city(at), 0.9f * place::fields(at));
       // Woods and open hills take turns.
       const float woods =
           mix(std::max(smooth(0.34f, 0.56f, wave(float(s.number) * GRID / 210, 50 + side)), wild), 0.08f, tame);
-      for (int k = 0; k < 5; k++) {
-        const float luck = chance(s.number, side, k), depth = chance(s.number, side, 10 + k),
-                    other = chance(s.number, side, 20 + k);
-        const bool low = k > 2;  // bushes stand in front of the trees
-        if (luck > (low ? 0.10f + 0.5f * woods : 0.012f + 0.62f * woods)) continue;
-        const float x = low ? 11.5f + 5 * depth : 14.5f + 30 * depth * depth;
-        if (x > most - 3) continue;
-        const int kind = low ? 3 : other < 0.5f - 0.3f * wild ? 0 : other < 0.74f - 0.44f * wild ? 1 : 2;
-        const float size = low ? 0.7f + 0.8f * other : 0.85f + 0.5f * chance(s.number, side, 30 + k);
-        const Move m = spot(side, x, 6.28f * other, size);
-        const float shade = 0.72f + 0.5f * chance(s.number, side, 35 + k);
-        trees[kind][away < 32    ? 0
-                    : away < 110 ? 1
+      const auto plant = [&](Plant kind, float x, int which, float from, float more) {
+        const float size = from + more * chance(s.number, side, 30 + which),
+                    shade = 0.74f + 0.46f * chance(s.number, side, 35 + which),
+                    warm = chance(s.number, side, 45 + which);
+        const Move m = spot(side, x, 6.28f * chance(s.number, side, 20 + which),
+                            {size, size * (0.9f + 0.25f * chance(s.number, side, 65 + which)), size});
+        const float far = std::hypot(float(away) * GRID, x);
+        copies[kind][far < 48    ? 0
+                     : far < 170 ? 1
                                  : 2]
-            .emplace_back(m, Color{shade * (0.92f + 0.2f * depth), shade, shade * 0.95f});
-        if (!low && away < 110) stems[kind].emplace_back(m);
+            .emplace_back(m, Color{shade * (0.88f + 0.3f * warm), shade, shade * (1.02f - 0.2f * warm)});
+      };
+      for (int k = 0; k < 6; k++) {
+        const float luck = chance(s.number, side, k), depth = chance(s.number, side, 10 + k),
+                    other = chance(s.number, side, 80 + k);
+        const bool bushes = k > 3;  // they stand in front of the trees
+        if (luck > (bushes ? 0.10f + 0.5f * woods : 0.012f + 0.62f * woods)) continue;
+        const float x = bushes ? 11.5f + 5 * depth : 15.5f + 32 * depth * depth;
+        if (x > most - 3) continue;
+        // Spruces and pines in the forest, leaves everywhere else. The same kinds stand together.
+        const float needles = 0.16f + 0.66f * wild, group = wave(float(s.number) * GRID / 70, 75 + side);
+        const Plant kind = bushes            ? other < 0.35f ? HAZEL : BUSH
+                           : other < needles ? group > 0.62f              ? PINE
+                                               : (other * 97) < 20 * wild ? YOUNG_SPRUCE
+                                                                          : SPRUCE
+                           : group < 0.42f   ? OAK
+                           : group < 0.68f   ? BEECH
+                                             : BIRCH;
+        plant(kind, x, k, bushes ? 0.75f : 0.85f, bushes ? 0.6f : 0.45f);
       }
+      // Further out: the edge of a wood, and hedges with single oaks between the fields.
+      if (most < 90 || place::city(at) > 0.1f) continue;
+      const float edge = 62 + 26 * wave(float(s.number) * GRID / 160, 85 + side);
+      const bool wood = wave(float(s.number) * GRID / 260, 87 + side) > 0.42f;
+      for (int k = 0; k < 2; k++)
+        if (chance(s.number, side, 90 + k) < (wood ? 0.85f : 0.06f)) {
+          const float other = chance(s.number, side, 92 + k);
+          plant(other < 0.3f + 0.4f * wild ? SPRUCE
+                : other < 0.8f             ? OAK
+                                           : BEECH,
+                edge + (wood ? 16 : 0) * chance(s.number, side, 94 + k), 6 + k, 0.9f, 0.5f);
+        }
     }
   }
-  for (int kind = 0; kind < KINDS; kind++) {
-    for (int size = 0; size < SIZES; size++)
-      g.draw(Layer::World, Blend::Solid, crowns[kind][size], leaves, trees[kind][size]);
-    if (kind < 3) g.draw(Layer::World, Blend::Solid, trunks[kind], bark, stems[kind]);
-  }
-  g.draw(Layer::World, Blend::Solid, tuft, blades, tufts);
+  // Rays take much longer to find their way through many leaves. Their shadow is the same with fewer and bigger ones.
+  for (int kind = 0; kind < PLANTS; kind++)
+    for (int size = 0; size < SIZES; size++) {
+      const bool rough = size < SIZES - 1;
+      for (const Piece& p : trees[kind][size])
+        g.draw(rough ? Layer::Painted : Layer::World, Blend::Solid, p.shape, p.look, copies[kind][size]);
+      if (rough && g.rays)
+        for (const Piece& p : trees[kind][size + 1])
+          g.draw(Layer::Unseen, Blend::Solid, p.shape, p.look, copies[kind][size]);
+    }
+  for (int kind = 0; kind < TUFTS; kind++)
+    for (const Piece& p : tufts[kind]) g.draw(Layer::Painted, Blend::Solid, p.shape, p.look, low[kind]);
 }
 
 void Land::draw(Graphics& g, const std::vector<RoadSlice>& road, int here, float floor) {

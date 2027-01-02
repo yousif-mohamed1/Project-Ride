@@ -38,7 +38,7 @@ void Game::garagePicture(float dt, std::vector<unsigned char>* save) {
   still.rpm = 0;
   still.gear = 0;
   bike.update(still, dt);
-  garage.draw(graphics);
+  garage.draw(graphics, bike);
   bike.draw(graphics, false, false, true);
   shadows(false);
   Scenery s;
@@ -108,6 +108,8 @@ void Game::picture(double blend, float dt, std::vector<unsigned char>* save) {
   if (options.wet && !tunnel) drops.drawRain(g, views.camera.place.at, vx, vz, dt);
   drops.drawSparks(g, vx, vz, dt);
 
+  const bool evening = options.night == EVENING;  // the last hour of sun: low, golden light
+  const bool sunny = day && !dusk && options.night != GLOOMY && !options.wet;
   Scenery s;
   s.camera = views.camera;
   s.fog = light(0x1a2030);  // city glow at the horizon
@@ -125,7 +127,17 @@ void Game::picture(double blend, float dt, std::vector<unsigned char>* save) {
     s.sky = {1.62f, 1.80f, 2.02f};
     s.ground = {0.40f, 0.45f, 0.42f};
     s.day = 1;
-    s.mood = options.night == GLOOMY ? 1.0f : dusk ? 2.0f : 0.0f;
+    s.mood = options.night == GLOOMY ? 1.0f : dusk ? 2.0f : evening ? 3.0f : 0.0f;
+    if (sunny) {
+      s.sky = {1.20f, 1.42f, 1.72f};
+      s.ground = {0.42f, 0.44f, 0.36f};
+    }
+  }
+  if (evening) {
+    s.fog = {1.06f, 0.80f, 0.56f};
+    s.fogDensity = options.wet ? 0.0042f : 0.0033f;
+    s.sky = {1.72f, 1.56f, 1.50f};
+    s.ground = {0.74f, 0.58f, 0.42f};
   }
   if (dusk) {  // the sun is gone, and mist comes out of the fields
     s.fog = {0.13f, 0.215f, 0.31f};
@@ -153,6 +165,18 @@ void Game::picture(double blend, float dt, std::vector<unsigned char>* save) {
   s.softNight = day ? greyDay.soft : night.soft;
   // With rays every lamp is a real light. Without them only the three nearest, and the headlight.
   highway.lamps(s, g.rays ? 14 : 3, day);
+  if (sunny && dark < 1) {  // it stays where it is in the sky while the road turns
+    Lamp sun;
+    const Vec way = evening ? Vec{-0.48f, 0.20f, -0.854f} : Vec{0.50f, 0.58f, -0.64f};  // as in sunWay(), shaders.hlsl
+    const float c = std::cos(s.compass), n = std::sin(s.compass), away = 4000;
+    sun.at = s.camera.place.at + normalize({c * way.x + n * way.z, way.y, c * way.z - n * way.x}) * away;
+    sun.range = 1e6f;
+    sun.decay = 0;
+    sun.color =
+        (evening ? Color{6.2f, 3.55f, 1.75f} : Color{4.6f, 3.9f, 3.0f}) * ((g.rays ? 1.0f : 0.55f) * (1 - dark));
+    sun.size = 0.011f * away;
+    s.add(sun);
+  }
   Lamp headlight;
   headlight.at = bike.root({0, 1, -0.9f});
   headlight.along = normalize(bike.root.turn({0, -1, -29.1f}));

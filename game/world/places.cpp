@@ -2,6 +2,7 @@
 
 #include "native/road.hpp"
 #include "render/pictures.hpp"
+#include "render/surfaces.hpp"
 
 static const float PI = 3.14159265f, GRID = 2;  // m between two slices
 
@@ -66,7 +67,7 @@ void Places::build(Graphics& g, int grass) {
     else if (m.name == "phone")
       looks.push_back(sign(phonePicture()));
     else
-      looks.push_back(g.addLook(lookOf(m)));
+      looks.push_back(addMaterial(g, m));
     if (m.name == "night window") litWindow = looks.back();
   }
   for (const auto& p : model.pieces)

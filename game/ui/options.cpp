@@ -16,7 +16,7 @@ static const struct {
              {"assist", &Options::assist, 0, 2},
              {"sensitivity", &Options::sensitivity, 10, 150},
              {"wet", &Options::wet, 0, 1},
-             {"night", &Options::night, 0, 3},
+             {"night", &Options::night, 0, 4},
              {"hud", &Options::hud, 0, 1},
              {"traffic", &Options::traffic, 0, 2},
              {"crashes", &Options::crashes, 0, 2},

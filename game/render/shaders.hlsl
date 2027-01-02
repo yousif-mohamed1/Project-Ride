@@ -1,7 +1,7 @@
 // What the graphics card works out for every point and every pixel. Formulas for light on
 // surfaces, tone mapping and glare: "Real-Time Rendering", chapters 7, 8 and 10. Rays: chapter 26.
 
-struct Look { float3 color; float roughness; float3 glow; float metalness; float opacity; int picture; int roughPicture; int plain; float mirror; float fog; float coat; float inColor; int road; int flat; int2 spare; };
+struct Look { float3 color; float roughness; float3 glow; float metalness; float opacity; int picture; int roughPicture; int plain; float mirror; float fog; float coat; float inColor; int road; int flat; int surface; float bump; };
 struct Copy { float4 x, y, z; float3 color; float drift; };        // rows of the move, then colour
 struct Lamp { float3 at; float range; float3 color; float decay; float3 along; float wide; float size, close, spare; float narrow; };
 
@@ -55,6 +55,7 @@ struct Point {
   float2 uv : UV;
   float3 color : COLOR;
   nointerpolation float drift : DRIFT;
+  float shade : SHADE;                                                 // 1 = open, 0 = deep in a fold. Models bring it as the length of their normals
 };
 
 [RootSignature(ROOT)]
@@ -62,12 +63,17 @@ Point shapeVertex(float3 at : AT, float3 normal : NORMAL, float2 uv : UV, uint n
   const Copy copy = copies[firstCopy + number];
   Point p;
   p.at = float3(dot(copy.x, float4(at, 1)), dot(copy.y, float4(at, 1)), dot(copy.z, float4(at, 1)));
+  if (looks[look].road == 4 && at.y > 0) {                             // leaves and stalks move in the wind, the top most of all
+    const float gust = sin(seconds * 1.7 + copy.color.r * 40) + 0.5 * sin(seconds * 4.1 + copy.color.g * 70 + at.x * 1.5);
+    p.at.xz += float2(0.7, 0.4) * gust * min(0.0016 * at.y * at.y, 0.05 * at.y);
+  }
   // Normals turn with the sides they stand on, also on a stretched shape.
   p.normal = float3(dot(cross(copy.y.xyz, copy.z.xyz), normal), dot(cross(copy.z.xyz, copy.x.xyz), normal), dot(cross(copy.x.xyz, copy.y.xyz), normal));
   p.screen = mul(toScreen, mul(toView, float4(p.at, 1)));
   p.uv = uv;
   p.color = copy.color * (looks[look].inColor > 0 ? normal : 1);         // lines and sparks: the normal is their colour
   p.drift = copy.drift;
+  p.shade = looks[look].inColor > 0 ? 1 : length(normal);
   return p;
 }
 
@@ -141,6 +147,9 @@ float heap(float2 at, int count) {                                     // lumps 
   return sum;
 }
 
+// Where the sun is on a plain day and in the evening. The same as in scene.cpp.
+float3 sunWay() { return mood > 2.5 ? float3(-0.48, 0.20, -0.854) : float3(0.50, 0.58, -0.64); }
+
 // A heavy grey sky. The light comes through where the clouds are thin, and most of all low over the horizon.
 // fine: false = for a dull mirror image, where nobody sees small clouds.
 float3 greySky(float3 way, bool fine) {
@@ -153,6 +162,21 @@ float3 greySky(float3 way, bool fine) {
   const float belly = smoothstep(0.36, 0.68, thick), wide = heap(at * 0.45 + 20, fine ? 2 : 1);
   float3 color = lerp(float3(0.70, 0.745, 0.81), float3(0.17, 0.205, 0.255), saturate(belly * (0.5 + 0.8 * wide)));
   color *= 1 - 0.12 * rain;
+  if (mood < 0.5 && rain < 0.5) {                                       // a plain day: blue between the clouds, and the sun
+    const float gap = smoothstep(0.50, 0.30, thick + 0.25 * (wide - 0.5));
+    color = lerp(color * 1.16, lerp(float3(0.42, 0.60, 0.86), float3(0.13, 0.30, 0.66), saturate(up * 1.4)), gap * 0.9);
+    const float toSun = saturate(dot(float3(c * way.x - s * way.z, way.y, s * way.x + c * way.z), sunWay()));
+    color += float3(1, 0.86, 0.66) * (0.35 * pow(toSun, 12) + (fine ? 3.5 * pow(toSun, 900) * (0.25 + gap) : 0));
+    return lerp(fogColor * (1 + 0.35 * pow(toSun, 6) * float3(1, 0.9, 0.7)), color, smoothstep(0.0, 0.16, up));
+  }
+  if (mood > 2.5) {                                                     // evening: a golden horizon, and thin clouds lit from below
+    const float toSun = saturate(dot(float3(c * way.x - s * way.z, way.y, s * way.x + c * way.z), sunWay()));
+    const float3 clear = lerp(float3(1.02, 0.80, 0.60), float3(0.36, 0.48, 0.68), smoothstep(0.02, 0.62, up));
+    const float3 lit = lerp(float3(0.62, 0.50, 0.47), float3(1.25, 0.86, 0.55), pow(toSun, 2));
+    color = lerp(clear, lit, smoothstep(0.44, 0.72, thick) * (0.55 + 0.45 * rain));
+    color += float3(1, 0.66, 0.34) * (1 - 0.9 * rain) * (0.30 * pow(toSun, 5) + 0.9 * pow(toSun, 60) + (fine ? 9 * pow(toSun, 1800) : 0));
+    return lerp(fogColor * (1 + 0.55 * pow(toSun, 4) * float3(1, 0.82, 0.55)), color, smoothstep(0.0, 0.14, up));
+  }
   if (mood < 1.5) return lerp(fogColor, color, smoothstep(0.0, 0.2, up));
   color = lerp(fogColor * 1.25, color * float3(0.50, 0.72, 0.98) + 0.03, smoothstep(0.0, 0.24, up));
   // Two rows of mountains in the mist, the far one paler.
@@ -281,13 +305,14 @@ float3 seenAlong(float3 from, float3 way, uint what, float wide) {
   const Look m = looks[thing.look];
   const float far = ray.CommittedRayT();
   float3 base = m.color * copy.color * (m.roughPicture < 0 ? 1 : 0.45);     // the wet road, seen in a mirror
+  if (m.surface >= 0) base *= 2 * pictures[NonUniformResourceIndex(m.surface)].SampleLevel(repeated, m.road == 3 ? uv * 0.42 : uv, 2 + log2(max(1, far * wide))).rgb;
   // A far thing needs a smaller picture ("ray cones", 26.6).
   if (m.picture >= 0) base *= pictures[NonUniformResourceIndex(m.picture)].SampleLevel(repeated, uv, log2(max(1, far * wide))).rgb;
   float3 color = base;
   if (!m.plain) {
     const float3 at = from + way * far;
     const float3 diffuse = base * (1 - m.metalness), f0 = lerp(0.04, base, m.metalness);
-    color = (m.roughPicture < 0 ? m.glow : 0) + diffuse / PI * lerp(groundLight, skyLight, 0.5 * n.y + 0.5);
+    color = (m.roughPicture < 0 ? m.glow : 0) + diffuse / PI * min(1, length(side)) * lerp(groundLight, skyLight, 0.5 * n.y + 0.5);
     for (int i = 0; i < lampCount; i++) {
       float3 to;
       float3 light = arriving(lamps[i], at, to);
@@ -323,14 +348,54 @@ float2 rings(float2 at) {
 // A fixed pattern without lumps, so neighbours never pick the same rays (Jimenez).
 float pattern(float2 pixel) { return frac(52.9829189 * frac(dot(floor(pixel), float2(0.06711056, 0.00583715)))); }
 
+// Fields of farmers, further from the road. how: how much of the land here is farmed.
+static const float FIELD = 0.42;                                      // times the picture of the grass fits in 1 m
+float3 farmed(float3 grass, float2 at, float how) {
+  const float far = abs(at.x + 10) - 10;                              // from the nearer edge of the road
+  if (how <= 0.02 || far < 24) return grass;
+  const float side = at.x > 0 ? 0 : 31;
+  const float2 bent = at + 5 * float2(cloudy(at.yx * 0.021), cloudy(at * 0.019)), size = float2(46, 130);
+  const float2 cell = floor(bent / size + side), in_ = frac(bent / size + side) * size;
+  const float r = frac(sin(dot(cell, float2(127.1, 311.7))) * 43758.5453), other = frac(r * 17.3);
+  const float border = min(min(in_.x, size.x - in_.x), min(in_.y, size.y - in_.y));
+  float3 crop = float3(0.10, 0.19, 0.035);                             // young corn
+  float row = 0.75;
+  if (r < 0.24) crop = float3(0.50, 0.42, 0.025);                      // rape in bloom
+  else if (r < 0.50) crop = float3(0.34, 0.25, 0.085);                 // wheat
+  else if (r < 0.66) { crop = float3(0.115, 0.078, 0.048); row = 0.8; } // ploughed
+  else if (r < 0.80) return grass * (0.8 + 0.5 * other);
+  const float lie = other > 0.5 ? bent.x : bent.y, width = max(fwidth(lie), 0.001);
+  const float deep = r < 0.5 ? 0.14 : 0.5, rows = lerp(1, 1.16 - deep * 1 + deep * saturate(0.5 + sin(lie * 2 * PI / row)), saturate(1 - 1.6 * width / row));
+  const float track = smoothstep(0.55, 0.3, abs(abs(frac(lie / 18) * 18 - 9) - 0.9));       // where the tractor drives
+  crop *= rows * (0.78 + 0.44 * heap(at * 0.13, 3)) * (1 - 0.35 * track);
+  return lerp(grass, crop * (mood > 1.5 ? 0.8 : 1), saturate(how) * smoothstep(0.8, 1.8, border) * smoothstep(24, 27, far));
+}
+
+// Tilts the surface where its picture says that it goes up or down. It needs no directions from the model: how the
+// place and the height change from this pixel to its neighbours is enough (Mikkelsen, "Bump mapping unparametrized
+// surfaces on the GPU").
+float3 raised(Look m, float3 n, Point p) {
+  Texture2D heights = pictures[NonUniformResourceIndex(m.surface)];
+  const float2 at = m.road == 3 ? p.uv * FIELD : p.uv;
+  const float here = heights.Sample(repeated, at).a;
+  const float2 up = float2(heights.Sample(repeated, at + ddx(at)).a, heights.Sample(repeated, at + ddy(at)).a) - here;
+  const float3 x = ddx(p.at), y = ddy(p.at), a = cross(y, n), b = cross(n, x);
+  const float all = dot(x, a);
+  return normalize(abs(all) * n - sign(all) * m.bump * (up.x * a + up.y * b) + n * 1e-12);
+}
+
 [RootSignature(ROOT)]
 float4 shapePixel(Point p) : SV_Target {
   const Look m = looks[look];
   float3 base = m.color * p.color;
   if (m.picture >= 0) base *= pictures[NonUniformResourceIndex(m.picture)].Sample(repeated, p.uv).rgb;
-  if (m.road == 3) {                                                  // grass: patches of other plants, and blades close by
+  if (m.road == 3) p.uv *= FIELD;
+  if (m.surface >= 0) base *= 2 * pictures[NonUniformResourceIndex(m.surface)].Sample(repeated, p.uv).rgb;
+  if (m.road == 3) {
+    p.uv /= FIELD;                                                  // grass: patches of other plants, and blades close by
     const float patch = heap(p.uv * 0.06, 3), blades = heap(float2(3.7 * p.uv.x + 1.6 * p.uv.y, 2.9 * p.uv.y - 1.9 * p.uv.x), 3), near = saturate(1 - length(eye - p.at) / 45);
     base *= lerp(float3(0.7, 0.9, 0.85), float3(1.5, 1.2, 0.8), patch) * lerp(1, 0.35 + 1.3 * blades, near);
+    base = farmed(base, p.uv, p.shade - 1);
     // Too steep for grass: bare rock in layers.
     const float steep = smoothstep(0.86, 0.66, normalize(p.normal).y);
     const float layers = cloudy(p.uv * float2(1.1, 0.16) + 3), cracks = cloudy(p.uv * float2(2.3, 1.9));
@@ -339,7 +404,8 @@ float4 shapePixel(Point p) : SV_Target {
   float3 color = base;
   if (!m.plain) {
     const float3 side = normalize(p.normal), v = normalize(eye - p.at);
-    float3 n = side;
+    float3 n = m.surface >= 0 && m.bump > 0 ? raised(m, side, p) : side;
+    const float shade = min(1, p.shade);
     float roughness = m.roughness;
     const float2 road = float2(p.uv.x / 8, p.uv.y / 48);              // the puddles: 16 m wide, 96 m long
     float water = 0;
@@ -389,14 +455,14 @@ float4 shapePixel(Point p) : SV_Target {
       n = normalize(n + float3(tilt.x, 0, tilt.y));
     }
     color = m.roughPicture >= 0 ? 0 : m.glow;
-    color += (m.road == 4 || (m.road == 3 && length(eye - p.at) > 25) ? 0.8 : openSky(from, side, turn, day == 0 || length(eye - p.at) < 25 ? 4 : 2)) * diffuse / PI * lerp(groundLight, skyLight, 0.5 * n.y + 0.5);
+    color += (m.road == 4 || (m.road == 3 && length(eye - p.at) > 25) ? 0.8 : openSky(from, side, turn, day == 0 || length(eye - p.at) < 25 ? 4 : 2)) * shade * diffuse / PI * lerp(groundLight, skyLight, 0.5 * n.y + 0.5);
     for (int i = 0; i < lampCount; i++) {
       float3 to;
       float3 light = arriving(lamps[i], p.at, to);
       if (light.r == 0 || dot(n, to) <= 0) continue;
       light *= shine(n, v, to, diffuse, f0, roughness);
       // Nobody sees the shadow of a lamp that adds almost nothing.
-      if (max(light.r, light.g) > max(0.002, 0.06 * max(color.r, color.g))) light *= open(lamps[i], from, turn, true);
+      if (max(light.r, light.g) > max(0.002, 0.06 * max(color.r, color.g))) light *= open(lamps[i], from, turn, m.road != 4);
       color += light;
     }
     // Mirror images. The lamps themselves are already in the light above.
@@ -420,15 +486,15 @@ float4 shapePixel(Point p) : SV_Target {
         sum += min(seenAlong(from, way, roughness < 0.1 ? SEEN | SHINING : SEEN, wide), count > 1 ? 1.5 : 8);         // one very bright ray would be a white speck
       }
       color += sum / count * mirrorPart(f0, roughness, nv);
-    } else color += lerp(groundLight, skyLight, 0.5 * n.y + 0.5) / PI * mirrorPart(f0, roughness, nv) * 0.3;
+    } else color += shade * lerp(groundLight, skyLight, 0.5 * n.y + 0.5) / PI * mirrorPart(f0, roughness, nv) * 0.3;
     if (m.coat > 0) {
       // Clear lacquer over the paint: a thin, smooth mirror on top.
       const float part = m.coat * (0.04 + 0.96 * pow(1 - nv, 5));
-      color = color * (1 - part) + part * min(seenAlong(from, reflect(-v, n), SEEN | SHINING, wide), 14);
+      color = color * (1 - part) + part * min(seenAlong(from, reflect(-v, side), SEEN | SHINING, wide), 14);
     }
 #else
     color = m.glow * (m.roughPicture >= 0 ? water : 1);
-    color += diffuse / PI * lerp(groundLight, skyLight, 0.5 * n.y + 0.5);
+    color += shade * diffuse / PI * lerp(groundLight, skyLight, 0.5 * n.y + 0.5);
     for (int i = 0; i < lampCount; i++) {
       float3 to;
       const float3 light = arriving(lamps[i], p.at, to);
@@ -442,7 +508,7 @@ float4 shapePixel(Point p) : SV_Target {
     const float sky = saturate(0.5 * up / max(sqrt(up * up + wide * wide * (1 - up * up)), 1e-4) + 0.5);
     float3 above = lerp(groundLight, skyLight, sky) / PI;
     if (m.roughPicture >= 0 && day > 0) above = lerp(above, skyAt(normalize(float3(back.x, abs(back.y), back.z)), false), saturate(1.3 - 2.2 * roughness));
-    color += above * mirrors;
+    color += shade * above * mirrors;
     if (m.mirror > 0) {
       const float3 mirrored = pictures[nightPicture].SampleLevel(smooth, nightPlace(back), roughness * 6).rgb;
       color += m.mirror * (mirrored * mirrors + diffuse * pictures[softNightPicture].SampleLevel(smooth, nightPlace(n), 0).rgb);
@@ -611,8 +677,10 @@ float4 finishPixel(Screen s) : SV_Target {
   color = film(color * (1 - (0.45 + 0.4 * lens) * dot(off, off)));                    // a lens is a little darker in the corners
   if (day > 0) {                                                       // a cold, dull day
     const float grey = dot(color, float3(0.2126, 0.7152, 0.0722));
-    color = lerp(grey, color, mood == 1 ? 0.5 : 0.86) * float3(0.955, 0.995, 1.05);
+    color = mood == 0 && rain == 0 ? lerp(grey, color, 1.06) * float3(1.01, 1, 0.985) : lerp(grey, color, mood == 1 ? 0.5 : 0.86) * float3(0.955, 0.995, 1.05);
+    if (mood == 0 && rain == 0) color = 1.04 * pow(max(color, 0), 1.12);
     if (mood == 1) color = 0.62 * pow(max(color, 0), 1.22) * float3(0.96, 1.0, 1.07);   // like a film that was exposed too short
+    if (mood == 3) color = 1.05 * pow(max(lerp(dot(color, float3(0.2126, 0.7152, 0.0722)), color, 1.16), 0), 1.04) * float3(1.09, 1.02, 0.92);   // warm
     if (mood == 2) color = pow(max(color, 0), 1.08) * float3(0.86, 0.98, 1.10);
   }
   color = lerp(12.92 * color, 1.055 * pow(max(color, 1e-6), 1 / 2.4) - 0.055, step(0.0031308, color));

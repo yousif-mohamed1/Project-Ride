@@ -17,14 +17,17 @@ class Land {
   int grass = 0;
 
  private:
-  static const int KINDS = 4, SIZES = 3;  // the last kind is a bush. SIZES: near, further, far
+  enum Plant { OAK, BEECH, BIRCH, PINE, SPRUCE, YOUNG_SPRUCE, HAZEL, BUSH, PLANTS };
+  static const int SIZES = 3, TUFTS = 5;  // near, further, far. Tufts: two kinds of grass, and three with flowers
+  struct Piece {
+    int shape, look;
+  };
   void hills(Graphics& g, const std::vector<RoadSlice>& road, float floor);
   void plants(Graphics& g, const std::vector<RoadSlice>& road, int here);
 
   std::vector<float> rooms[2];  // m from the middle of the road that belong to this piece of it, left and right
   std::vector<int> bridges;     // places in the lap, in slices
   std::vector<float> depth;     // m from the road down to the bottom of the lake
-  int leaves = 0, bark = 0, blades = 0;
-  int crowns[KINDS][SIZES] = {}, trunks[KINDS] = {}, tuft = 0;
+  std::vector<Piece> trees[PLANTS][SIZES], tufts[TUFTS];  // from models/trees.blend
   std::vector<Vertex> points;
 };

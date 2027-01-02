@@ -1,7 +1,7 @@
 #include "world/cars.hpp"
 
 #include "native/road.hpp"
-#include "render/models.hpp"
+#include "render/surfaces.hpp"
 #include "render/pictures.hpp"
 #include "world/car_shapes.hpp"
 
@@ -32,7 +32,7 @@ void Cars::build(Graphics& g, const Motorcycle& bike) {
   const Model model = loadModel("cars");
   std::vector<int> looks;
   for (const auto& m : model.materials) {
-    looks.push_back(g.addLook(lookOf(m)));
+    looks.push_back(addMaterial(g, m));
     for (const auto& [name, place] :
          {std::pair<const char*, int*>{"paint", &paint}, {"curtain", &curtain}, {"front", &front}, {"tail", &tail}})
       if (m.name == name) *place = looks.back();

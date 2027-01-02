@@ -10,6 +10,8 @@ struct Model {
     std::string name;
     Color color;
     float roughness, metalness, coat, glow;  // glow: how strongly it shines. 0 = not at all
+    std::string surface;                     // a picture in models/surfaces, or nothing
+    float bump;                              // m, how deep it goes
   };
   struct Piece {
     std::string thing;  // the collection in Blender

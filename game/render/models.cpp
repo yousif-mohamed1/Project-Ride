@@ -23,17 +23,18 @@ Model readModel(const void* data, size_t size) {
   Model model;
   char mark[4];
   unsigned version = 0, count = 0;
-  if (!take(mark, 4) || memcmp(mark, "RIDE", 4) != 0 || !take(&version, 4) || version != 1 || !take(&count, 4))
+  if (!take(mark, 4) || memcmp(mark, "RIDE", 4) != 0 || !take(&version, 4) || version != 2 || !take(&count, 4))
     return {};
   for (unsigned i = 0; i < count; i++) {
     Model::Material m;
-    float v[7];
-    if (!name(m.name) || !take(v, sizeof(v))) return {};
+    float v[8];
+    if (!name(m.name) || !take(v, sizeof(v)) || !name(m.surface)) return {};
     m.color = {v[0], v[1], v[2]};
     m.roughness = v[3];
     m.metalness = v[4];
     m.coat = v[5];
     m.glow = v[6];
+    m.bump = v[7];
     model.materials.push_back(m);
   }
   if (!take(&count, 4)) return {};

@@ -35,10 +35,11 @@ void SeatedBody::update(const View& view, float dt) {
 
   const float pull = std::clamp(float(view.acceleration), -14.0f, 14.0f);
   const float heavy = 1 / std::cos(std::clamp(float(view.lean), -1.0f, 1.0f)) - 1;  // a corner presses him down
-  // The wind shakes the head of a rider who does not hide behind the screen.
-  const float fast = std::min(float(view.speed) / 80, 1.2f), open = 1 - 0.75f * std::max(0.0f, float(view.tuck));
+  // The wind shakes a rider who does not hide behind the screen, and most of all one who sits up in it.
+  const float fast = std::min(float(view.speed) / 80, 1.2f), tuck = float(view.tuck);
+  const float open = tuck > 0 ? 1 - 0.85f * tuck : 1 - 0.9f * tuck;
   // The same wind pushes the chest back as soon as he sits up.
-  const float push = 0.09f * fast * fast * std::clamp(1 - float(view.tuck), 0.0f, 1.5f);
+  const float push = 0.09f * fast * fast * std::clamp(1 - tuck, 0.0f, 2.0f);
   // He looks where the road goes, and turns his head further when he leans.
   const float ahead = std::clamp(float(lookAhead(view.distance, view.speed)) + 0.15f * float(view.lean), -0.6f, 0.6f);
   const int steps = std::max(1, int(std::ceil(dt * 240)));
@@ -46,9 +47,10 @@ void SeatedBody::update(const View& view, float dt) {
     const float h = dt / float(steps);
     time = std::fmod(time + h, 1000.0f);
     const float wind = 0.022f * fast * fast * open * (std::sin(time * 23) + 0.7f * std::sin(time * 37.3f + 1));
+    const float gust = 0.011f * fast * fast * (1 - tuck) * (std::sin(time * 9.1f) + 0.8f * std::sin(time * 15.7f + 2));
     spring(up, upRate, -0.05f * heavy, 14, 0.35f, h);
-    spring(nod, nodRate, -0.011f * pull - push, 10, 0.45f, h);
-    spring(sway, swayRate, 0, 9, 0.5f, h);
+    spring(nod, nodRate, -0.011f * pull - push + 1.5f * gust, 10, 0.45f, h);
+    spring(sway, swayRate, gust, 9, 0.5f, h);
     spring(neck, neckRate, -0.007f * pull + wind, 15, 0.4f, h);
     spring(gaze, gazeRate, ahead, 7, 0.9f, h);
     toes *= std::exp(-7 * h);

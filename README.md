@@ -1,10 +1,10 @@
 # Project Ride
 
-A highway superbike game for Windows, on a grey rainy day, at dusk or at night, built around real motorcycle physics. You lean to turn, you countersteer, you shift by hand, and if you ask too much of the tyres, you fall off.
+A highway superbike game for Windows, in sunshine, in the rain, at dusk or at night, built around real motorcycle physics. You lean to turn, you countersteer, you shift by hand, and if you ask too much of the tyres, you fall off.
 
-![The start menu: a Ninja H2R in a ray traced garage](images/start-menu.jpg)
+![The start menu: a Ninja H2R in a ray traced showroom](images/start-menu.jpg)
 
-The whole game is one C++ program with DirectX 12 and ray tracing. The Autobahn, the BMW, most of the traffic and the rider are modelled in Blender (see `models/`). The Ninja H2R, the cruiser, the land and the garage are built in code.
+The whole game is one C++ program with DirectX 12 and ray tracing. The Autobahn with its houses, the trees and flowers, the BMW, most of the traffic and the rider are modelled in Blender, and so are the pictures of what they are made of: leather, roof tiles, bark (see `models/`). The Ninja H2R, the cruiser, the shape of the land and the garage are built in code.
 
 ## Download
 
@@ -74,17 +74,17 @@ You need 64-bit Windows 10 or 11 and a DirectX 12 graphics card. If it is slow, 
 - **Real leaning.** The bike turns because it leans, up to 52 degrees, and 54 on the Ninja H2R. You steer with the keyboard, the mouse, both or a controller. Steering help is only for the mouse, and you can switch it off.
 - **Ray traced light** (on cards that can do it): soft shadows, mirror images in the paint and the wet road. On those cards you can also choose Fast, without it. Other cards always use Fast.
 - **Two real bikes:** the Kawasaki Ninja H2R and the BMW S 1000 RR, with the power, weight, gears and geometry their makers publish, their own shape and sound, and working dashboards.
-- **A garage** with six bikes (those two, a supercharged 1000, a superbike 1000, a sport 600 and a cruiser 1800), soft or hard suspension, gearing and engine power. The menu measures every set-up with the real physics.
+- **A showroom**, modelled in Blender, with lines of light, a shiny floor, helmets and other bikes on a stage. **A garage** with six bikes (those two, a supercharged 1000, a superbike 1000, a sport 600 and a cruiser 1800), soft or hard suspension, gearing and engine power. The menu measures every set-up with the real physics.
 - **Tyres that let go.** Brake too hard in a deep lean and the front washes out. Too much gas and the back slides.
 - **Crashes.** Low sides, high sides and hits, with the bike and the rider sliding apart.
 - **A wet road** with rain and less grip. The asphalt is a physically based material: soaked tar turns darker, a film of water fills the gaps between the stones, and puddles are smooth mirrors with rings from the rain.
 - **Traffic.** Seven kinds of cars, vans, trucks and other riders. They keep their distance, brake, signal and change lanes. The riders lean into bends, and fall over if you run into them.
 - **A calculated engine sound**, with a supercharger. The game comes without recordings, but it can play your own (see [Engine sound](#engine-sound)).
 - **A lap of 13 km on a German Autobahn:** the city, a bridge over the lake, the forest, the mountain, a tunnel, and fields with villages and wind turbines. Traffic also comes towards you on the other side.
-- **Four times of day:** Day, Night, Gloomy and Dusk, under **Settings > Time of day**. By day there are heavy clouds, grassy hills, woods, bridges, birds and German road signs. Gloomy is darker, with noise walls along the road. At dusk the windows are lit, and there are fields of wheat, power lines and mountains far away.
+- **Five times of day:** Day, Night, Gloomy, Dusk and Evening, under **Settings > Time of day**. In the evening the sun stands low over the road and everything turns golden. By day the sun shines through the clouds, unless it rains, over farm fields, woods, villages, bridges and birds. The shadows of the trees lie on the road. Gloomy is darker, with noise walls along the road. At dusk the windows are lit, and there are fields of wheat, power lines and mountains far away.
 - **Corner signs** with a safe speed, and arrow boards that show the bend at night.
 - **Three cameras:** chase, low and helmet. They look into the bend. The helmet camera goes where his head goes, and bumps reach it through the springs and the rider's body. It is a small wide lens: it tips with the bike, things close to it are out of focus, and in the rain drops land on it.
-- **A rider with weight.** The brakes tip him forwards, the wind pushes him back when he sits up, and his chest stays behind when the bike flips over. He looks into the bend, and his foot moves for the gear lever. When he falls, his body is loose: it tumbles, slides and comes to rest by itself.
+- **A rider with weight.** At speed he lies flat on the tank behind the screen. He comes up into the wind when you close the gas, and under the brakes his body is a parachute: 44% more drag than tucked in, as measured in a wind tunnel. The helmet camera goes down and up with him. The brakes tip him forwards, the wind pushes him back when he sits up, and his chest stays behind when the bike flips over. He looks into the bend, and his foot moves for the gear lever. When he falls, his body is loose: it tumbles, slides and comes to rest by itself.
 - **A cruiser:** a long, low V-twin that is not a real model. It has a round dial on the tank, round mirrors, and a phone on the bars that shows the road ahead and how far it is to the next bend. It leans 40 degrees at most.
 - **A ribbon on the key** of the sport bikes that flaps in the wind.
 - **A clean picture:** switch off **Settings > Numbers on screen** and read the speed from the dashboard of the bike.
@@ -177,7 +177,7 @@ More: [how the parts fit](docs/architecture.md), [when something goes wrong](doc
 - What sliding and falling off feels like: Code, "A Twist of the Wrist"
 - How to build an engine sound: Farnell, "Designing Sound", the chapter about cars
 - Glare and fog: Akenine-Möller, Haines and Hoffman, "Real-Time Rendering", 3rd edition
-- Ninja H2R: [Kawasaki's specifications](https://www.kawasaki.com.au/en-au/products/ProductSpecSheetPDF/2024-ninja-h2r). S 1000 RR: [BMW's technical data](https://www.bmw-motorrad.com.au/en/models/sport/s1000rr/technicaldata.html) and [press information](https://newsroom.bmwgroup.com/global/the-new-bmw-s-1000-rr). Their shapes are measured from photos. Our estimates for them: the power between the published points, the drag, the H2R's rev limit and downforce, the grip of its slicks, and the angle of BMW's slide control. In the game both do 0-100 km/h in about 2.5 s; BMW says 3.2 s
+- Ninja H2R: [Kawasaki's specifications](https://www.kawasaki.com.au/en-au/products/ProductSpecSheetPDF/2024-ninja-h2r). The wind on a rider who lies down or sits up: [University of Warwick, 2023](https://wrap.warwick.ac.uk/180779/). S 1000 RR: [BMW's technical data](https://www.bmw-motorrad.com.au/en/models/sport/s1000rr/technicaldata.html) and [press information](https://newsroom.bmwgroup.com/global/the-new-bmw-s-1000-rr). Their shapes are measured from photos. Our estimates for them: the power between the published points, the drag, the H2R's rev limit and downforce, the grip of its slicks, and the angle of BMW's slide control. In the game both do 0-100 km/h in about 2.5 s; BMW says 3.2 s
 - Our own estimates: the numbers of the superbike 1000 and the sport 600 (typical for their class, not one real model), grip on wet asphalt (0.95), the speed where a motorcycle tyre floats (130 km/h), and how much water the front tyre clears (40%), the rider's strength (270 Nm), weight (75 kg) and how far and fast the body moves, the fork's inertia, trail and front tyre stiffness (chosen to give the wobble in the book), the lift and the height of the wind (0.03 and 0.05 m), how tyres warm up and what heat does to their grip, the air behind cars, and side gusts
 
 ## License

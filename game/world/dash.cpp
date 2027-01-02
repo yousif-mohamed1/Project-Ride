@@ -102,23 +102,30 @@ void Dash::draw(Graphics& g, int kind, const Move& at, const DashValues& v, floa
     number(speed, 712, 470, 78, amber);
     return;
   }
-  // 45 blocks for 15,000 rpm. Close to the limit the whole bar flashes, together with the shift light.
+  // 48 blocks along the curve for 16,000 rpm. Close to the limit the whole bar flashes, together with the shift light.
   const bool flash = v.rpm > 0.95f * v.redline && std::fmod(time, 0.12f) < 0.06f;
-  for (int i = 0; i < 45; i++) {
-    const float from = float(i) * 1000 / 3;
+  static const int BLOCKS = 48;
+  for (int i = 0; i < BLOCKS; i++) {
+    const float from = 16000 * float(i) / BLOCKS;
     const bool lit = v.rpm > from + 160, hot = from >= v.redline - 700;
-    const Color on = hot || v.rpm > 0.95f * v.redline ? red : white;
-    // Flat, then steep, then flat again. Its end stops above the gear.
-    const float part = std::min(1.0f, float(i) / 38), high = 34 + 270 * part * part * (3 - 2 * part),
-                foot = i >= 39 ? 340.0f : 508.0f, top = 508 - high;
-    put(square, plain, 72 + 24 * float(i), (foot + top) / 2, 23.5f, foot - top, 0.0006f,
-        lit   ? (flash ? white : on)
-        : hot ? Color{0.16f, 0.012f, 0.012f}
-              : Color{0.035f, 0.038f, 0.043f});
+    const Color on = hot || v.rpm > 0.95f * v.redline ? red : Color{0.42f, 0.95f, 1.25f} * (0.5f + 0.7f * from / 16000);
+    const RevPlace p = revPlace((float(i) + 0.5f) / BLOCKS), a = revPlace(float(i) / BLOCKS),
+                   b = revPlace(float(i + 1) / BLOCKS);
+    const float wide = std::hypot(b.x - a.x, b.y - a.y);
+    const Color c = lit ? (flash ? white : on) : hot ? Color{0.20f, 0.014f, 0.014f} : Color{0.030f, 0.040f, 0.050f};
+    // Its way out of the curve is up. The picture's y runs down.
+    g.draw(Layer::Bike, Blend::Solid, square, plain,
+           Copy(at * moveTo({(p.x - 600) * PIXEL, (320 - p.y) * PIXEL, 0.0006f}) * turnZ(std::atan2(-p.outX, -p.outY)) *
+                    stretch({wide * 1.03f * PIXEL, 56 * PIXEL, 1}),
+                c));
   }
-  number(speed, 450, 125, 175, white);
-  number(v.gear, 1132, 452, 165, white);
-  number(lean, 1120, 90, 95, white, lean ? (v.lean > 0 ? 12 : 11) : -1);
+  number(speed, 725, 395, 180, white);
+  if (v.gear > 0)
+    number(v.gear, 1105, 425, 165, white);
+  else
+    put(digits[10], digitLook, 1055, 425, 103, 165, 0.0006f, {0.10f, 1.3f, 0.20f});
+  number(lean, 1140, 40, 52, white, lean ? (v.lean > 0 ? 12 : 11) : -1);
+  number(int(v.distance / 1000), 262, 40, 52, white);
 }
 
 // The road ahead, seen from above with us at the bottom, and how far it is to the next bend.

@@ -19,11 +19,12 @@ struct Look {
   int plain = 0;          // 1 = always this bright, without lamps
   float mirror = 0;       // how much of the night it mirrors
   float fog = 1;
-  float coat = 0;  // clear lacquer over the paint: 1 = a car
-  float line = 0;  // 1 = the normals of the points are colours
-  int road = 0;    // 1 = asphalt with stones and wheel tracks, 2 = another flat floor, 3 = grass, 4 = leaves
-  int flat = 0;    // 1 = paint on the road, too thin for a shadow
-  int spare[2] = {};
+  float coat = 0;    // clear lacquer over the paint: 1 = a car
+  float line = 0;    // 1 = the normals of the points are colours
+  int road = 0;      // 1 = asphalt with stones and wheel tracks, 2 = another flat floor, 3 = grass, 4 = leaves
+  int flat = 0;      // 1 = paint on the road, too thin for a shadow
+  int surface = -1;  // a picture of the material itself, such as leather: colours, and the height in its alpha
+  float bump = 0;    // m from the deepest to the highest point of it
 };
 
 struct Copy {
@@ -39,7 +40,8 @@ struct Copy {
 };
 
 enum class Blend { Solid, Glass, Added };  // Added: light on top of what is there
-enum class Layer { World, Bike, Unseen };  // Unseen: only in shadows and mirror images
+// Unseen: only in shadows and mirror images. Painted: a part of the world that has no shadow and no mirror image.
+enum class Layer { World, Bike, Unseen, Painted };
 
 struct Lamp {
   Vec at;

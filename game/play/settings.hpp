@@ -13,7 +13,7 @@ inline const double engine = 1, wind = 1, tyres = 1;
 enum { KEYBOARD, MOUSE, BOTH };
 enum { CRASHES_OFF, CRASHES_ON, CRASHES_HARD };
 enum { CHASE, LOW, HELMET };
-enum { GREY_DAY, AT_NIGHT, GLOOMY, DUSK };  // the order in which they were made, because the number is saved
+enum { GREY_DAY, AT_NIGHT, GLOOMY, DUSK, EVENING };  // the order in which they were made, because the number is saved
 
 // Each choice is a place in the list shown by the menu (menu.cpp).
 struct Options {
@@ -43,7 +43,8 @@ struct BikeChoice {
   int body = 0;          // its shape: 0 = Ninja H2R, 1 = S 1000 RR, 2 = a cruiser (bodies.cpp)
   float mirror = 0.35f;  // how much the paint looks like metal
   unsigned frame = 0x202327;
-  bool slick = false;  // race tyres without grooves
+  bool slick = false;   // race tyres without grooves
+  bool carbon = false;  // the bodywork shows its carbon fibre under clear lacquer
 };
 int bikeCount();
 const BikeChoice& bikeAt(int place);

@@ -241,11 +241,12 @@ void Countryside::birds(Graphics& g, float speed, float time) const {
 }
 
 void Countryside::draw(Graphics& g, const Highway& road, double distance, int hour, float speed, float time) {
-  g.looks[size_t(road.ground().grass)].color =
-      hour == DUSK ? Color{0.20f, 0.17f, 0.045f} : Color{0.088f, 0.142f, 0.040f};
+  g.looks[size_t(road.ground().grass)].color = hour == DUSK      ? Color{0.20f, 0.17f, 0.045f}
+                                               : hour == EVENING ? Color{0.115f, 0.135f, 0.038f}
+                                                                 : Color{0.088f, 0.142f, 0.040f};
   works(g, road);
   if (hour == GLOOMY) noiseWalls(g, road);
-  if (hour == DUSK) {
+  if (hour == DUSK || hour == EVENING) {
     fields(g, road, distance);
     powerLine(g, road, distance);
   }
