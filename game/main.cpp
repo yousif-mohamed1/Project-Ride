@@ -15,10 +15,11 @@
 #include <random>
 
 // What there is to do before the menu can open, and the ms it takes on a normal PC.
-#define STEP_COSTS                                                                               \
-  {"Building the road", 180}, {"Painting tyres and dials", 60}, {"Building the Ninja H2R", 110}, \
-      {"Building the S 1000 RR", 110}, {"Building the garage", 25}, {"Painting the sky", 150},   \
-      {"Handing it all to the graphics card", 100}, {"Tuning the engine sound", 10}, {"Test riding your bike", 55}
+#define STEP_COSTS                                                                                          \
+  {"Building the road", 180}, {"Planting trees", 60}, {"Painting tyres and dials", 60},                     \
+      {"Building the Ninja H2R", 110}, {"Building the S 1000 RR", 110}, {"Building the cruiser", 80},       \
+      {"Building the garage", 25}, {"Painting the sky", 150}, {"Handing it all to the graphics card", 100}, \
+      {"Tuning the engine sound", 10}, {"Test riding your bike", 55}
 
 static Game* game = nullptr;
 
@@ -52,11 +53,13 @@ void Game::build() {
   };
 
   work([&] { highway.build(graphics, makeConfig({})); });
+  work([&] { countryside.build(graphics); });
   work([&] { bike.build(graphics); });
   work([&] { bike.addModel(graphics, ninjaH2R()); });
   work([&] { bike.addModel(graphics, s1000RR()); });
+  work([&] { bike.addModel(graphics, cruiser()); });
   work([&] {
-    cars.build(graphics);
+    cars.build(graphics, bike);
     drops.build(graphics);
     garage.build(graphics);
   });

@@ -7,6 +7,8 @@
 #include "render/graphics.hpp"
 #include "play/ride.hpp"
 
+#include <functional>
+
 class Motorcycle {
  public:
   void build(Graphics& g);                       // the paint and the rider
@@ -19,14 +21,26 @@ class Motorcycle {
   void fallenRider(Move at, const Falling& rider, double kind, float rail, float dt);
   void draw(Graphics& g, bool braking, bool fromHelmet, bool alone = false) const;
 
+  // For the traffic: become a copy of this bike with another shape. It shares everything on the graphics card.
+  void ride(const Motorcycle& like, int shape);
+  struct OtherLooks {
+    int paint, front, tail;
+  };
+  using Put = std::function<void(int shape, int look, const Move& at, Color color)>;
+  // Gives every piece of one other rider to put. at: where it is on the road.
+  void other(const Move& at, float lean, float speed, double travelled, Color paint, Color suit, Color helmet,
+             OtherLooks looks, const Put& put);
+
   Move root;  // on the road, between the wheels
   float yaw = 0;
   Move contact(int wheel) const;  // where a tyre touches the road
   Vec head;                       // the rider's, compared with the body
-  // How far bumps, the brakes and quick turns moved his head, compared with the bike.
-  Vec shaken() const { return {1.4f * sitting.sway, sitting.up - 0.3f * sitting.nod, -0.4f * sitting.nod}; }
+  // How far the brakes and quick turns moved his head, compared with the bike.
+  Vec shaken() const { return {1.4f * sitting.sway, -0.3f * sitting.nod, -0.4f * sitting.nod}; }
   float nodding() const { return sitting.neck; }
   float gaze() const { return sitting.gaze; }  // radians he looks to the right
+  const Pose& pose() const { return model->pose; }
+  Vec upright() const;  // where his head is when nothing moves it
   Move body() const { return root * frame * bodyMove; }
 
  private:
@@ -40,6 +54,7 @@ class Motorcycle {
     std::vector<Piece> pieces;
     float wheels[2];
     Move dash;
+    Pose pose;
   };
   std::vector<Model> models;
   const Model* model = nullptr;  // the bike we ride
@@ -64,9 +79,13 @@ class Motorcycle {
     BOOT = 14,
     RIDER_PARTS = 16
   };  // where there are two: first the left one, then the right one
+  // What other riders have in their own colour.
+  enum Cloth { AS_IT_IS, SUIT, STRIPE, SHELL, BAND };
   struct Worn {
     int shape, look;
+    Cloth cloth;
   };
+  int colored = 0, stripe = 0, pale = 0;  // colored: the cloth of other riders. stripe, pale: on our own suit
   std::vector<Worn> worn[RIDER_PARTS];
   struct Half {
     Vec shoulder, elbow, wrist, hip, knee, ankle;
@@ -82,4 +101,14 @@ class Motorcycle {
   Vec road;     // the road under it
   void sit(const View& view, float dt);
   void drawRider(Graphics& g, bool fromHelmet) const;
+  void dress(const std::function<void(int part, const Move& at)>& put) const;  // where every part of him is
+
+  // A ribbon on the key. The wind pulls at it, and every bump throws it up.
+  static const int KNOTS = 10;
+  Vec ribbon[KNOTS], ribbonBefore[KNOTS];
+  int ribbonLook = 0, ring = 0;
+  float wind = 0, late = 0;  // s of its own time, and what is left of the last frame
+  double fallRate = 0;       // m/s the body went up in the last frame
+  void flutter(const View& view, float dt);
+  void drawRibbon(Graphics& g, const Move& at) const;
 };

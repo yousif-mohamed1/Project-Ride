@@ -241,7 +241,6 @@ Picture treadPicture(bool slick, float smear) {
   return p;
 }
 
-// Words in the middle of a place. y: the middle of the letters.
 static void words(Gdiplus::Graphics& g, const wchar_t* text, float x, float y, float size, Color color) {
   FontFamily family(L"Segoe UI");
   Gdiplus::Font font(&family, size, FontStyleBold, UnitPixel);
@@ -254,6 +253,19 @@ static void words(Gdiplus::Graphics& g, const wchar_t* text, float x, float y, f
 
 Picture dashPicture(int kind) {
   const Color pale(255, 170, 176, 186), line(255, 70, 76, 86), red(255, 220, 34, 30);
+  if (kind == 2)  // km/h from 0 to 220: 270 degrees, from the lower left over the top
+    return paint(640, 640, [&](Gdiplus::Graphics& g) {
+      g.Clear(Color(255, 16, 26, 36));
+      Pen big(pale, 9), small(pale, 5), rim(line, 12);
+      g.DrawEllipse(&rim, 8, 8, 624, 624);
+      for (int i = 0; i <= 44; i++) {
+        const float a = (135 + 270.0f * float(i) / 44) * 3.14159265f / 180, c = std::cos(a), s = std::sin(a),
+                    in = i % 4 ? 268.0f : 250.0f;
+        g.DrawLine(i % 4 ? &small : &big, PointF(320 + in * c, 320 + in * s), PointF(320 + 296 * c, 320 + 296 * s));
+        if (i % 8 == 0) words(g, std::to_wstring(i * 5).c_str(), 320 + 200 * c, 320 + 200 * s, 54, pale);
+      }
+      words(g, L"km/h", 320, 214, 38, pale);
+    });
   return paint(1200, 640, [&](Gdiplus::Graphics& g) {
     g.Clear(Color(255, 0, 0, 0));
     if (kind == 0) {
@@ -275,25 +287,38 @@ Picture dashPicture(int kind) {
       words(g, L"BOOST", 1010, 440, 34, pale);
       return;
     }
-    Pen thin(line, 4);
-    for (int i = 0; i <= 15; i++) {
+    // The revs are a hill that fills up from the left. Dash::draw fills it.
+    Pen thin(line, 4), rim(pale, 7), hot(red, 8);
+    g.DrawRectangle(&rim, 12, 12, 1176, 616);
+    for (int i = 0; i <= 14; i++) {
       const float x = 60 + 72 * float(i);
-      g.DrawLine(&thin, PointF(x, 150), PointF(x, 172));
-      words(g, std::to_wstring(i).c_str(), x, 200, 38, i >= 14 ? red : pale);
+      g.DrawLine(&thin, PointF(x, 512), PointF(x, 530));
+      if (i % 2 == 0) words(g, std::to_wstring(i).c_str(), x, 566, 46, i >= 14 ? red : pale);
     }
-    words(g, L"1000 rpm", 1100, 246, 26, line);
-    g.DrawLine(&thin, PointF(60, 270), PointF(1140, 270));
-    words(g, L"km/h", 600, 590, 42, pale);
-    words(g, L"GEAR", 1020, 590, 34, pale);
-    words(g, L"LEAN", 180, 590, 34, pale);
+    g.DrawLine(&thin, PointF(60, 510), PointF(985, 510));
+    g.DrawRectangle(&hot, 1000, 352, 160, 200);
+    words(g, L"km/h", 520, 170, 44, pale);
+    words(g, L"LEAN", 830, 90, 40, pale);
   });
 }
 
-Picture digitPicture() {
+// It hangs from the key. Its letters run along it, away from the key.
+Picture ribbonPicture() {
+  return paint(512, 72, [&](Gdiplus::Graphics& g) {
+    g.Clear(Color(255, 150, 14, 20));
+    Pen seam(Color(255, 96, 8, 12), 4);
+    g.DrawLine(&seam, 0, 6, 512, 6);
+    g.DrawLine(&seam, 0, 66, 512, 66);
+    words(g, L"DON\u2019T DIE", 290, 35, 66, Color(255, 236, 232, 226));
+  });
+}
+
+Picture digitPicture(bool dark) {
   return paint(14 * 80, 128, [&](Gdiplus::Graphics& g) {
-    g.Clear(Color(255, 0, 0, 0));
+    g.Clear(dark ? Color(255, 255, 255, 255) : Color(255, 0, 0, 0));
     static const wchar_t* ALL[] = {L"0", L"1", L"2", L"3", L"4", L"5", L"6", L"7", L"8", L"9", L"N", L"L", L"R"};
-    for (int i = 0; i < 13; i++) words(g, ALL[i], 40 + 80 * float(i), 62, 122, Color(255, 255, 255, 255));
+    for (int i = 0; i < 13; i++)
+      words(g, ALL[i], 40 + 80 * float(i), 62, 122, dark ? BLACK : Color(255, 255, 255, 255));
   });
 }
 

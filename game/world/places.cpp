@@ -215,10 +215,11 @@ void Places::put(Graphics& g, Thing thing, const std::vector<Copy>& copies, int 
     g.draw(Layer::World, Blend::Solid, p.shape, p.sign && look >= 0 ? look + p.right : p.look, copies);
 }
 
-void Places::show(Graphics& g, bool day, float time, const std::vector<RoadSlice>& road) {
+void Places::show(Graphics& g, bool day, bool dusk, float time, const std::vector<RoadSlice>& road) {
   Look& lit = g.looks[size_t(litWindow)];
-  lit.plain = !day;  // by day every window is dark glass
-  lit.color = day ? Color{0.035f, 0.05f, 0.062f} : light(0xffc27a) * 0.75f;
+  const bool dark = day && !dusk;  // by day every window is dark glass
+  lit.plain = !dark;
+  lit.color = dark ? Color{0.035f, 0.05f, 0.062f} : light(0xffc27a) * 0.75f;
   lit.roughness = 0.12f;
   std::vector<Copy> copies[THINGS];
   for (const Spot& p : spots) {

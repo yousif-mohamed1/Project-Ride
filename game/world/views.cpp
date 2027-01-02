@@ -44,23 +44,30 @@ void Views::update(const View& view, const Motorcycle& bike, int chosen, float s
   const double here = roadHeight(view.distance);
   follow(lift, (view.bodyFront + view.bodyRear) / 2 - here, 12);
 
+  // The suspension throws the bike up and down, and the rider's body passes that on to the head.
+  const double up = (view.bodyFrontRate + view.bodyRearRate) / 2 - view.speed * roadSlope(view.distance);
+  if (view.down)
+    head = {};
+  else
+    head.step(up - bodyRate, dt);
+  bodyRate = up;
+  const float bounce = shake * float(head.above);
+
   Vec at, target;
   if (helmet) {
     // Braking lifts the head, so the bike sinks out of view and you see more road.
     carry(sit, sitRate, view.braking ? view.brake : -0.5 * view.throttle, 9);
     // On the chin of the helmet, low behind the screen. It goes where his head goes: down behind the screen, up to
     // brake, and off to the inside of a bend. But only a part of the way, so the bike stays in view.
-    static const Vec UPRIGHT = {0, 1.477f, -0.125f};
-    const Vec moved = bike.head - UPRIGHT;
-    at = bike.body()(EYE + Vec{0.3f * moved.x, 0.25f * moved.y + 0.02f * sit, 0.25f * moved.z + 0.02f * sit} +
+    const Vec moved = bike.head - bike.upright();
+    at = bike.body()(bike.pose().eye +
+                     Vec{0.3f * moved.x, 0.25f * moved.y + 0.02f * sit, 0.25f * moved.z + 0.02f * sit} +
                      bike.shaken() * (0.6f * std::min(shake, 1.0f)));
-    // The neck keeps the head calm: the bike shakes under it more than it shakes itself.
-    if (std::abs(eye - at.y) > 0.3f) eye = at.y;
-    follow(eye, at.y, 10);
-    at.y += std::clamp(0.6f * (eye - at.y), -0.03f, 0.03f);
+    at.y += bounce;
     const float way = heading + 0.08f * lean + 0.6f * bike.gaze() + 0.65f * float(view.slide);  // look into the corner
-    // The faster, the further away he looks.
-    target = at + Vec{std::sin(way) * 10, -1.9f + 0.4f * fast + 0.9f * sit + 10 * hill, -std::cos(way) * 10};
+    // The faster, the further away he looks. His back turns around the hips, so a head that goes up also looks up.
+    target = at + Vec{std::sin(way) * 10, -10 * bike.pose().down + 0.4f * fast + 0.9f * sit + 10 * hill + 10 * bounce,
+                      -std::cos(way) * 10};
   } else {
     const float s = std::sin(turn), c = std::cos(turn), back = seat.back * (1 - 0.2f * fast) + pull;
     // Glide to the other side of the bike when the right-hand rail gets close.
@@ -74,13 +81,9 @@ void Views::update(const View& view, const Motorcycle& bike, int chosen, float s
               s * shift - std::cos(turn + look) * 8};
   }
 
-  // The camera shakes with the bike above the springs, not with the wheels: the springs keep most of a bump away.
-  // A slope moves the bike too, but it is not a bump.
-  const float strong = shake * seat.shake, riding = view.down ? 0 : strong;
-  const double climb = view.speed * roadSlope(view.distance);
-  follow(bump, riding * ((view.bodyFrontRate + view.bodyRearRate) / 2 - climb), 1 / 0.03f);
-  follow(tip, riding * (view.bodyFrontRate - view.bodyRearRate), 1 / 0.03f);
-  at.y += std::clamp(0.02f * bump, -0.03f, 0.03f);
+  // The other cameras ride along on the same bumps.
+  const float strong = shake * seat.shake;
+  if (!helmet) at.y += seat.shake * bounce;
   // Scraping the rail: several quick waves mixed together so it never looks regular.
   const float rail = view.touchingRail != 0 ? 1.5f * strong : 0;
   const auto wave = [&](float a, float b) { return std::sin(time * a) + 0.6f * std::sin(time * b + 1); };
@@ -88,8 +91,7 @@ void Views::update(const View& view, const Motorcycle& bike, int chosen, float s
 
   const Vec back = normalize(at - target), right = normalize(cross({0, 1, 0}, back));
   camera.place = Move{right, cross(back, right), back, at} *
-                 turnX(std::clamp(0.004f * tip, -0.012f, 0.012f) -
-                       (helmet ? 0.25f * std::min(shake, 1.0f) * bike.nodding() : 0) + 0.0016f * rail * wave(83, 47)) *
+                 turnX(0.0016f * rail * wave(83, 47) - (helmet ? 0.25f * std::min(shake, 1.0f) * bike.nodding() : 0)) *
                  turnY(0.0012f * rail * wave(59, 97)) * turnZ(-seat.roll * lean + 0.002f * rail * wave(37, 67));
   camera.angle = mix(seat.angle[0], seat.angle[1], fast);
 }

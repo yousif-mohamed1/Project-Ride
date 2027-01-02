@@ -73,12 +73,12 @@ class Places {
   void build(Graphics& g, int grass);
   // ground: how high the land is, compared with the road. time: s, turns the windmills.
   template <class Ground>
-  void draw(Graphics& g, const std::vector<RoadSlice>& road, bool day, float time, const Ground& ground) {
+  void draw(Graphics& g, const std::vector<RoadSlice>& road, bool day, bool dusk, float time, const Ground& ground) {
     spots.clear();
     for (const RoadSlice& s : road) find(s, day);
     for (Spot& p : spots)
       if (p.onLand) p.at.at.y += ground(*p.slice, p.side, p.x);
-    show(g, day, time, road);
+    show(g, day, dusk, time, road);
   }
   // One of the things. look: what to paint on a sign.
   void put(Graphics& g, Thing thing, const std::vector<Copy>& copies, int look = -1) const;
@@ -100,7 +100,7 @@ class Places {
     int look = -1;
   };
   void find(const RoadSlice& s, bool day);
-  void show(Graphics& g, bool day, float time, const std::vector<RoadSlice>& road);
+  void show(Graphics& g, bool day, bool dusk, float time, const std::vector<RoadSlice>& road);
 
   std::vector<Spot> spots;
   std::vector<Piece> pieces[THINGS];

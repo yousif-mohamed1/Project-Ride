@@ -21,12 +21,13 @@ std::vector<Menu::Row> Menu::rows() const {
     all.push_back({"Steering assist", &Options::assist, {"Off", "Light", "Strong"}});
     all.push_back({"Mouse sensitivity", &Options::sensitivity, {}, 10, 150, 5});
   }
-  all.push_back({"Time of day", &Options::night, {"Day", "Night"}});
+  all.push_back({"Time of day", &Options::night, {"Day", "Night", "Gloomy", "Dusk"}});
   all.push_back({"Road", &Options::wet, {"Dry", "Wet, raining"}});
   all.push_back({"Traffic", &Options::traffic, {"None", "Light", "Heavy"}});
   all.push_back({"Crashes", &Options::crashes, {"Off", "On", "No electronics"}});
   all.push_back({"Camera", &Options::camera, {"Chase", "Low", "Helmet"}});
   all.push_back({"Camera shake", &Options::shakeOff, {"On", "Off"}});
+  all.push_back({"Numbers on screen", &Options::hud, {"Off", "On"}});
   if (canTrace) all.push_back({"Graphics", &Options::rays, {"Fast", "Ray traced"}});
   if (hasRecording) all.push_back({"Engine sound", &Options::recorded, {"Our own", "Recorded"}});
   all.push_back({"Sound volume", &Options::volume, {}, 0, 100, 5});
@@ -128,14 +129,16 @@ std::vector<Menu::Place> Menu::places() {
     return made;
   }
   const float from = LEFT + 158 * grow, wide = LEFT + this->wide() - from;
+  // A long page has its lines closer together, or its buttons would not fit.
+  const float next = page == SETTINGS ? std::min(52.0f, (height - 292) / float(all.size())) : 52;
   float y = 180;
-  for (int i = 0; i < int(all.size()); i++, y += 52) {
+  for (int i = 0; i < int(all.size()); i++, y += next) {
     const int count = int(all[size_t(i)].choices.size());
     if (count == 0) {  // a slider: 9 more on both sides, for its round handle
       made.push_back({from - 9, y, wide - 60 + 18, 40, i, -1});
       continue;
     }
-    const int line = count > 3 ? 2 : count;  // choices on a line
+    const int line = count > 4 ? 2 : count;  // choices on a line
     const float gap = 8, one = (wide - gap * float(line - 1)) / float(line);
     for (int c = 0; c < count; c++) {
       if (c > 0 && c % line == 0) y += 52;

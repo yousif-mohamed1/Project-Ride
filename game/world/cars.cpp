@@ -3,10 +3,9 @@
 #include "native/road.hpp"
 #include "render/models.hpp"
 #include "render/pictures.hpp"
+#include "world/car_shapes.hpp"
 
-#include <map>
-
-void Cars::build(Graphics& g) {
+void Cars::build(Graphics& g, const Motorcycle& bike) {
   const auto bright = [&](unsigned color, float strength) {
     Look l;
     l.plain = 1;
@@ -38,13 +37,45 @@ void Cars::build(Graphics& g) {
          {std::pair<const char*, int*>{"paint", &paint}, {"curtain", &curtain}, {"front", &front}, {"tail", &tail}})
       if (m.name == name) *place = looks.back();
   }
-  for (int i = 0; i < KINDS; i++) {
+  for (int i = 0; i < int(std::size(NAMES)); i++) {
+    Kind k = {{}, SIZES[i][0], SIZES[i][1], SIZES[i][2]};
     for (const auto& p : model.pieces)
-      if (p.thing == NAMES[i]) kinds[i].pieces.push_back({g.addShape(p.shape), looks[size_t(p.material)]});
-    kinds[i].signals = SIZES[i][0];
-    kinds[i].tailY = SIZES[i][1];
-    kinds[i].half = SIZES[i][2];
+      if (p.thing == NAMES[i]) k.pieces.push_back({g.addShape(p.shape), looks[size_t(p.material)]});
+    (i < 3 ? cars : i == 3 ? vans : trucks).push_back(k);
   }
+
+  // More of them, built in code.
+  const auto look = [&](unsigned color, float roughness, float metalness) {
+    Look l;
+    l.color = light(color);
+    l.roughness = roughness;
+    l.metalness = metalness;
+    l.mirror = 0.55f;
+    return g.addLook(l);
+  };
+  dark = look(0x0b0d10, 0.25f, 0.2f);
+  const int glass = look(0x0c1116, 0.07f, 0.1f), pale = look(0xaab0b8, 0.45f, 0.3f),
+            spinning = look(0x4a4e54, 0.4f, 0.5f);
+  const auto add = [&](const CarShape& c) {
+    Kind k = {{}, c.signals, c.tailY, c.half};
+    Shape rims;  // always the ones of a fast car
+    for (const float axle : c.axles) {
+      rims.add(Shape(c.fastRim).moved(moveTo({c.track, c.wheel, -axle})));
+      rims.add(mirrored(c.fastRim).moved(moveTo({-c.track, c.wheel, -axle})));
+    }
+    const std::pair<const Shape*, int> parts[] = {{&c.paint, paint}, {&c.dark, dark},   {&c.glass, glass},
+                                                  {&c.pale, pale},   {&rims, spinning}, {&c.front, front},
+                                                  {&c.tail, tail}};
+    for (const auto& [shape, its] : parts) k.pieces.push_back({g.addShape(*shape), its});
+    return k;
+  };
+  for (int i = 0; i < CAR_STYLES; i++) cars.push_back(add(carShape(CarStyle(i))));
+  vans.push_back(add(vanShape()));
+  trucks.push_back(add(truckShape()));
+
+  const FarBike f = farBike();
+  far = {g.addShape(f.paint), g.addShape(f.dark), g.addShape(f.rider), g.addShape(f.front), g.addShape(f.tail)};
+  for (int i = 0; i < 3; i++) riders[i].ride(bike, i);
 }
 
 void Cars::draw(Graphics& g, const View& view, const Highway& road, bool day, float dt) {
@@ -55,20 +86,22 @@ void Cars::draw(Graphics& g, const View& view, const Highway& road, bool day, fl
   g.looks[size_t(tail)].color = light(0xff1208) * (day ? 1.7f : 1.3f);
   g.looks[size_t(brake)].color = light(0xff1408) * (day ? 5.0f : 7.0f);
   const bool blink = std::fmod(time, 0.7f) < 0.38f;
-  std::map<std::pair<int, int>, std::vector<Copy>> all;  // copies of each shape and look
+  All all;
+  rays = g.rays;
   std::vector<Copy> shadows, beams;
   lights.clear();
-  // look: 0..1, picks one of the three cars and its paint.
+  // look: 0..1, picks one of the shapes and its paint.
   const auto show = [&](double kind, float look, const Move& at, bool braking, float drift, float length,
                         float width) -> const Kind& {
-    const int which = kind == vehicle::VAN ? VAN : kind == vehicle::TRUCK ? TRUCK : int(look * 64) % 3;
+    const auto& some = kind == vehicle::VAN ? vans : kind == vehicle::TRUCK ? trucks : cars;
+    const Kind& car = some[size_t(look * 64) % some.size()];
     const Color color = PAINTS[int(look * 8) & 7];
-    for (const auto& p : kinds[which].pieces) {
+    for (const auto& p : car.pieces) {
       const bool colored = p.look == paint || (p.look == curtain && int(look * 16) % 2);
       all[{p.shape, p.look == tail && braking ? brake : p.look}].emplace_back(at, colored ? color : Color{}, drift);
     }
     if (!g.rays) shadows.emplace_back(at * moveTo({0, 0.04f, 0}) * stretch({width * 1.5f, 1, length * 1.25f}));
-    return kinds[which];
+    return car;
   };
   const auto headlight = [&](const Move& at, float half) {
     if (!g.rays) {
@@ -96,6 +129,10 @@ void Cars::draw(Graphics& g, const View& view, const Highway& road, bool day, fl
     // The blur needs to know what moves along with us: how much slower or faster it goes than the bike.
     const float drift = std::min(1.0f, float(std::abs(1 - car.speed / std::max(view.speed, 1.0))));
     const bool braking = car.acceleration < -0.6 || car.speed < 0.3;
+    if (car.kind == vehicle::MOTORCYCLE) {
+      drawRider(i, car, at, drift, day, blink, dt, view, all);
+      continue;
+    }
     const Kind& kind = show(car.kind, float(car.look), at, braking, drift, float(car.length), float(car.width));
     if (car.signal != signal_to::NOBODY && blink) {
       for (const float side : {-1.0f, 1.0f}) {
@@ -146,4 +183,61 @@ void Cars::draw(Graphics& g, const View& view, const Highway& road, bool day, fl
   for (const auto& [what, copies] : all) g.draw(Layer::World, Blend::Solid, what.first, what.second, copies);
   g.draw(Layer::World, Blend::Glass, spot, shadow, shadows);
   g.draw(Layer::World, Blend::Added, spot, beam, beams);
+}
+
+// Another rider: the same bikes as in the garage, but without a dashboard. Far away a simple shape is enough.
+void Cars::drawRider(int i, const Car& car, const Move& at, float drift, bool day, bool blink, float dt,
+                     const View& view, All& all) {
+  static const Color PAINTS[] = {light(0xb3161c), light(0x1b3f8f), light(0x1c1f24), light(0xe4e7ea),
+                                 light(0x1f6b34), light(0xd05a10), light(0x7d838b), light(0xd2b012)};
+  static const Color CLOTHES[] = {light(0x24272d), light(0x3b3f47), light(0x2a3346), light(0x4a3a2c)};
+  static const Color HELMETS[] = {light(0xe9ecf1), light(0x15171a), light(0xa8161b), light(0x2f5fae), light(0xc9b21c)};
+  const int look = int(car.look * 4096);
+  const Color color = PAINTS[look % 8], cloth = CLOTHES[look / 8 % 4], helmet = HELMETS[look / 32 % 5];
+  // It leans into bends and to move over. Hit from behind it falls on its side.
+  Tilt& t = tilts[i];
+  if (std::abs(car.distance - t.distance) > 30) t = {};
+  t.distance = car.distance;
+  const float over = float(std::clamp(1.6 * (laneX(car.lane) - car.x), -1.5, 1.5)),
+              pushed = car.speed > 3 ? (over - t.over) / 0.35f : 0;
+  t.over += (over - t.over) * (1 - std::exp(-dt / 0.35f));
+  const bool hit = car.signal == signal_to::BOTH_SIDES;
+  const float lean = hit ? (i & 1 ? 1.45f : -1.45f)
+                         : std::atan(float(car.speed * car.speed * roadCurvature(car.distance) + pushed) / 9.81f);
+  t.lean += (lean - t.lean) * (1 - std::exp(-dt * (hit ? 5.0f : 6.0f)));
+
+  const bool braking = car.acceleration < -0.6 || car.speed < 0.3;
+  const auto put = [&](int shape, int look, const Move& where, Color c = {}) {
+    all[{shape, look}].emplace_back(where, c, drift);
+  };
+  const int red = braking ? brake : tail;
+  if (length(at.at) > 75) {
+    const Move leaned = at * turnZ(-t.lean);
+    put(far.paint, paint, leaned, color);
+    put(far.dark, dark, leaned);
+    put(far.rider, paint, leaned, cloth);
+    put(far.front, front, leaned);
+    put(far.tail, red, leaned);
+  } else {
+    riders[look / 160 % 3].other(at, t.lean, float(car.speed), car.distance - car.speed * view.behind, color, cloth,
+                                 helmet, {paint, front, red}, put);
+  }
+  if (car.signal != signal_to::NOBODY && blink)
+    for (const float side : {-1.0f, 1.0f})
+      if (hit || float(car.signal) == side)
+        for (const float z : {-0.62f, 0.86f})
+          put(signalShape, signal,
+              at * turnZ(-t.lean) * moveTo({side * 0.22f, 0.84f, z}) * stretch({0.5f, 0.35f, 0.5f}));
+  if (!rays || hit) return;
+  Lamp l;
+  l.at = at({0, 0.9f, -1});
+  l.along = normalize(at.turn({0, -0.09f, -1}));
+  l.color = light(0xfff0dc) * 60;
+  l.range = 70;
+  l.decay = 1.7f;
+  l.size = 0.1f;
+  l.close = 8;
+  l.wide = std::cos(0.45f);
+  l.narrow = std::cos(0.1f);
+  if (!day) lights.push_back(l);
 }

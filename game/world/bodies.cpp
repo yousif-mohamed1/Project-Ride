@@ -100,92 +100,91 @@ struct Builder {
     }
   }
 
-  // What the rider looks down on: the top clamp that holds the fork, its nuts, and the switches on the bars.
+  // What the rider looks down on: the top clamp that holds the fork, with its nuts, and the switches on the bars.
   void cockpit() {
-    const Move up = moveTo({0, 0.024f, 0});  // clear of the fairing
-    // Drawn from left to right, so "forward" is sideways here. half: how deep it is there.
-    add(STEERING, SILVER,
-        loft({{-0.146f, -0.055f, -0.034f, 0.018f, 0.5f},
-              {-0.132f, -0.058f, -0.027f, 0.036f, 0.5f},
-              {-0.105f, -0.060f, -0.025f, 0.042f, 0.5f},
-              {-0.075f, -0.058f, -0.029f, 0.029f, 0.6f},
-              {-0.04f, -0.058f, -0.029f, 0.034f, 0.6f},
-              {0, -0.060f, -0.026f, 0.042f, 0.6f},
-              {0.04f, -0.058f, -0.029f, 0.034f, 0.6f},
-              {0.075f, -0.058f, -0.029f, 0.029f, 0.6f},
-              {0.105f, -0.060f, -0.025f, 0.042f, 0.5f},
-              {0.132f, -0.058f, -0.027f, 0.036f, 0.5f},
-              {0.146f, -0.055f, -0.034f, 0.018f, 0.5f}})
-            .moved(up * turnY(PI / 2)));
-    // The middle reaches back to the rider, around the big nut of the steering.
-    add(STEERING, SILVER, cylinder(0.041f, 0.045f, 0.036f, 40).moved(up * moveTo({0, -0.043f, 0.034f})));
-    const auto nut = [&](float x, float z, float size, float top) {
-      add(STEERING, DARK, cylinder(size, size * 1.06f, 0.014f, 32).moved(up * moveTo({x, top, z})));
-      add(STEERING, STEEL, cylinder(size * 0.66f, size * 0.7f, 0.005f, 6).moved(up * moveTo({x, top + 0.008f, z})));
-      add(STEERING, DARK, cylinder(size * 0.34f, size * 0.34f, 0.004f, 24).moved(up * moveTo({x, top + 0.011f, z})));
-    };
-    nut(0, 0.034f, 0.029f, -0.019f);
-    nut(-0.105f, 0, 0.029f, -0.018f);
-    nut(0.105f, 0, 0.029f, -0.018f);
-    for (const float side : {-1.0f, 1.0f})
-      add(STEERING, STEEL, cylinder(0.005f, 0.005f, 0.006f, 6).moved(up * moveTo({side * 0.072f, -0.027f, 0.012f})));
-    // Switches beside both grips. The red one stops the engine.
-    const auto block = [&](float side) {
+    const Move tilt = moveTo({0, -0.004f, 0}) * turnX(FORK_ANGLE);  // square to the fork
+    const auto on = [&](Finish finish, Shape shape, Vec at) { add(STEERING, finish, shape.moved(tilt * moveTo(at))); };
+    on(SILVER,
+       loft({{-0.088f, -0.012f, 0.004f, 0.02f, 0.6f},
+             {-0.075f, -0.014f, 0.010f, 0.034f, 0.6f},
+             {-0.045f, -0.014f, 0.012f, 0.042f, 0.6f},
+             {-0.022f, -0.012f, 0.010f, 0.062f, 0.6f},
+             {-0.004f, -0.012f, 0.008f, 0.118f, 0.6f},
+             {0.022f, -0.012f, 0.008f, 0.137f, 0.6f},
+             {0.040f, -0.010f, 0.004f, 0.120f, 0.6f}},
+            36),
+       {});
+    on(DARK, cylinder(0.030f, 0.033f, 0.012f, 40), {0, 0.015f, 0.046f});  // the nut of the steering
+    on(STEEL, cylinder(0.022f, 0.024f, 0.006f, 6), {0, 0.023f, 0.046f});
+    on(DARK, cylinder(0.011f, 0.011f, 0.004f, 24), {0, 0.027f, 0.046f});
+    for (const float side : {-1.0f, 1.0f}) {
+      on(DARK, cylinder(0.031f, 0.033f, 0.020f, 40), {side * 0.105f, 0.013f, -0.010f});  // the ends of the fork
+      on(GOLD, cylinder(0.020f, 0.022f, 0.006f, 6), {side * 0.105f, 0.025f, -0.010f});
+      on(DARK, cylinder(0.008f, 0.008f, 0.004f, 16), {side * 0.105f, 0.029f, -0.010f});
+      on(DARK, box({0.034f, 0.004f, 0.012f}), {side * 0.052f, 0.0095f, -0.004f});  // hollows in the metal
+      on(STEEL, cylinder(0.005f, 0.005f, 0.012f, 6).moved(turnX(PI / 2)), {side * 0.125f, -0.003f, 0.022f});
+      // Cables from the bars to the middle.
+      add(STEERING, RUBBER,
+          tube({{side * 0.2f, -0.085f, -0.03f}, {side * 0.15f, -0.035f, -0.085f}, {side * 0.06f, -0.06f, -0.1f}},
+               {0.005f, 0.005f, 0.005f}, 8));
+      // The block with switches next to each grip.
+      const Move block = moveTo({side * 0.196f, -0.092f, 0.026f}) * turnY(-side * 0.3f);
+      const auto put = [&](Finish finish, Vec size, Vec at) {
+        add(STEERING, finish, box(size, {side * at.x, at.y, at.z}).moved(block));
+      };
       add(STEERING, DARK,
-          loft({{-0.024f, -0.022f, 0.016f, 0.02f, 0.5f},
-                {0.0f, -0.026f, 0.024f, 0.022f, 0.5f},
-                {0.024f, -0.022f, 0.016f, 0.02f, 0.5f}})
-              .moved(moveTo({side * 0.196f, -0.097f, 0.028f})));
-    };
-    block(-1);
-    block(1);
-    add(STEERING, RED, box({0.02f, 0.012f, 0.026f}, {0.194f, -0.07f, 0.034f}));
-    add(STEERING, SILVER, box({0.012f, 0.008f, 0.01f}, {-0.19f, -0.071f, 0.04f}));
-    add(STEERING, RED, box({0.01f, 0.008f, 0.008f}, {-0.205f, -0.072f, 0.024f}));
-    // Cables from the bars to the front.
-    add(STEERING, RUBBER,
-        tube({{-0.16f, -0.09f, 0.01f}, {-0.1f, -0.03f, -0.06f}, {0.02f, -0.045f, -0.1f}}, {0.005f, 0.005f, 0.005f}, 8));
-    add(STEERING, RUBBER,
-        tube({{0.16f, -0.05f, 0.0f}, {0.1f, -0.015f, -0.07f}, {0.0f, -0.05f, -0.11f}}, {0.005f, 0.005f, 0.005f}, 8));
+          slab(0.042f, {{-0.026f, -0.022f}, {0.024f, -0.022f}, {0.026f, 0.016f}, {-0.022f, 0.022f}}, 0.005f, 2)
+              .moved(block));
+      if (side > 0) {
+        put(RED, {0.020f, 0.012f, 0.026f}, {0, 0.024f, -0.004f});  // stops the engine
+        put(STEEL, {0.012f, 0.006f, 0.008f}, {0, 0.010f, 0.026f});
+      } else {
+        put(METAL, {0.014f, 0.007f, 0.012f}, {0, 0.023f, 0.004f});
+        put(RED, {0.008f, 0.006f, 0.006f}, {-0.008f, 0.004f, 0.026f});
+        put(STEEL, {0.010f, 0.006f, 0.006f}, {0.006f, 0.004f, 0.026f});
+      }
+      add(STEERING, METAL,
+          tube({{side * 0.352f, -0.1143f, 0.0838f}, {side * 0.375f, -0.1167f, 0.0915f}},
+               {0.0165f, 0.0145f}));  // its end
+    }
   }
 
-  // Mirrors that show the road behind to a camera at the helmet. from: where the arm starts. at: the middle of the
-  // glass.
-  void mirrors(Vec from, Vec at) {
-    both(BODY, DARK,
-         tube({from, from + (at - from) * 0.5f + Vec{0, 0.018f, 0}, at + Vec{-0.04f, -0.012f, -0.02f}},
-              {0.013f, 0.009f, 0.010f}, 12));
-    const Vec toEye = normalize(EYE - at), facing = normalize(toEye + Vec{0.24f, -0.06f, 1});
-    const Vec side = normalize(cross({0, 1, 0}, facing));
-    const Move place = {side, cross(facing, side), facing, at};
-    static const Side EDGE[] = {{-0.082f, -0.014f}, {-0.066f, -0.038f}, {0.050f, -0.040f}, {0.079f, -0.020f},
-                                {0.084f, 0.014f},   {0.062f, 0.038f},   {-0.046f, 0.040f}, {-0.078f, 0.020f}};
-    const int count = int(std::size(EDGE));
-    // A flat fan, and a shell behind it that comes to a round back.
-    const auto fan = [&](float size, float z) {
-      Shape s;
-      s.points.push_back({{0, 0, z}, {0, 0, 1}});
-      for (const Side& e : EDGE) s.points.push_back({{e.forward * size, e.up * size, z}, {0, 0, 1}});
-      for (int i = 0; i < count; i++)
-        s.corners.insert(s.corners.end(), {0u, unsigned(1 + i), unsigned(1 + (i + 1) % count)});
-      return s;
-    };
-    both(BODY, MIRROR, fan(1, 0.002f).moved(place));
-    Shape shell = fan(1.1f, 0);
-    static const Side BACK[] = {{1.1f, 0}, {1.08f, -0.014f}, {0.8f, -0.032f}, {0.3f, -0.042f}, {0.01f, -0.043f}};
-    for (int r = 0; r + 1 < int(std::size(BACK)); r++)
-      for (int i = 0; i < count; i++) {
-        const auto corner = [&](int ring, int k) {
-          const Side& e = EDGE[k % count];
-          const Vec p = {e.forward * BACK[ring].forward, e.up * BACK[ring].forward, BACK[ring].up};
-          return Vertex{p, normalize({e.forward * 9, e.up * 22, ring < 2 ? -0.1f : -1.0f})};
-        };
-        const unsigned first = unsigned(shell.points.size());
-        for (const Vertex& v : {corner(r, i), corner(r + 1, i), corner(r + 1, i + 1), corner(r, i + 1)})
-          shell.points.push_back(v);
-        shell.corners.insert(shell.corners.end(), {first, first + 1, first + 2, first, first + 2, first + 3});
-      }
-    both(BODY, DARK, shell.moved(place));
+  // Mirrors on arms, turned so the rider sees the road behind. foot, middle: forwards, up and to the right.
+  void mirrors(Vec foot, Vec middle) {
+    for (const float side : {-1.0f, 1.0f}) {
+      const Vec at = {side * middle.x, middle.y, middle.z}, from = {side * foot.x, foot.y, foot.z};
+      const Vec out = normalize(normalize(body.pose.eye - at) + normalize(Vec{side * 0.10f, -0.01f, 1}));
+      const Vec right = normalize(cross({0, 1, 0}, out));
+      const Move face = {right, cross(out, right), out, at};
+      // The glass is a little round, so it shows more. Its outline is a box with very round corners.
+      static const int RINGS = 5, AROUND = 40;
+      const auto outline = [&](float angle, float part) {
+        const float c = std::cos(angle), s = std::sin(angle);
+        const auto rounder = [](float v) { return std::copysign(std::pow(std::abs(v), 0.62f), v); };
+        const float x = 0.084f * part * rounder(c), y = 0.044f * part * rounder(s) * (1 + 0.14f * side * rounder(c));
+        return Vec{x, y, 0};
+      };
+      Shape glass;
+      for (int r = 0; r <= RINGS; r++)
+        for (int i = 0; i <= AROUND; i++) {
+          const Vec p = outline(2 * PI * float(i) / AROUND, float(r) / RINGS);
+          glass.points.push_back({p, normalize({p.x / 0.75f, p.y / 0.75f, 1})});
+        }
+      const auto corner = [&](int r, int i) { return unsigned(r * (AROUND + 1) + i); };
+      for (int r = 0; r < RINGS; r++)
+        for (int i = 0; i < AROUND; i++)
+          glass.corners.insert(glass.corners.end(), {corner(r, i), corner(r + 1, i), corner(r + 1, i + 1), corner(r, i),
+                                                     corner(r + 1, i + 1), corner(r, i + 1)});
+      add(BODY, MIRROR, glass.moved(face * moveTo({0, 0, 0.001f})));
+      std::vector<Vec> rim;
+      for (int i = 0; i <= 24; i++) rim.push_back(outline(2 * PI * float(i) / 24, 1.03f));
+      add(BODY, DARK, tube(rim, std::vector<float>(rim.size(), 0.0045f), 8, 2).moved(face));
+      add(BODY, DARK, ball(1, 32, 16).moved(face * moveTo({0, 0, -0.008f}) * stretch({0.087f, 0.047f, 0.006f})));
+      add(BODY, DARK, ball(1, 28, 16).moved(face * moveTo({0, 0, -0.034f}) * stretch({0.080f, 0.043f, 0.030f})));
+      const Vec back = face({-side * 0.05f, -0.012f, -0.04f});
+      add(BODY, DARK,
+          tube({from, from + (back - from) * 0.5f + Vec{0, 0.012f, 0}, back}, {0.013f, 0.008f, 0.010f}, 12));
+    }
   }
 
   // Upside-down fork, clip-on bars, levers, and the brakes in front.
@@ -441,8 +440,8 @@ Body ninjaH2R() {
   b.both(BODY, CARBON,
          skin({p(0.56f, 0.585f, 0.34f), p(0.41f, 0.59f, 0.34f)}, {p(0.545f, 0.48f, 0.34f), p(0.42f, 0.49f, 0.34f)},
               0.001f, 0.006f));
-  b.mirrors(p(0.55f, 1.0f, 0.13f), p(0.49f, 1.105f, 0.345f));
-  b.dash(0.562f, 0.99f, 0.62f);
+  b.dash(0.562f, 1.012f, 0.62f);
+  b.mirrors(p(0.56f, 0.95f, 0.13f), p(0.54f, 1.12f, 0.34f));  // from the H2, its brother for the road
   b.edge({p(0.37f, 1.02f, -0.135f), p(0.43f, 1.095f, -0.095f), p(0.465f, 1.135f, -0.045f), p(0.475f, 1.145f, 0),
           p(0.465f, 1.135f, 0.045f), p(0.43f, 1.095f, 0.095f), p(0.37f, 1.02f, 0.135f)});
 
@@ -472,6 +471,214 @@ Body ninjaH2R() {
                                         16)};
   b.wheel(FRONT_WHEEL, 0.29f, star, 5, 0.165f, true);
   b.wheel(REAR_WHEEL, 0.335f, star, 5, 0.125f, false);
+  return b.body;
+}
+
+// A cruiser like many: low seat, long tank with one dial on it, two big cylinders in a V, wide bars, round mirrors and
+// a phone that shows the way. Drawn after a video, with typical sizes.
+Body cruiser() {
+  Builder b;
+  b.body.wheels[0] = b.body.wheels[1] = 0.33f;
+  Pose& pose = b.body.pose;
+  pose.grip = {0.365f, 0.150f, 0.185f};
+  pose.along = {0.11f, -0.012f, 0.062f};
+  pose.hips = {0, 0.80f, 0.30f};
+  pose.peg = {0.225f, 0.335f, -0.22f};
+  pose.toes = 0.25f;
+  pose.bent = 0.32f;
+  pose.eye = {0, 1.37f, 0.13f};
+  pose.down = 0.44f;
+  pose.ribbon = false;
+  pose.phone = true;
+
+  // The tank, a dark strip over its middle, and the seat.
+  b.add(BODY, PAINT,
+        loft({{-0.13f, 0.80f, 0.84f, 0.045f},
+              {-0.06f, 0.77f, 0.90f, 0.095f},
+              {0.06f, 0.76f, 0.955f, 0.14f},
+              {0.20f, 0.77f, 0.985f, 0.155f},
+              {0.33f, 0.80f, 0.985f, 0.135f},
+              {0.43f, 0.85f, 0.95f, 0.075f}},
+             40, 6));
+  b.add(BODY, DARK,
+        loft({{-0.14f, 0.82f, 0.852f, 0.022f, 0.5f},
+              {-0.05f, 0.88f, 0.918f, 0.036f, 0.5f},
+              {0.06f, 0.94f, 0.968f, 0.048f, 0.5f},
+              {0.18f, 0.97f, 0.998f, 0.058f, 0.5f},
+              {0.29f, 0.97f, 1.000f, 0.052f, 0.5f},
+              {0.38f, 0.95f, 0.980f, 0.034f, 0.5f}},
+             28, 6));
+  for (const float side : {-1.0f, 1.0f}) {
+    b.add(BODY, STEEL,
+          turned({{0.017f, -0.004f}, {0.017f, 0.004f}, {0.013f, 0.007f}, {0.001f, 0.007f}, {0.001f, -0.004f}}, 28)
+              .moved(moveTo(p(0.305f, 1.002f, side * 0.026f)) * turnZ(PI / 2)));
+    b.add(BODY, RED, box({0.004f, 0.004f, 0.010f}, p(side > 0 ? 0.035f : -0.005f, side > 0 ? 0.962f : 0.945f, 0.018f)));
+  }
+  b.add(BODY, DARK,
+        loft({{-0.66f, 0.70f, 0.735f, 0.08f},
+              {-0.54f, 0.655f, 0.715f, 0.135f},
+              {-0.38f, 0.63f, 0.700f, 0.155f},
+              {-0.22f, 0.65f, 0.735f, 0.125f},
+              {-0.12f, 0.72f, 0.800f, 0.065f}}));
+  // The dial. Its glass looks at the rider.
+  b.body.dash = moveTo(p(0.185f, 1.022f)) * turnX(-1.12f);
+  b.add(BODY, DARK, cylinder(0.044f, 0.048f, 0.034f, 48).moved(b.body.dash * moveTo({0, 0, -0.0185f}) * turnX(PI / 2)));
+  b.add(BODY, STEEL,
+        turned({{0.0405f, 0.0f}, {0.0405f, 0.004f}, {0.0445f, 0.004f}, {0.046f, 0.0f}, {0.0405f, 0.0f}}, 56)
+            .moved(b.body.dash * turnY(-PI / 2)));
+
+  // Mudguards, the back light, and the frame.
+  b.add(BODY, PAINT, b.guard({0, 0.33f, HALF_WHEELBASE}, 0.385f, 0.115f, 1.05f, 3.0f));
+  b.add(BODY, TAIL, ball(1, 20, 12).moved(moveTo(p(-0.985f, 0.655f)) * stretch({0.045f, 0.028f, 0.022f})));
+  b.both(BODY, METAL,
+         tube({p(-0.30f, 0.62f, 0.13f), p(-0.60f, 0.70f, 0.135f), p(-0.90f, 0.66f, 0.13f)}, {0.012f, 0.012f, 0.010f}));
+  b.both(BODY, FRAME,
+         tube({p(0.45f, 0.93f, 0.03f), p(0.10f, 0.73f, 0.07f), p(-0.25f, 0.62f, 0.12f), p(-0.36f, 0.36f, 0.13f)},
+              {0.02f, 0.02f, 0.019f, 0.02f}));
+  b.both(BODY, FRAME,
+         tube({p(0.46f, 0.86f, 0.03f), p(0.40f, 0.50f, 0.09f), p(0.31f, 0.18f, 0.12f), p(-0.20f, 0.16f, 0.13f),
+               p(-0.36f, 0.36f, 0.13f)},
+              std::vector<float>(5, 0.018f)));
+
+  // Two cylinders in a V of 45 degrees, with cooling fins all the way up.
+  b.add(BODY, DARK,
+        slab(0.27f, {{-0.24f, 0.34f}, {-0.19f, 0.21f}, {0.20f, 0.20f}, {0.28f, 0.33f}, {0.19f, 0.46f}, {-0.15f, 0.47f}},
+             0.03f, 4));
+  for (const float way : {-1.0f, 1.0f}) {
+    const Move up = moveTo(p(0.02f, 0.38f)) * turnX(way * 0.393f);
+    b.add(BODY, DARK, cylinder(0.062f, 0.062f, 0.24f, 28).moved(up * moveTo({0, 0.17f, 0})));
+    for (int i = 0; i < 9; i++)
+      b.add(BODY, METAL, cylinder(0.084f, 0.084f, 0.007f, 32).moved(up * moveTo({0, 0.085f + 0.018f * float(i), 0})));
+    b.add(BODY, METAL,
+          loft({{-0.085f, 0.245f, 0.31f, 0.085f, 0.6f},
+                {0.0f, 0.245f, 0.325f, 0.092f, 0.6f},
+                {0.085f, 0.245f, 0.31f, 0.085f, 0.6f}})
+              .moved(up));
+    b.add(BODY, STEEL, tube({up({0.115f, 0.03f, 0}), up({0.105f, 0.25f, 0})}, {0.009f, 0.009f}, 12));
+  }
+  const auto cover = [&](Finish f, float forward, float up, float side, float r) {
+    b.add(BODY, f,
+          turned({{r, 0}, {r, side * 0.022f}, {r * 0.86f, side * 0.036f}, {0.001f, side * 0.040f}, {0.001f, 0}}, 40)
+              .moved(moveTo(p(forward, up, side * 0.13f))));
+  };
+  cover(STEEL, 0.02f, 0.60f, 1, 0.082f);  // the air filter
+  cover(METAL, 0.10f, 0.33f, 1, 0.085f);
+  cover(DARK, -0.09f, 0.32f, 1, 0.065f);
+  cover(METAL, 0.05f, 0.33f, -1, 0.095f);
+  b.bolts(0.10f, 0.33f, 0.155f, 0.078f, 7);
+  b.bolts(0.05f, 0.33f, -0.155f, 0.088f, 8);
+
+  // Two long pipes on the right, one above the other.
+  b.add(BODY, PIPE,
+        tube({p(0.24f, 0.60f, 0.07f), p(0.32f, 0.48f, 0.14f), p(0.26f, 0.28f, 0.17f), p(0.05f, 0.215f, 0.18f),
+              p(-0.35f, 0.225f, 0.185f), p(-0.55f, 0.235f, 0.19f), p(-0.98f, 0.26f, 0.195f)},
+             {0.022f, 0.022f, 0.022f, 0.023f, 0.026f, 0.040f, 0.042f}, 22));
+  b.add(BODY, PIPE,
+        tube({p(-0.14f, 0.62f, 0.09f), p(-0.10f, 0.48f, 0.16f), p(-0.20f, 0.35f, 0.18f), p(-0.42f, 0.325f, 0.19f),
+              p(-0.58f, 0.335f, 0.195f), p(-0.90f, 0.355f, 0.20f)},
+             {0.022f, 0.022f, 0.022f, 0.025f, 0.040f, 0.042f}, 22));
+  b.add(BODY, DARK, tube({p(-0.975f, 0.26f, 0.195f), p(-0.985f, 0.2605f, 0.195f)}, {0.035f, 0.035f}, 22));
+  b.add(BODY, DARK, tube({p(-0.895f, 0.355f, 0.20f), p(-0.905f, 0.3555f, 0.20f)}, {0.035f, 0.035f}, 22));
+  b.both(BODY, DARK, tube({p(0.22f, 0.32f, 0.14f), p(0.22f, 0.32f, 0.27f)}, {0.012f, 0.016f}, 12));     // for the feet
+  b.both(BODY, STEEL, tube({p(-0.40f, 0.63f, 0.15f), p(-0.63f, 0.37f, 0.15f)}, {0.026f, 0.022f}, 18));  // springs
+
+  // The fork, the lamp, and wide bars that come back to the rider.
+  const float lean = std::tan(FORK_ANGLE), axle = 0.33f;
+  const auto down = [&](float y, float x) { return Vec{x, y, y * lean + 0.005f}; };
+  b.both(STEERING, DARK, tube({down(0.02f, 0.10f), down(-0.36f, 0.10f)}, {0.029f, 0.029f}, 20));
+  b.both(FORK, STEEL, tube({down(-0.30f, 0.10f), down(-0.48f, 0.10f)}, {0.0215f, 0.0215f}, 20));
+  b.both(FORK, METAL, tube({down(-0.46f, 0.10f), down(axle - STEER_AXIS.y - 0.02f, 0.10f)}, {0.029f, 0.027f}, 20));
+  for (const float y : {-0.02f, -0.20f})
+    b.add(STEERING, DARK,
+          loft({{-y * lean - 0.035f, y - 0.018f, y + 0.018f, 0.135f, 0.6f},
+                {-y * lean + 0.045f, y - 0.018f, y + 0.018f, 0.125f, 0.6f}}));
+  b.add(STEERING, DARK, ball(0.092f, 30, 20).moved(moveTo(q(0.655f, 0.880f)) * stretch({1, 1, 0.9f})));
+  b.add(STEERING, STEEL,
+        turned({{0.093f, -0.012f}, {0.097f, 0.0f}, {0.093f, 0.010f}, {0.085f, 0.010f}, {0.085f, -0.012f}}, 44)
+            .moved(moveTo(q(0.690f, 0.880f)) * turnY(PI / 2)));
+  b.add(STEERING, LAMP, ball(1, 28, 12).moved(moveTo(q(0.700f, 0.880f)) * stretch({0.052f, 0.052f, 0.012f})));
+  b.both(STEERING, DARK, tube({{0.048f, 0.0f, 0.0f}, {0.048f, 0.075f, 0.045f}}, {0.020f, 0.019f}, 18));
+  b.add(STEERING, DARK, box({0.135f, 0.018f, 0.040f}, {0, 0.100f, 0.047f}));
+  b.both(STEERING, DARK,
+         tube({{0.0f, 0.085f, 0.047f},
+               {0.13f, 0.090f, 0.050f},
+               {0.23f, 0.150f, 0.090f},
+               {0.31f, 0.156f, 0.154f},
+               {0.425f, 0.144f, 0.219f}},
+              std::vector<float>(5, 0.0125f), 14, 8));
+  b.both(STEERING, RUBBER, tube({{0.305f, 0.1565f, 0.1505f}, {0.420f, 0.1445f, 0.216f}}, {0.0175f, 0.0175f}, 18));
+  b.both(STEERING, STEEL, tube({{0.420f, 0.1445f, 0.216f}, {0.432f, 0.143f, 0.223f}}, {0.0180f, 0.0155f}, 18));
+  b.both(STEERING, STEEL,
+         tube({{0.262f, 0.150f, 0.090f}, {0.300f, 0.142f, 0.082f}, {0.40f, 0.128f, 0.135f}}, {0.007f, 0.0075f, 0.006f},
+              10));
+  for (const float side : {-1.0f, 1.0f}) {
+    const Move block = moveTo({side * 0.272f, 0.153f, 0.124f}) * turnY(-side * 0.6f);
+    b.add(STEERING, DARK,
+          slab(0.052f, {{-0.026f, -0.022f}, {0.024f, -0.022f}, {0.026f, 0.018f}, {-0.022f, 0.024f}}, 0.006f, 3)
+              .moved(block));
+    b.add(STEERING, side > 0 ? RED : METAL, box({0.022f, 0.012f, 0.018f}, {0, 0.026f, 0.004f}).moved(block));
+    b.add(STEERING, side > 0 ? METAL : STEEL, box({0.012f, 0.008f, 0.008f}, {0.010f, 0.008f, 0.028f}).moved(block));
+    b.add(STEERING, RUBBER,
+          tube({{side * 0.25f, 0.140f, 0.09f}, {side * 0.18f, 0.05f, -0.03f}, {side * 0.07f, -0.05f, -0.05f}},
+               std::vector<float>(3, 0.005f), 8));
+    // A round mirror on a thin arm, turned so the rider sees the road behind.
+    const Vec at = Vec{side * 0.375f, 0.330f, 0.045f}, foot = {side * 0.262f, 0.165f, 0.105f};
+    const Vec out = normalize(normalize(pose.eye - STEER_AXIS - at) + normalize(Vec{side * 0.10f, -0.01f, 1}));
+    const Vec right = normalize(cross({0, 1, 0}, out));
+    const Move face = {right, cross(out, right), out, at};
+    static const int RINGS = 5, AROUND = 40;
+    static const float WIDE = 0.052f;
+    Shape glass;
+    for (int r = 0; r <= RINGS; r++)
+      for (int i = 0; i <= AROUND; i++) {
+        const float a = 2 * PI * float(i) / AROUND, far = WIDE * float(r) / RINGS;
+        const Vec v = {far * std::cos(a), far * std::sin(a), 0};
+        glass.points.push_back({v, normalize({v.x / 0.5f, v.y / 0.5f, 1})});
+      }
+    for (int r = 0; r < RINGS; r++)
+      for (int i = 0; i < AROUND; i++) {
+        const auto n = [&](int ring, int k) { return unsigned(ring * (AROUND + 1) + k); };
+        glass.corners.insert(glass.corners.end(),
+                             {n(r, i), n(r + 1, i), n(r + 1, i + 1), n(r, i), n(r + 1, i + 1), n(r, i + 1)});
+      }
+    b.add(STEERING, MIRROR, glass.moved(face * moveTo({0, 0, 0.003f})));
+    b.add(STEERING, DARK, ball(1, 32, 16).moved(face * moveTo({0, 0, -0.0145f}) * stretch({0.057f, 0.057f, 0.016f})));
+    b.add(STEERING, STEEL,
+          turned({{0.0525f, -0.002f}, {0.0525f, 0.005f}, {0.0565f, 0.004f}, {0.0575f, -0.004f}}, 48)
+              .moved(face * turnY(-PI / 2)));
+    b.add(STEERING, DARK,
+          tube({foot, foot + (at - foot) * 0.5f + Vec{side * 0.008f, 0, 0}, face({0, -0.02f, -0.02f})},
+               {0.0065f, 0.0055f, 0.0065f}, 12));
+  }
+  b.add(STEERING, GOLD, box({0.055f, 0.026f, 0.032f}, {0.205f, 0.165f, 0.060f}));  // brake fluid
+  // The phone in its holder, left of the middle.
+  pose.screen = moveTo({-0.150f, 0.185f, 0.070f}) * turnY(0.16f) * turnX(-0.62f);
+  b.add(STEERING, DARK, box({PHONE_WIDE + 0.007f, PHONE_HIGH + 0.007f, 0.010f}, {0, 0, -0.0056f}).moved(pose.screen));
+  for (const float side : {-1.0f, 1.0f})
+    b.add(STEERING, DARK,
+          box({0.008f, 0.030f, 0.016f}, {side * (PHONE_WIDE / 2 + 0.006f), 0, -0.004f}).moved(pose.screen));
+  b.add(STEERING, DARK, tube({{-0.150f, 0.095f, 0.052f}, pose.screen({0, 0, -0.012f})}, {0.012f, 0.014f}, 14));
+
+  b.add(FORK, PAINT, b.guard(q(HALF_WHEELBASE, axle), 0.36f, 0.072f, 0.75f, 2.5f));
+  b.both(FORK, METAL,
+         loft({{-0.028f, -0.055f, 0.05f, 0.026f, 0.7f},
+               {0.0f, -0.065f, 0.06f, 0.034f, 0.7f},
+               {0.025f, -0.055f, 0.05f, 0.026f, 0.7f}})
+             .moved(moveTo(q(HALF_WHEELBASE - 0.14f, axle + 0.075f, 0.085f)) * turnX(-0.5f)));
+  b.both(SWINGARM, DARK,
+         loft({{-0.67f, -0.045f, 0.045f, 0.018f, 0.6f},
+               {-0.40f, -0.045f, 0.035f, 0.020f, 0.6f},
+               {-0.02f, -0.055f, 0.055f, 0.030f, 0.6f},
+               {0.04f, -0.040f, 0.045f, 0.030f, 0.6f}})
+             .moved(moveTo({0.140f, 0, 0})));
+  b.add(SWINGARM, DARK, loft({{-0.15f, -0.045f, 0.06f, 0.14f, 0.6f}, {-0.02f, -0.05f, 0.055f, 0.14f, 0.6f}}));
+  b.chain();
+  const std::vector<Shape> thin = {loft({{0.035f, -0.014f, 0.014f, 0.020f, 0.4f},
+                                         {0.12f, -0.010f, 0.010f, 0.015f, 0.4f},
+                                         {0.21f, -0.012f, 0.012f, 0.018f, 0.4f}},
+                                        14)};
+  b.wheel(FRONT_WHEEL, 0.33f, thin, 9, 0.15f, true);
+  b.wheel(REAR_WHEEL, 0.33f, thin, 9, 0.14f, false);
   return b.body;
 }
 

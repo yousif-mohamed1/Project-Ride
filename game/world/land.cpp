@@ -159,7 +159,9 @@ void Land::build(Graphics& g) {
   l = {};
   l.picture = g.addPicture(greens.width, greens.height, greens.pixels.data(), true, false);
   l.color = Color{} * 1.15f;
+  l.road = 4;
   leaves = g.addLook(l);
+  l.road = 0;
   l.color = {0.95f, 0.98f, 0.75f};
   blades = g.addLook(l);
   bark = look({0.055f, 0.045f, 0.036f});

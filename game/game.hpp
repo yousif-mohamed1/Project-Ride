@@ -2,6 +2,7 @@
 #pragma once
 
 #include "world/cars.hpp"
+#include "world/countryside.hpp"
 #include "world/drops.hpp"
 #include "world/garage.hpp"
 #include "world/highway.hpp"
@@ -29,6 +30,7 @@ struct Game {
   Pad pad;
   Sound sound;
   Highway highway;
+  Countryside countryside;
   Garage garage;
   Motorcycle bike;
   Cars cars;

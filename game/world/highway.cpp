@@ -198,15 +198,17 @@ void Highway::lamps(Scenery& scenery, int most, bool day) const {
   }
 }
 
-void Highway::draw(Graphics& g, bool wet, bool day, double distance, double time) {
-  // Water makes the road darker and shiny, and it mirrors the lamps.
+void Highway::draw(Graphics& g, bool wet, bool day, bool dusk, double distance, double time) {
+  // Water makes the road darker and shiny, and it mirrors the lamps. How much, the shader works out for every stone.
   Look& road = g.looks[size_t(tarmac)];
-  road.roughness = wet ? 0.6f : 0.85f;
-  road.color = Color{} * (day ? (wet ? 1.0f : 2.3f) : wet ? 0.3f : 1);
-  road.picture = g.rays ? fineAsphalt : plainAsphalt;
-  road.road = g.rays;
+  road.color = Color{} * (day ? (wet ? 1.7f : 2.3f) : 1);
+  road.picture = g.rays || wet ? fineAsphalt : plainAsphalt;
+  road.road = g.rays || wet;
   road.roughPicture = wet ? water : -1;
   road.glow = wet && !day ? light(0x1e2836) : Color{0, 0, 0};
+
+  // Paint is not porous. It keeps its colour, and the water makes it shine.
+  g.looks[size_t(paint)].roughness = wet ? 0.27f : 0.6f;
 
   const auto set = [&](int look, Color color, Color glow) {
     g.looks[size_t(look)].color = color;
@@ -254,6 +256,7 @@ void Highway::draw(Graphics& g, bool wet, bool day, double distance, double time
   }
   g.strip(Layer::World, Blend::Solid, day ? land.grass : groundLook, points);
   // With rays the lamps light the road themselves, and the water really mirrors them.
+  g.looks[size_t(pool)].opacity = wet ? 0.09f : 0.22f;  // soaked tar sends less of the light back
   if (!g.rays && !day) strip(Blend::Added, pool, {-8, 0.03f}, {7, 0.03f}, up, 0.25f, 1, LAMP_EVERY);
   if (wet && !g.rays && !day) {
     strip(Blend::Added, mirrorPaint, {-6.3f, 0.035f}, {-4.9f, 0.035f}, up, 0, 1, LAMP_EVERY);
@@ -261,7 +264,7 @@ void Highway::draw(Graphics& g, bool wet, bool day, double distance, double time
   }
   // Earth banks from the road down to the ground, so hills are not floating in the air.
   if (day) land.draw(g, slices, BEHIND, floor);
-  places.draw(g, slices, day, float(time),
+  places.draw(g, slices, day, dusk, float(time),
               [&](const Slice& s, int side, float x) { return land.height(s.number, side, x); });
   for (const float side : {-1.0f, 1.0f}) {
     if (day) break;

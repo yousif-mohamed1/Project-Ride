@@ -13,11 +13,11 @@ class Land {
   float below(long number) const;  // how far the lowest land here lies under the road, a negative number
   // Compared with the road. x: from the middle of the nearest lanes, see place::beside.
   float height(long number, int side, float x) const;
+  float room(long number, int side) const;  // m from the middle of the lanes that belong to the land here
   int grass = 0;
 
  private:
   static const int KINDS = 4, SIZES = 3;  // the last kind is a bush. SIZES: near, further, far
-  float room(long number, int side) const;
   void hills(Graphics& g, const std::vector<RoadSlice>& road, float floor);
   void plants(Graphics& g, const std::vector<RoadSlice>& road, int here);
 

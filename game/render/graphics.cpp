@@ -46,7 +46,7 @@ struct FrameNumbers {  // the same as Frame in shaders.hlsl
   float glare;
   float compass;
   float drops, rain, day, lens;
-  float seconds, unused[3];
+  float seconds, mood, unused[2];
   Lamp lamps[MOST_LAMPS];
 };
 
@@ -56,7 +56,7 @@ struct Thing {
   int firstPoint;
   unsigned look, copy;
 };
-static const int MOST_THINGS = 8192;
+static const int MOST_THINGS = 8192, MOST_BANDS = 16;
 
 // The card reads these as plain rows of numbers, so shaders.hlsl must have the same rows. Change both together.
 static_assert(sizeof(Look) == 80 && offsetof(Look, opacity) == 32 && offsetof(Look, mirror) == 48 &&
@@ -684,7 +684,7 @@ void Graphics::growTrees() {
     total += (count(c.treeRoom(Card::shapeTree(&shape, 1, true))) + 255) & ~UINT64(255);
   }
   // Room for the bands along the road (every frame new) and for all copies.
-  std::vector<D3D12_RAYTRACING_GEOMETRY_DESC> bands(16, c.triangles(0, 8192, 0, 24576));
+  std::vector<D3D12_RAYTRACING_GEOMETRY_DESC> bands(MOST_BANDS, c.triangles(0, 65536, 0, 3 * 8192));
   const UINT64 bandSize = count(c.treeRoom(Card::shapeTree(bands.data(), UINT(bands.size()), false))),
                worldSize = count(c.treeRoom(Card::copyTree(0, MOST_THINGS)));
   const auto TREE = D3D12_RESOURCE_STATE_RAYTRACING_ACCELERATION_STRUCTURE;
@@ -819,6 +819,7 @@ static FrameNumbers numbersFor(const Scenery& s, int width, int height) {
   f.clouds = float(s.time * 0.004);
   f.rain = s.rain;
   f.day = s.day;
+  f.mood = s.mood;
   f.lens = s.lens;
   f.seconds = float(std::fmod(s.time, 1000.0));
   f.drops = float(std::fmod(s.time * 1.7, 1.0));
@@ -875,7 +876,7 @@ void Graphics::handOverForRays(Frame& f) {
   spot(copies.back(), c.bandTree->GetGPUVirtualAddress(), SEEN | CASTS);
   std::vector<unsigned> starts;
   for (const Part& p : parts) {
-    if (p.blend != Blend::Solid || p.kind != 1 || starts.size() == 16) continue;
+    if (p.blend != Blend::Solid || p.kind != 1 || starts.size() == MOST_BANDS) continue;
     starts.push_back(unsigned(bandCorners.size()));
     things.push_back({starts.back(), -1, unsigned(p.look), f.still});
     for (unsigned i = p.first; i + 2 < p.first + p.count; i++) {
@@ -1025,6 +1026,7 @@ void Graphics::paintGlare() {
 void Graphics::paintScreen(const Frame& f, int screen) {
   Card& c = *card;
   c.change(c.back[screen], D3D12_RESOURCE_STATE_PRESENT, RENDER);
+  c.change(c.depth, D3D12_RESOURCE_STATE_DEPTH_WRITE, READ);  // the lens wants to know how close the bike is
   const auto target = c.target(screen);
   c.list->OMSetRenderTargets(1, &target, FALSE, nullptr);
   c.size(width, height);
