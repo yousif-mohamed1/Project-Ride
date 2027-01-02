@@ -34,7 +34,7 @@ struct Game {
   Cars cars;
   Drops drops;
   Views views;
-  Night night;
+  Night night, greyDay;  // what shiny things mirror
   int shadowShape = 0, touchShape = 0, shadowLook = 0, ridden = -1, trafficFor = -1, traced = -1;
   bool muted = false, loaded = false, mouseHeld = false;
   bool hidden = false;  // for tests: no window on the screen

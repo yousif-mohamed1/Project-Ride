@@ -1,7 +1,7 @@
 // What the graphics card works out for every point and every pixel. Formulas for light on
 // surfaces, tone mapping and glare: "Real-Time Rendering", chapters 7, 8 and 10. Rays: chapter 26.
 
-struct Look { float3 color; float roughness; float3 glow; float metalness; float opacity; int picture; int roughPicture; int plain; float mirror; float fog; float coat; float inColor; int road; int flat; int2 spare; };
+struct Look { float3 color; float roughness; float3 glow; float metalness; float opacity; int picture; int roughPicture; int plain; float mirror; float fog; float coat; float inColor; int road; int flat;   int2 spare; };
 struct Copy { float4 x, y, z; float3 color; float drift; };        // rows of the move, then colour
 struct Lamp { float3 at; float range; float3 color; float decay; float3 along; float wide; float size, close, spare; float narrow; };
 
@@ -15,7 +15,8 @@ cbuffer Frame : register(b1) {
   float3 overhead; int nightPicture;
   float3 movement; int softNightPicture;                // for the motion blur, seen from the camera
   float2 screen; float glareStrength; float compass;
-  float drops, rain; float2 unusedNumbers;              // drops: 0..1, again and again, the age of the rings. rain: 1 = it rains
+  float drops, rain, day, lens;                         // drops: 0..1, again and again, the age of the rings. rain: 1 = it rains
+  float seconds; float3 unusedNumbers;                  // day: 1 = a grey day, 0 = night. lens: 1 = seen by a camera on the helmet
   Lamp lamps[48];
 };
 StructuredBuffer<Copy> copies : register(t0, space1);
@@ -107,8 +108,33 @@ float cloudy(float2 at) {                                              // smooth
   return lerp(lerp(r.x, r.y, part.x), lerp(r.z, r.w, part.x), part.y);
 }
 
+float heap(float2 at, int count) {                                     // lumps on lumps on lumps, like clouds: 0..1
+  float sum = 0, part = 0.52;
+  for (int i = 0; i < count; i++) {
+    sum += part * cloudy(at);
+    at = float2(0.8 * at.x - 0.6 * at.y, 0.6 * at.x + 0.8 * at.y) * 2.07 + 11.3;
+    part *= 0.5;
+  }
+  return sum;
+}
+
+// A heavy grey sky. The light comes through where the clouds are thin, and most of all low over the horizon.
+float3 greySky(float3 way) {
+  const float up = max(way.y, 0);
+  float s, c;
+  sincos(compass, s, c);
+  const float2 at = float2(c * way.x - s * way.z, s * way.x + c * way.z) / (up + 0.2) * 0.85 + clouds * 3;
+  const float fold = heap(at * 0.7 + 4, 3);
+  const float thick = heap(at + 1.6 * fold, 5);
+  const float belly = smoothstep(0.36, 0.68, thick), wide = heap(at * 0.45 + 20, 2);
+  float3 color = lerp(float3(0.70, 0.745, 0.81), float3(0.17, 0.205, 0.255), saturate(belly * (0.5 + 0.8 * wide)));
+  color *= 1 - 0.12 * rain;
+  return lerp(fogColor, color, smoothstep(0.0, 0.2, up));
+}
+
 // The fog colour at the horizon, darker overhead.
 float3 skyAt(float3 way) {
+  if (day > 0) return greySky(way);
   float3 color = lerp(fogColor, overhead, saturate(way.y * 600 / 260));
 #ifdef RAYS
   if (way.y > 0.01) {
@@ -192,7 +218,7 @@ float openSky(float3 at, float3 n, float turn) {
   float free = 0;
   for (int i = 0; i < 4; i++) {
     const float2 spot = onDisc(i, 4, turn);
-    free += blocked(at, normalize(a * spot.x + b * spot.y + n * sqrt(1 - dot(spot, spot))), 2.5) ? 0 : 1;
+    free += blocked(at, normalize(a * spot.x + b * spot.y + n * sqrt(1 - dot(spot, spot))), day > 0 ? 9 : 2.5) ? 0 : 1;
   }
   return free / 4;
 }
@@ -269,6 +295,16 @@ float4 shapePixel(Point p) : SV_Target {
   const Look m = looks[look];
   float3 base = m.color * p.color;
   if (m.picture >= 0) base *= pictures[NonUniformResourceIndex(m.picture)].Sample(repeated, p.uv).rgb;
+  if (m.road == 3) {                                                  // grass: big patches, small ones and single tufts
+    const float away = saturate(1 - length(eye - p.at) / 70);
+    const float patchy = cloudy(p.uv * 0.07), small = cloudy(p.uv * float2(0.9, 0.6) + 7), fine = cloudy(p.uv * 7);
+    base *= lerp(float3(0.75, 0.85, 0.8), float3(1.55, 1.25, 1.1), patchy) * (0.72 + 0.5 * small) * (1 - 0.5 * away * (fine - 0.3));
+  }
+  if (m.road == 3) {                                                  // too steep for grass: bare rock in layers
+    const float steep = smoothstep(0.86, 0.66, normalize(p.normal).y);
+    const float layers = cloudy(p.uv * float2(1.1, 0.16) + 3), cracks = cloudy(p.uv * float2(2.3, 1.9));
+    base = lerp(base, float3(0.20, 0.185, 0.165) * (0.45 + 0.75 * layers) * (0.65 + 0.6 * cracks), steep);
+  }
   float3 color = base;
   if (!m.plain) {
     const float3 side = normalize(p.normal), v = normalize(eye - p.at);
@@ -450,11 +486,74 @@ float3 film(float3 color) {
   color = (color * (color + 0.0245786) - 0.000090537) / (color * (0.983729 * color + 0.432951) + 0.238081);
   return saturate(mul(float3x3(1.60475, -0.53108, -0.07367, -0.10208, 1.10813, -0.00605, -0.00327, -0.07276, 1.07602), color));
 }
+// A small wide lens bends straight lines: things in the middle look bigger, things at the edge smaller.
+float2 throughLens(float2 uv) {
+  const float2 wide = float2(screen.x / screen.y, 1), p = (uv * 2 - 1) * wide;
+  const float r = max(length(p), 1e-4), most = length(wide), slope = fromScreen[1][1];
+  const float bent = tan(r / most * atan(most * slope)) / slope;
+  return p * lerp(1, bent / r, 0.55) / wide * 0.5 + 0.5;
+}
+
+// How far a point is out of focus, in pixels. The lens is set for the road, so the handlebars are soft.
+float unsharp(float2 uv) {
+  const float depth = depths.Load(int2(clamp(uv, 0, 0.9999) * screen), 0);
+  return depth >= 1 ? 0 : saturate((0.6 + seen(uv, depth).z) / 0.32) * 0.011 * screen.y;
+}
+
+// Water on the lens: soft round drops that come at random places and dry up or blow away. xy: how far a drop bends the
+// view, z: how much of it is here.
+float3 wetLens(float2 uv) {
+  float3 found = 0;
+  const float2 wide = float2(screen.x / screen.y, 1);
+  for (int layer = 0; layer < 3; layer++) {
+    const float2 place = uv * wide * (2.2 + 1.7 * layer) + layer * 9.7, cell = floor(place);
+    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+      const float2 c = cell + float2(x, y);
+      const float start = random(c + layer * 31.7), turn = seconds / (2.2 + 3.5 * start) + 7 * start, life = frac(turn);
+      const float2 seed = c + 0.37 * fmod(floor(turn), 61) + layer * 5.3;
+      if (random(seed + 3.1) > 0.30) continue;
+      const float2 from = float2(random(seed), random(seed + 11.9));
+      const float2 blown = (uv - 0.5) * 0.25 * life * life;                  // the wind pushes it outwards
+      const float2 off = place - c - from - blown;
+      const float size = (0.07 + 0.17 * random(seed + 23.5)) * saturate(0.35 + 1.6 * length(uv - 0.5)) * smoothstep(0, 0.04, life) * (1 - 0.5 * life);
+      const float far = length(off * float2(1, 0.85 + 0.3 * start)) / size;
+      const float here = smoothstep(1, 0.1, far) * smoothstep(1, 0.7, life);
+      if (here > found.z) found = float3(-off / (2.2 + 1.7 * layer) / wide * 0.5, here);
+    }
+  }
+  return found;
+}
+
+float3 cameraSees(float2 uv) {
+  const float3 water = rain > 0 ? wetLens(uv) : 0;
+  uv += water.xy * water.z;
+  const float turn = random(uv * screen) * 2 * PI, most = max(0.011, 0.032 * water.z) * screen.y;
+  float3 sum = pictures[look].SampleLevel(smooth, uv, 0).rgb;
+  float all = 1;
+  for (int i = 0; i < 20; i++) {
+    float s, c;
+    sincos(i * 2.39996323 + turn, s, c);
+    const float far = most * sqrt((i + 0.5) / 20);
+    const float2 at = uv + far * float2(c, s) / screen;
+    const float part = max(saturate(unsharp(at) - far + 1), water.z);                // only what is blurred that much reaches us
+    sum += part * pictures[look].SampleLevel(smooth, at, 0).rgb;
+    all += part;
+  }
+  return sum / all * (1 + 0.10 * water.z) + 0.035 * day * water.z;              // a drop gathers light from the whole sky
+}
+
 [RootSignature(ROOT)]
 float4 finishPixel(Screen s) : SV_Target {
-  float3 color = pictures[look].SampleLevel(exact, s.uv, 0).rgb + glareStrength * pictures[firstCopy].SampleLevel(smooth, s.uv, 0).rgb;
+  const float2 uv = lens > 0 ? throughLens(s.uv) : s.uv;
+  float3 color = lens > 0 ? cameraSees(uv) : pictures[look].SampleLevel(exact, uv, 0).rgb;
+  color += glareStrength * pictures[firstCopy].SampleLevel(smooth, uv, 0).rgb;
   const float2 off = s.uv - 0.5;
-  color = film(color * (1 - 0.45 * dot(off, off)));                    // a lens is a little darker in the corners
+  color = film(color * (1 - (day > 0 ? 0.8 : 0.45) * dot(off, off)));                    // a lens is a little darker in the corners
+  if (day > 0) {                                                       // a cold, dull day
+    const float grey = dot(color, float3(0.2126, 0.7152, 0.0722));
+    color = lerp(grey, color, 0.86) * float3(0.95, 0.995, 1.05);
+    color = lerp(color, color * color * (3 - 2 * color), 0.3);         // deeper shadows
+  }
   color = lerp(12.92 * color, 1.055 * pow(max(color, 1e-6), 1 / 2.4) - 0.055, step(0.0031308, color));
   return float4(color + (random(s.screen.xy) - 0.5) / 255, 1);         // hides stripes in the dark sky
 }

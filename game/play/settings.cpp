@@ -86,6 +86,8 @@ static Config normalBike() {
   c.springTravel = 0.075;  // m of squeeze before it gets much harder
   c.wheelWeight = 0.13;    // weight of a wheel compared with the body above it (lighter = calmer over bumps)
   c.endDamping = 2;        // extra damping when a spring is almost fully stretched, so it stops softly
+  c.calmUntil = 0.2;       // m/s a wheel may move before the damper lets go, so a sharp bump does not reach the bike
+  c.fastDamping = 0.5;     // how much damping is left above that
   c.tyreSpring = 39;       // the tyre is a spring too, but much harder (bigger = harder)
 
   // The rider's own weight. mass above already counts it
@@ -382,7 +384,7 @@ Config makeConfig(const Options& options) {
     }
   }
   // Set-up: each choice multiplies some of the numbers.
-  static const double SPRING[] = {0.85, 1, 1.2}, DAMPING[] = {0.9, 1, 1.15}, FINAL[] = {1.08, 1, 0.93},
+  static const double SPRING[] = {0.85, 1, 1.15}, DAMPING[] = {0.9, 1, 1.1}, FINAL[] = {1.08, 1, 0.93},
                       POWER[] = {0.7, 1, 1.1};
   c.springRate *= SPRING[options.suspension];
   c.springDamping *= DAMPING[options.suspension];

@@ -1,5 +1,6 @@
 #include "world/bodies.hpp"
 
+#include "render/models.hpp"
 #include "render/pictures.hpp"
 
 static const float PI = 3.14159265f;
@@ -99,10 +100,97 @@ struct Builder {
     }
   }
 
+  // What the rider looks down on: the top clamp that holds the fork, its nuts, and the switches on the bars.
+  void cockpit() {
+    const Move up = moveTo({0, 0.024f, 0});  // clear of the fairing
+    // Drawn from left to right, so "forward" is sideways here. half: how deep it is there.
+    add(STEERING, SILVER,
+        loft({{-0.146f, -0.055f, -0.034f, 0.018f, 0.5f},
+              {-0.132f, -0.058f, -0.027f, 0.036f, 0.5f},
+              {-0.105f, -0.060f, -0.025f, 0.042f, 0.5f},
+              {-0.075f, -0.058f, -0.029f, 0.029f, 0.6f},
+              {-0.04f, -0.058f, -0.029f, 0.034f, 0.6f},
+              {0, -0.060f, -0.026f, 0.042f, 0.6f},
+              {0.04f, -0.058f, -0.029f, 0.034f, 0.6f},
+              {0.075f, -0.058f, -0.029f, 0.029f, 0.6f},
+              {0.105f, -0.060f, -0.025f, 0.042f, 0.5f},
+              {0.132f, -0.058f, -0.027f, 0.036f, 0.5f},
+              {0.146f, -0.055f, -0.034f, 0.018f, 0.5f}})
+            .moved(up * turnY(PI / 2)));
+    // The middle reaches back to the rider, around the big nut of the steering.
+    add(STEERING, SILVER, cylinder(0.041f, 0.045f, 0.036f, 40).moved(up * moveTo({0, -0.043f, 0.034f})));
+    const auto nut = [&](float x, float z, float size, float top) {
+      add(STEERING, DARK, cylinder(size, size * 1.06f, 0.014f, 32).moved(up * moveTo({x, top, z})));
+      add(STEERING, STEEL, cylinder(size * 0.66f, size * 0.7f, 0.005f, 6).moved(up * moveTo({x, top + 0.008f, z})));
+      add(STEERING, DARK, cylinder(size * 0.34f, size * 0.34f, 0.004f, 24).moved(up * moveTo({x, top + 0.011f, z})));
+    };
+    nut(0, 0.034f, 0.029f, -0.019f);
+    nut(-0.105f, 0, 0.029f, -0.018f);
+    nut(0.105f, 0, 0.029f, -0.018f);
+    for (const float side : {-1.0f, 1.0f})
+      add(STEERING, STEEL, cylinder(0.005f, 0.005f, 0.006f, 6).moved(up * moveTo({side * 0.072f, -0.027f, 0.012f})));
+    // Switches beside both grips. The red one stops the engine.
+    const auto block = [&](float side) {
+      add(STEERING, DARK,
+          loft({{-0.024f, -0.022f, 0.016f, 0.02f, 0.5f},
+                {0.0f, -0.026f, 0.024f, 0.022f, 0.5f},
+                {0.024f, -0.022f, 0.016f, 0.02f, 0.5f}})
+              .moved(moveTo({side * 0.196f, -0.097f, 0.028f})));
+    };
+    block(-1);
+    block(1);
+    add(STEERING, RED, box({0.02f, 0.012f, 0.026f}, {0.194f, -0.07f, 0.034f}));
+    add(STEERING, SILVER, box({0.012f, 0.008f, 0.01f}, {-0.19f, -0.071f, 0.04f}));
+    add(STEERING, RED, box({0.01f, 0.008f, 0.008f}, {-0.205f, -0.072f, 0.024f}));
+    // Cables from the bars to the front.
+    add(STEERING, RUBBER,
+        tube({{-0.16f, -0.09f, 0.01f}, {-0.1f, -0.03f, -0.06f}, {0.02f, -0.045f, -0.1f}}, {0.005f, 0.005f, 0.005f}, 8));
+    add(STEERING, RUBBER,
+        tube({{0.16f, -0.05f, 0.0f}, {0.1f, -0.015f, -0.07f}, {0.0f, -0.05f, -0.11f}}, {0.005f, 0.005f, 0.005f}, 8));
+  }
+
+  // Mirrors that show the road behind to a camera at the helmet. from: where the arm starts. at: the middle of the
+  // glass.
+  void mirrors(Vec from, Vec at) {
+    both(BODY, DARK,
+         tube({from, from + (at - from) * 0.5f + Vec{0, 0.018f, 0}, at + Vec{-0.04f, -0.012f, -0.02f}},
+              {0.013f, 0.009f, 0.010f}, 12));
+    const Vec toEye = normalize(EYE - at), facing = normalize(toEye + Vec{0.24f, -0.06f, 1});
+    const Vec side = normalize(cross({0, 1, 0}, facing));
+    const Move place = {side, cross(facing, side), facing, at};
+    static const Side EDGE[] = {{-0.082f, -0.014f}, {-0.066f, -0.038f}, {0.050f, -0.040f}, {0.079f, -0.020f},
+                                {0.084f, 0.014f},   {0.062f, 0.038f},   {-0.046f, 0.040f}, {-0.078f, 0.020f}};
+    const int count = int(std::size(EDGE));
+    // A flat fan, and a shell behind it that comes to a round back.
+    const auto fan = [&](float size, float z) {
+      Shape s;
+      s.points.push_back({{0, 0, z}, {0, 0, 1}});
+      for (const Side& e : EDGE) s.points.push_back({{e.forward * size, e.up * size, z}, {0, 0, 1}});
+      for (int i = 0; i < count; i++)
+        s.corners.insert(s.corners.end(), {0u, unsigned(1 + i), unsigned(1 + (i + 1) % count)});
+      return s;
+    };
+    both(BODY, MIRROR, fan(1, 0.002f).moved(place));
+    Shape shell = fan(1.1f, 0);
+    static const Side BACK[] = {{1.1f, 0}, {1.08f, -0.014f}, {0.8f, -0.032f}, {0.3f, -0.042f}, {0.01f, -0.043f}};
+    for (int r = 0; r + 1 < int(std::size(BACK)); r++)
+      for (int i = 0; i < count; i++) {
+        const auto corner = [&](int ring, int k) {
+          const Side& e = EDGE[k % count];
+          const Vec p = {e.forward * BACK[ring].forward, e.up * BACK[ring].forward, BACK[ring].up};
+          return Vertex{p, normalize({e.forward * 9, e.up * 22, ring < 2 ? -0.1f : -1.0f})};
+        };
+        const unsigned first = unsigned(shell.points.size());
+        for (const Vertex& v : {corner(r, i), corner(r + 1, i), corner(r + 1, i + 1), corner(r, i + 1)})
+          shell.points.push_back(v);
+        shell.corners.insert(shell.corners.end(), {first, first + 1, first + 2, first, first + 2, first + 3});
+      }
+    both(BODY, DARK, shell.moved(place));
+  }
+
   // Upside-down fork, clip-on bars, levers, and the brakes in front.
   void front(Finish outer, float axle, float disc) {
-    add(STEERING, DARK,
-        loft({{-0.05f, -0.06f, -0.03f, 0.12f, 0.8f}, {0.03f, -0.06f, -0.03f, 0.13f, 0.8f}}));  // top clamp
+    cockpit();
     add(STEERING, DARK,
         loft({{0.05f, -0.235f, -0.195f, 0.12f, 0.8f}, {0.12f, -0.235f, -0.195f, 0.13f, 0.8f}}));  // lower clamp
     const float lean = std::tan(FORK_ANGLE);
@@ -353,6 +441,7 @@ Body ninjaH2R() {
   b.both(BODY, CARBON,
          skin({p(0.56f, 0.585f, 0.34f), p(0.41f, 0.59f, 0.34f)}, {p(0.545f, 0.48f, 0.34f), p(0.42f, 0.49f, 0.34f)},
               0.001f, 0.006f));
+  b.mirrors(p(0.55f, 1.0f, 0.13f), p(0.49f, 1.105f, 0.345f));
   b.dash(0.562f, 0.99f, 0.62f);
   b.edge({p(0.37f, 1.02f, -0.135f), p(0.43f, 1.095f, -0.095f), p(0.465f, 1.135f, -0.045f), p(0.475f, 1.145f, 0),
           p(0.465f, 1.135f, 0.045f), p(0.43f, 1.095f, 0.095f), p(0.37f, 1.02f, 0.135f)});
@@ -386,204 +475,29 @@ Body ninjaH2R() {
   return b.body;
 }
 
-// BMW S 1000 RR: wheelbase 1.457 m, 1.205 m high, 320 and 220 mm discs. Read from BMW's own side picture.
+// BMW S 1000 RR: wheelbase 1.457 m, 1.205 m high, 320 and 220 mm discs. Modelled in Blender.
 Body s1000RR() {
-  Builder b;
-  b.body.wheels[0] = 0.30f;
-  b.body.wheels[1] = 0.326f;
-  b.add(BODY, PAINT,
-        loft({{-0.185f, 0.79f, 0.81f, 0.05f},
-              {-0.155f, 0.775f, 0.885f, 0.11f},
-              {-0.08f, 0.77f, 0.955f, 0.15f},
-              {0.04f, 0.775f, 0.985f, 0.17f, 0.35f},
-              {0.16f, 0.78f, 0.985f, 0.17f, 0.35f},
-              {0.27f, 0.79f, 0.945f, 0.15f},
-              {0.38f, 0.80f, 0.865f, 0.11f}}));
-  b.add(
-      BODY, DARK,
-      loft({{0.12f, 0.972f, 0.994f, 0.05f, 0}, {0.17f, 0.972f, 0.997f, 0.055f, 0}, {0.22f, 0.955f, 0.985f, 0.05f, 0}}));
-  b.both(BODY, DARK,
-         skin({p(0.42f, 0.85f, 0.13f), p(0.27f, 0.82f, 0.172f), p(0.10f, 0.80f, 0.184f), p(-0.05f, 0.79f, 0.17f),
-               p(-0.15f, 0.79f, 0.13f)},
-              {p(0.38f, 0.735f, 0.175f), p(0.25f, 0.695f, 0.185f), p(0.10f, 0.68f, 0.18f), p(-0.05f, 0.695f, 0.165f),
-               p(-0.15f, 0.72f, 0.135f)},
-              0.012f));  // under the tank
-  b.both(BODY, PAINT,
-         skin({p(0.22f, 0.775f, 0.19f), p(0.08f, 0.765f, 0.194f), p(-0.06f, 0.75f, 0.176f)},
-              {p(0.24f, 0.725f, 0.194f), p(0.08f, 0.71f, 0.192f), p(-0.04f, 0.725f, 0.172f)}, 0.008f));
-  b.add(BODY, DARK,
-        loft({{-0.51f, 0.80f, 0.845f, 0.10f},
-              {-0.41f, 0.765f, 0.818f, 0.125f},
-              {-0.30f, 0.745f, 0.802f, 0.135f},
-              {-0.20f, 0.745f, 0.81f, 0.115f},
-              {-0.14f, 0.765f, 0.82f, 0.07f}}));
-  b.add(BODY, PAINT,
-        loft({{-0.85f, 0.965f, 0.985f, 0.035f, 0.5f},
-              {-0.76f, 0.915f, 0.99f, 0.075f, 0.5f},
-              {-0.66f, 0.86f, 0.975f, 0.10f, 0.5f},
-              {-0.56f, 0.80f, 0.94f, 0.115f, 0.5f},
-              {-0.48f, 0.765f, 0.845f, 0.10f, 0.5f}}));
-  b.add(BODY, DARK,
-        loft({{-0.80f, 0.97f, 0.998f, 0.05f},
-              {-0.70f, 0.965f, 1.0f, 0.075f},
-              {-0.58f, 0.92f, 0.965f, 0.085f}}));  // pillion seat
-  b.both(BODY, TAIL,
-         skin({p(-0.858f, 0.982f, 0.008f), p(-0.81f, 0.965f, 0.055f)},
-              {p(-0.852f, 0.962f, 0.008f), p(-0.80f, 0.94f, 0.058f)}, 0.003f));
-  b.add(BODY, DARK,
-        loft({{-0.52f, 0.62f, 0.76f, 0.07f},
-              {-0.42f, 0.63f, 0.76f, 0.10f},
-              {-0.30f, 0.70f, 0.755f, 0.10f},
-              {-0.2f, 0.71f, 0.755f, 0.09f}}));
-  b.both(
-      BODY, METAL,
-      tube({p(-0.16f, 0.70f, 0.125f), p(-0.38f, 0.755f, 0.13f), p(-0.52f, 0.81f, 0.105f)}, {0.012f, 0.012f, 0.011f}));
-  b.both(BODY, METAL,
-         tube({p(-0.20f, 0.60f, 0.12f), p(-0.38f, 0.71f, 0.13f), p(-0.52f, 0.80f, 0.105f)}, {0.012f, 0.012f, 0.011f}));
-  b.both(
-      BODY, DARK,
-      tube({p(-0.84f, 0.94f, 0.04f), p(-0.90f, 0.82f, 0.05f), p(-0.95f, 0.69f, 0.05f)}, {0.009f, 0.009f, 0.008f}, 8));
-  b.add(BODY, DARK,
-        skin({p(-0.905f, 0.80f, -0.09f), p(-0.905f, 0.80f, 0.09f)},
-             {p(-0.955f, 0.68f, -0.09f), p(-0.955f, 0.68f, 0.09f)}, 0.001f, 0.003f));  // plate holder
-
-  // The aluminium frame goes around the engine.
-  b.both(BODY, FRAME,
-         tube({p(0.45f, 0.82f, 0.05f), p(0.32f, 0.72f, 0.135f), p(0.14f, 0.64f, 0.165f), p(-0.04f, 0.60f, 0.16f),
-               p(-0.14f, 0.52f, 0.145f), p(-0.17f, 0.36f, 0.13f)},
-              {0.04f, 0.042f, 0.04f, 0.04f, 0.042f, 0.035f}));
-  b.add(BODY, DARK,
-        slab(0.32f,
-             {{-0.14f, 0.28f},
-              {0.05f, 0.20f},
-              {0.26f, 0.23f},
-              {0.31f, 0.38f},
-              {0.18f, 0.50f},
-              {-0.02f, 0.55f},
-              {-0.15f, 0.48f}},
-             0.03f, 4));
-  b.add(BODY, METAL,
-        slab(0.35f, {{0.09f, 0.47f}, {0.26f, 0.42f}, {0.33f, 0.60f}, {0.17f, 0.66f}}, 0.02f,
-             3));  // cylinders lean forwards 32 degrees
-  for (const float side : {-1.0f, 1.0f}) {
-    const auto cover = [&](float forward, float up, float r) {
-      b.add(BODY, DARK,
-            turned({{r, 0}, {r, side * 0.03f}, {r * 0.88f, side * 0.048f}, {0.001f, side * 0.052f}, {0.001f, 0}}, 40)
-                .moved(moveTo(p(forward, up, side * 0.15f))));
-    };
-    cover(0.13f, 0.355f, 0.082f);
-    cover(-0.03f, 0.40f, side > 0 ? 0.095f : 0.06f);
-    b.bolts(0.13f, 0.355f, side * 0.17f, 0.087f, 8);
-    b.bolts(-0.03f, 0.40f, side * 0.17f, side > 0 ? 0.1f : 0.065f, 7);
+  // The materials the game changes while you ride. All others look as they do in Blender.
+  static const std::pair<const char*, Finish> KNOWN[] = {
+      {"paint", PAINT}, {"frame", FRAME},   {"tread", TREAD}, {"spokes", SPOKES},
+      {"glass", GLASS}, {"mirror", MIRROR}, {"tail", TAIL},   {"lamp", LAMP},
+  };
+  static const char* const PARTS[] = {"body", "steering", "fork", "swingarm", "front wheel", "rear wheel"};
+  Body body;
+  body.wheels[0] = 0.30f;
+  body.wheels[1] = 0.326f;
+  body.dash = moveTo(p(0.57f, 1.0f)) * turnX(-0.62f);
+  const Model model = loadModel("s1000rr");
+  std::vector<int> finishes;
+  for (const auto& m : model.materials) {
+    int finish = FINISHES + int(body.looks.size());
+    for (const auto& [name, known] : KNOWN)
+      if (m.name == name) finish = known;
+    if (finish >= FINISHES) body.looks.push_back(lookOf(m));
+    finishes.push_back(finish);
   }
-  b.add(BODY, DARK, slab(0.30f, {{0.36f, 0.30f}, {0.40f, 0.30f}, {0.46f, 0.60f}, {0.42f, 0.60f}}, 0.008f, 2));
-  b.fins(p(0.405f, 0.32f), p(0.462f, 0.59f), 0.28f, 26);
-
-  // Exhaust: mostly under the engine, with a short silencer on the right.
-  for (int i = 0; i < 4; i++) {
-    const float x = -0.12f + 0.08f * float(i);
-    b.add(BODY, PIPE,
-          tube({p(0.32f, 0.47f, x), p(0.385f, 0.40f, x), p(0.36f, 0.24f, x), p(0.27f, 0.17f, x * 0.8f),
-                p(0.10f, 0.155f, x * 0.4f)},
-               std::vector<float>(5, 0.02f), 12));
-  }
-  b.add(
-      BODY, PIPE,
-      tube({p(0.13f, 0.155f, 0.0f), p(-0.02f, 0.155f, 0.02f), p(-0.10f, 0.16f, 0.05f)}, {0.036f, 0.032f, 0.034f}, 18));
-  b.add(BODY, PIPE,
-        slab(0.17f, {{-0.075f, 0.205f}, {-0.33f, 0.225f}, {-0.355f, 0.175f}, {-0.30f, 0.115f}, {-0.075f, 0.115f}},
-             0.025f, 4)
-            .moved(moveTo({0.075f, 0, 0})));
-  b.add(BODY, DARK, tube({p(-0.31f, 0.175f, 0.12f), p(-0.362f, 0.18f, 0.13f)}, {0.03f, 0.032f}, 20));
-  b.both(BODY, METAL,
-         slab(0.012f, {{-0.17f, 0.42f}, {-0.29f, 0.50f}, {-0.34f, 0.47f}, {-0.30f, 0.36f}, {-0.2f, 0.33f}}, 0.003f, 2)
-             .moved(moveTo({0.15f, 0, 0})));
-  b.both(BODY, DARK, tube({p(-0.29f, 0.42f, 0.155f), p(-0.30f, 0.42f, 0.24f)}, {0.011f, 0.011f}, 10));
-
-  // The fairing in three layers, with the winglets growing out of it, and the belly pan.
-  b.both(BODY, PAINT,
-         skin({p(0.13f, 0.62f, 0.188f), p(0.30f, 0.715f, 0.20f), p(0.44f, 0.755f, 0.212f), p(0.58f, 0.755f, 0.205f),
-               p(0.71f, 0.735f, 0.165f), p(0.835f, 0.675f, 0.095f)},
-              {p(0.14f, 0.585f, 0.19f), p(0.28f, 0.505f, 0.22f), p(0.41f, 0.475f, 0.235f), p(0.53f, 0.505f, 0.232f),
-               p(0.67f, 0.575f, 0.19f), p(0.81f, 0.605f, 0.115f)},
-              0.014f));
-  b.both(BODY, DARK,
-         skin({p(0.17f, 0.635f, 0.202f), p(0.33f, 0.70f, 0.218f), p(0.52f, 0.725f, 0.225f)},
-              {p(0.19f, 0.61f, 0.203f), p(0.34f, 0.65f, 0.228f), p(0.50f, 0.675f, 0.234f)}, 0.008f));
-  b.both(BODY, DARK,
-         skin({p(0.27f, 0.525f, 0.205f), p(0.36f, 0.50f, 0.215f), p(0.44f, 0.495f, 0.215f), p(0.53f, 0.52f, 0.20f)},
-              {p(0.23f, 0.28f, 0.17f), p(0.30f, 0.31f, 0.178f), p(0.37f, 0.36f, 0.178f), p(0.435f, 0.42f, 0.165f)},
-              0.012f));
-  b.both(BODY, DARK,
-         skin({p(0.44f, 0.42f, 0.16f), p(0.34f, 0.38f, 0.175f), p(0.24f, 0.32f, 0.175f), p(0.12f, 0.28f, 0.168f),
-               p(0.0f, 0.225f, 0.15f)},
-              {p(0.445f, 0.13f, 0.05f), p(0.35f, 0.112f, 0.06f), p(0.24f, 0.112f, 0.06f), p(0.12f, 0.135f, 0.08f),
-               p(0.02f, 0.19f, 0.12f)},
-              0.02f));
-  b.add(BODY, DARK,
-        skin({p(0.445f, 0.132f, -0.05f), p(0.445f, 0.132f, 0.05f)}, {p(0.24f, 0.114f, -0.06f), p(0.24f, 0.114f, 0.06f)},
-             0.004f));
-  b.add(BODY, DARK,
-        loft({{0.38f, 0.80f, 0.93f, 0.15f},
-              {0.50f, 0.77f, 0.965f, 0.17f},
-              {0.62f, 0.71f, 0.945f, 0.165f},
-              {0.72f, 0.675f, 0.875f, 0.14f},
-              {0.80f, 0.66f, 0.765f, 0.095f},
-              {0.845f, 0.665f, 0.70f, 0.05f}}));
-  b.both(BODY, LAMP,
-         slab(0.06f, {{0.785f, 0.742f}, {0.802f, 0.735f}, {0.806f, 0.752f}, {0.790f, 0.762f}}, 0.003f, 2)
-             .moved(moveTo({0.055f, 0, 0}) * turnY(0.0f)));
-  b.add(BODY, DARK, slab(0.10f, {{0.80f, 0.675f}, {0.853f, 0.675f}, {0.845f, 0.695f}, {0.80f, 0.71f}}, 0.006f, 2));
-  b.both(BODY, PAINT,
-         skin({p(0.80f, 0.675f, 0.115f), p(0.755f, 0.65f, 0.22f), p(0.72f, 0.60f, 0.305f)},
-              {p(0.62f, 0.685f, 0.205f), p(0.60f, 0.66f, 0.255f), p(0.585f, 0.61f, 0.31f)}, 0.006f, 0.007f));
-  b.both(BODY, PAINT,
-         skin({p(0.72f, 0.60f, 0.305f), p(0.585f, 0.61f, 0.31f)}, {p(0.66f, 0.535f, 0.235f), p(0.55f, 0.54f, 0.235f)},
-              0.004f, 0.007f));
-  b.add(BODY, GLASS,
-        skin({p(0.36f, 1.01f, -0.135f), p(0.43f, 1.11f, -0.095f), p(0.475f, 1.16f, -0.045f), p(0.485f, 1.17f, 0),
-              p(0.475f, 1.16f, 0.045f), p(0.43f, 1.11f, 0.095f), p(0.36f, 1.01f, 0.135f)},
-             {p(0.50f, 0.935f, -0.165f), p(0.60f, 0.95f, -0.12f), p(0.675f, 0.925f, -0.06f), p(0.69f, 0.915f, 0),
-              p(0.675f, 0.925f, 0.06f), p(0.60f, 0.95f, 0.12f), p(0.50f, 0.935f, 0.165f)},
-             0.02f, 0.004f));
-  b.both(BODY, DARK,
-         tube({p(0.56f, 0.95f, 0.13f), p(0.55f, 1.03f, 0.22f), p(0.55f, 1.06f, 0.27f)}, {0.008f, 0.009f, 0.012f},
-              10));  // mirrors
-  b.both(BODY, DARK,
-         loft({{0.53f, 1.04f, 1.12f, 0.062f, 0.4f},
-               {0.56f, 1.035f, 1.125f, 0.065f, 0.4f},
-               {0.60f, 1.05f, 1.105f, 0.045f, 0.4f}})
-             .moved(moveTo({0.33f, 0, 0})));
-  b.dash(0.57f, 1.0f, 0.62f);
-  b.edge({p(0.36f, 1.01f, -0.135f), p(0.43f, 1.11f, -0.095f), p(0.475f, 1.16f, -0.045f), p(0.485f, 1.17f, 0),
-          p(0.475f, 1.16f, 0.045f), p(0.43f, 1.11f, 0.095f), p(0.36f, 1.01f, 0.135f)});
-
-  b.front(GOLD, 0.30f, 0.16f);
-  const Vec axle = q(HALF_WHEELBASE, 0.30f);
-  b.add(FORK, DARK, b.guard(axle, 0.322f, 0.075f, 0.55f, 2.4f));
-  b.both(FORK, DARK,
-         skin({q(0.79f, 0.585f, 0.075f), q(0.66f, 0.60f, 0.085f)}, {q(0.80f, 0.34f, 0.10f), q(0.69f, 0.35f, 0.11f)},
-              0.012f));
-  // An arm on both sides, and ten thin spokes in pairs.
-  b.both(SWINGARM, METAL,
-         loft({{-0.67f, -0.04f, 0.045f, 0.018f, 0.6f},
-               {-0.58f, -0.045f, 0.05f, 0.02f, 0.6f},
-               {-0.40f, -0.05f, 0.03f, 0.02f, 0.6f},
-               {-0.2f, -0.065f, 0.045f, 0.024f, 0.6f},
-               {-0.02f, -0.055f, 0.06f, 0.03f, 0.6f},
-               {0.04f, -0.04f, 0.045f, 0.03f, 0.6f}})
-             .moved(moveTo({0.135f, 0, 0})));
-  b.add(SWINGARM, DARK, loft({{-0.15f, -0.045f, 0.06f, 0.13f, 0.6f}, {-0.02f, -0.05f, 0.055f, 0.13f, 0.6f}}));
-  b.add(SWINGARM, DARK, b.guard({0, -0.005f, 0.607f}, 0.343f, 0.09f, 0.4f, 1.7f));
-  b.add(BODY, STEEL, tube({p(-0.25f, 0.64f, 0.03f), p(-0.29f, 0.44f, 0.03f)}, {0.03f, 0.03f}, 18));
-  b.chain();
-  const Shape thin = loft({{0.035f, -0.013f, 0.013f, 0.02f, 0.4f},
-                           {0.11f, -0.010f, 0.010f, 0.016f, 0.4f},
-                           {0.21f, -0.009f, 0.009f, 0.018f, 0.4f}},
-                          14);
-  Shape other = thin;
-  const std::vector<Shape> pair = {Shape(thin).moved(turnX(-0.13f)), other.moved(turnX(0.13f))};
-  b.wheel(FRONT_WHEEL, 0.30f, pair, 5, 0.16f, true);
-  b.wheel(REAR_WHEEL, 0.326f, pair, 5, 0.11f, false);
-  return b.body;
+  for (const auto& piece : model.pieces)
+    for (int i = 0; i < int(std::size(PARTS)); i++)
+      if (piece.thing == PARTS[i]) body.pieces.push_back({Part(i), finishes[size_t(piece.material)], piece.shape});
+  return body;
 }

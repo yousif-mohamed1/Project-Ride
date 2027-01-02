@@ -5,8 +5,10 @@
 
 #include "physics.hpp"
 
-extern const double WET_REPEAT;  // the puddles repeat after this many metres
+extern const double WET_REPEAT;                // the puddles repeat after this many metres
+extern const double TUNNEL_START, TUNNEL_END;  // m on the lap
 double lapLength();
+bool inTunnel(double distance);
 double roadCurvature(double distance);
 double roadHeading(double distance);  // direction of the road in radians
 double roadSlope(double distance);    // 0.05 climbs 5 m every 100 m

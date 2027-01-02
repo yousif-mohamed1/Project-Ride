@@ -4,18 +4,16 @@
 #include "native/traffic.hpp"
 #include "render/pictures.hpp"
 
+#include <map>
 #include <random>
 
-static const float GRID = 2;  // metres between road slices
-static const int DASH_EVERY = 6, LAMP_EVERY = int(Highway::LAMP_GAP / GRID), SIGN_EVERY = 150;  // in slices
-static const float BEHIND_RAIL = 9;  // m from the middle of the road, for the signs
-
-static Shape twoSided(const Shape& s) {
-  Shape back = s;
-  return Shape(s).add(back.moved(turnY(3.14159265f)));
-}
+static const float GRID = 2;                                                  // metres between road slices
+static const int DASH_EVERY = 9, LAMP_EVERY = int(Highway::LAMP_GAP / GRID);  // in slices
+static const float BEHIND_RAIL = 9.4f;  // m from the middle of the road, for the signs
 
 void Highway::build(Graphics& g, const Config& cfg) {
+  land.build(g);
+  places.build(g, land.grass);
   const auto add = [&](const Picture& p, bool screenColors) {
     return g.addPicture(p.width, p.height, p.pixels.data(), screenColors);
   };
@@ -87,16 +85,9 @@ void Highway::build(Graphics& g, const Config& cfg) {
   look.roughness = look.metalness = 0.5f;
   metal = g.addLook(look);
   look = {};
-  look.color = light(0x0b6b3a);
-  look.glow = light(0x04351c);
-  look.roughness = 0.6f;
-  const int sign = g.addLook(look);
-  look = {};
   look.plain = 1;
   look.color = light(0xffc37a) * 14;
   const int lampGlow = g.addLook(look);
-  look.color = light(0xff5a30) * 1.6f;
-  const int reflector = g.addLook(look);
   look.picture = glow;
   look.color = light(0xffa550);
   look.opacity = 0.22f;
@@ -106,40 +97,36 @@ void Highway::build(Graphics& g, const Config& cfg) {
   mirrorPaint = g.addLook(look);  // on a wet road: long mirror images of the lamps
 
   groundShape = g.addShape(floorPlane(1400, 1400));
-  // Objects repeated along the road.
+  // Objects repeated along the road. The dashes of an Autobahn are 6 m long, with 12 m between them.
+  std::vector<float> lines;
+  for (const float middle : {0.0f, place::OTHER})
+    for (const double lane : {0.5, 1.5, 2.5}) lines.push_back(middle + float(laneX(lane)));
   objects = {
-      {g.addShape(box({0.15f, 0.01f, 4})),
-       paint,
-       DASH_EVERY,
-       {float(laneX(0.5)), float(laneX(1.5)), float(laneX(2.5))},
-       0.015f},
-      {g.addShape(box({0.12f, 0.8f, 0.12f})), metal, 2, {-8.4f, 8.4f}, 0.4f},
-      {g.addShape(cylinder(0.08f, 0.13f, 9, 32)), metal, LAMP_EVERY, {-9}, 4.5f},
-      {g.addShape(box({3.6f, 0.1f, 0.1f})), metal, LAMP_EVERY, {-7.3f}, 9},
-      {g.addShape(box({1, 0.12f, 0.35f})), lampGlow, LAMP_EVERY, {-5.6f}, 8.92f},
-      // Red reflectors on the rails, and big road signs that fly over your head.
-      {g.addShape(box({0.06f, 0.12f, 0.08f})), reflector, 4, {-8.26f, 8.26f}, 0.95f},
-      {g.addShape(cylinder(0.16f, 0.2f, 7, 32)), metal, SIGN_EVERY, {-9.2f, 9.2f}, 3.5f},
-      {g.addShape(box({18.6f, 0.35f, 0.35f})), metal, SIGN_EVERY, {0}, 6.9f},
-      {g.addShape(box({5.5f, 2, 0.12f})), sign, SIGN_EVERY, {-3.6f, 3.6f}, 6.6f},
+      {g.addShape(box({0.15f, 0.01f, 6})), paint, DASH_EVERY, lines, 0.015f},
+      {g.addShape(cylinder(0.08f, 0.13f, 9, 32)), metal, LAMP_EVERY, {-10.2f}, 4.5f, true},
+      {g.addShape(box({4.8f, 0.1f, 0.1f})), metal, LAMP_EVERY, {-7.9f}, 9, true},
+      {g.addShape(box({1, 0.12f, 0.35f})), lampGlow, LAMP_EVERY, {-5.6f}, 8.92f, true},
   };
 
-  // Speed signs before tight corners, and arrow boards on the outside of them. They shine back in
-  // the headlight like real road signs.
+  // Speed signs before tight corners, and red and white boards on the outside of them.
   signs = roadSigns(cfg);
   look = {};
-  look.plain = 1;
+  look.roughness = 0.6f;
+  const auto sign = [&](const Picture& p) {
+    look.picture = add(p, true);
+    return g.addLook(look);
+  };
+  int bends[2];
+  std::map<int, int> limits;
   for (int i = 0; i < 2; i++) {
-    look.picture = add(arrowPicture(i ? 1 : -1), true);
-    arrows[i] = g.addLook(look);
+    arrows[i] = sign(arrowPicture(i ? 1 : -1));
+    bends[i] = sign(trianglePicture(i ? 4 : 3));
   }
   for (const SpeedSign& s : signs.signs) {
-    look.picture = add(speedPicture(s.side, int(s.safe)), true);
-    plates.push_back({s.at, g.addLook(look)});
+    const int safe = int(s.safe);
+    if (!limits.count(safe)) limits[safe] = sign(limitPicture(safe));
+    plates.push_back({s.at, limits[safe], bends[s.side > 0]});
   }
-  arrowShape = g.addShape(twoSided(plane(1.1f, 1.1f)));
-  plateShape = g.addShape(twoSided(plane(1.7f, 2.3f)));
-  post = g.addShape(cylinder(0.05f, 0.05f, 2, 32));
 }
 
 // Walk along the road in small steps to find where each slice is.
@@ -156,7 +143,7 @@ void Highway::layOut(double distance) {
       z -= std::cos(middle) * (next - at);
       at = next;
       const double angle = roadHeading(next) - start;
-      Slice& s = slices[i];
+      Slice& s = slices[size_t(i)];
       s.number = number;
       s.x = float(x);
       s.z = float(z);
@@ -170,8 +157,8 @@ void Highway::layOut(double distance) {
   const double here = roadHeight(distance);
   for (Slice& s : slices) s.y = float(roadHeight(double(s.number) * GRID) - here);
   for (int i = 0; i < SLICES; i++) {
-    const Slice &a = slices[std::max(i - 1, 0)], &b = slices[std::min(i + 1, SLICES - 1)];
-    slices[i].tilt = std::atan2(b.y - a.y, float(b.number - a.number) * GRID);
+    const Slice &a = slices[size_t(std::max(i - 1, 0))], &b = slices[size_t(std::min(i + 1, SLICES - 1))];
+    slices[size_t(i)].tilt = std::atan2(b.y - a.y, float(b.number - a.number) * GRID);
   }
 }
 
@@ -179,7 +166,7 @@ bool Highway::place(Move& out, double distance, double x, double up) const {
   const double along = distance / GRID - double(slices[0].number);
   const int i = int(std::floor(along));
   if (along < 0 || i >= SLICES - 1) return false;
-  const Slice &a = slices[i], &b = slices[i + 1];
+  const Slice &a = slices[size_t(i)], &b = slices[size_t(i) + 1];
   const float part = float(along - i), angle = mix(a.angle, b.angle, part), side = float(x);
   out = facing(mix(a.tilt, b.tilt, part), -angle, 0);
   out.at = {mix(a.x, b.x, part) + side * std::cos(angle), mix(a.y, b.y, part) + float(up),
@@ -187,12 +174,22 @@ bool Highway::place(Move& out, double distance, double x, double up) const {
   return true;
 }
 
-void Highway::lamps(Scenery& scenery, int most) const {
+void Highway::lamps(Scenery& scenery, int most, bool day) const {
   int found = 0;
-  for (const Slice& s : slices) {
-    if (s.number % LAMP_EVERY != 0 || found == most) continue;
+  for (size_t i = size_t(BEHIND - 24); i < slices.size(); i++) {  // the ones far behind only waste a place
+    const Slice& s = slices[i];
+    const bool inside = inTunnel(double(s.number) * GRID);
+    if (s.number % (inside ? 10 : LAMP_EVERY) != 0 || found == most || (day && !inside)) continue;
     found++;
     Lamp lamp;
+    if (inside) {
+      lamp.at = {s.x, s.y + 6.6f, s.z};
+      lamp.range = 40;
+      lamp.size = 0.5f;
+      lamp.color = light(0xffdfae) * (most > 3 ? 150.0f : 110.0f);
+      scenery.add(lamp);
+      continue;
+    }
     lamp.at = {s.x - 5.5f * s.cos, s.y + 8.5f, s.z - 5.5f * s.sin};
     lamp.range = most > 3 ? 250 : 45;
     lamp.size = 0.3f;
@@ -201,22 +198,29 @@ void Highway::lamps(Scenery& scenery, int most) const {
   }
 }
 
-void Highway::draw(Graphics& g, bool wet, double distance) {
+void Highway::draw(Graphics& g, bool wet, bool day, double distance, double time) {
   // Water makes the road darker and shiny, and it mirrors the lamps.
   Look& road = g.looks[size_t(tarmac)];
   road.roughness = wet ? 0.6f : 0.85f;
-  road.color = Color{} * (wet ? 0.3f : 1);
+  road.color = Color{} * (day ? (wet ? 1.0f : 2.3f) : wet ? 0.3f : 1);
   road.picture = g.rays ? fineAsphalt : plainAsphalt;
   road.road = g.rays;
   road.roughPicture = wet ? water : -1;
-  road.glow = wet ? light(0x1e2836) : Color{0, 0, 0};
+  road.glow = wet && !day ? light(0x1e2836) : Color{0, 0, 0};
 
-  g.looks[size_t(paint)].glow = light(g.rays ? 0x2a2a2a : 0x555555);
+  const auto set = [&](int look, Color color, Color glow) {
+    g.looks[size_t(look)].color = color;
+    g.looks[size_t(look)].glow = glow;
+  };
+  const float shine = day ? 0 : g.rays ? 0.022f : 0.091f;  // the paint shines back in the headlight
+  set(paint, day ? Color{0.72f, 0.73f, 0.72f} : Color{}, Color{} * shine);
+  set(groundLook, day ? Color{0.055f, 0.085f, 0.028f} : light(0x11151a), {0, 0, 0});
+  set(metal, day ? Color{0.62f, 0.65f, 0.68f} : light(0x8b929c), {0, 0, 0});
+  g.looks[size_t(metal)].metalness = day ? 0.15f : 0.5f;  // by day it is dull zinc
 
   // The ground lies below the lowest piece of road in sight.
   float floor = slices[0].y;
-  for (const Slice& s : slices) floor = std::min(floor, s.y);
-  floor -= 0.3f;
+  for (const Slice& s : slices) floor = std::min(floor, s.y + (day ? land.below(s.number) : -0.3f));
   g.draw(Layer::World, Blend::Solid, groundShape, groundLook, moveTo({0, floor, 0}));
 
   // Long strips that follow the road: from (x, y) to (x, y), with the way they face.
@@ -237,23 +241,35 @@ void Highway::draw(Graphics& g, bool wet, double distance) {
   };
   const Vec up = {0, 1, 0};
   strip(Blend::Solid, tarmac, {-8, 0}, {8, 0}, up);
-  strip(Blend::Solid, paint, {-7.4f, 0.02f}, {-7.2f, 0.02f}, up);
-  strip(Blend::Solid, paint, {7.2f, 0.02f}, {7.4f, 0.02f}, up);
-  strip(Blend::Solid, metal, {-8.3f, 0.85f}, {-8.3f, 0.52f}, {1, 0, 0});
-  strip(Blend::Solid, metal, {8.3f, 0.52f}, {8.3f, 0.85f}, {-1, 0, 0});
+  const float other = place::OTHER;
+  strip(Blend::Solid, tarmac, {other - 8, 0}, {other + 8, 0}, up);
+  for (const float line : {-7.3f, 7.3f, other - 7.3f, other + 7.3f})
+    strip(Blend::Solid, paint, {line - 0.12f, 0.02f}, {line + 0.12f, 0.02f}, up);
+  // The grass between the two roads. A bridge and a tunnel have a gap there.
+  points.clear();
+  for (const Slice& s : slices) {
+    const float at = onLap(s.number), right = place::lake(at) > 0 || inTunnel(at) ? other + 8 : -8;
+    for (const float x : {other + 8, right})
+      points.push_back({{s.x + x * s.cos, s.y - 0.04f, s.z + x * s.sin}, up, x, float(s.number % 4096) * GRID});
+  }
+  g.strip(Layer::World, Blend::Solid, day ? land.grass : groundLook, points);
   // With rays the lamps light the road themselves, and the water really mirrors them.
-  if (!g.rays) strip(Blend::Added, pool, {-8, 0.03f}, {7, 0.03f}, up, 0.25f, 1, LAMP_EVERY);
-  if (wet && !g.rays) {
+  if (!g.rays && !day) strip(Blend::Added, pool, {-8, 0.03f}, {7, 0.03f}, up, 0.25f, 1, LAMP_EVERY);
+  if (wet && !g.rays && !day) {
     strip(Blend::Added, mirrorPaint, {-6.3f, 0.035f}, {-4.9f, 0.035f}, up, 0, 1, LAMP_EVERY);
     strip(Blend::Added, mirrorPaint, {-5.9f, 0.035f}, {-5.3f, 0.035f}, up, 0, 1, LAMP_EVERY);
   }
   // Earth banks from the road down to the ground, so hills are not floating in the air.
+  if (day) land.draw(g, slices, BEHIND, floor);
+  places.draw(g, slices, day, float(time),
+              [&](const Slice& s, int side, float x) { return land.height(s.number, side, x); });
   for (const float side : {-1.0f, 1.0f}) {
+    if (day) break;
     points.clear();
     for (const Slice& s : slices) {
-      const float foot = side * (8.5f + std::min(11.0f, 1.3f * (s.y - floor)));
+      const float edge = side < 0 ? other - 8 : 8, foot = edge + side * (0.5f + std::min(11.0f, 1.3f * (s.y - floor)));
       const Vec low = {s.x + foot * s.cos, floor, s.z + foot * s.sin},
-                high = {s.x + side * 8 * s.cos, s.y - 0.02f, s.z + side * 8 * s.sin};
+                high = {s.x + edge * s.cos, s.y - 0.02f, s.z + edge * s.sin};
       points.push_back({side < 0 ? low : high, up});
       points.push_back({side < 0 ? high : low, up});
     }
@@ -262,9 +278,11 @@ void Highway::draw(Graphics& g, bool wet, double distance) {
 
   std::vector<Copy> copies;
   for (const Repeated& o : objects) {
+    if (o.lamp && day) continue;
     copies.clear();
     for (const Slice& s : slices) {
       if (s.number % o.every != 0) continue;
+      if (o.lamp && inTunnel(double(s.number) * GRID)) continue;
       Move m = facing(s.tilt, -s.angle, 0);
       for (const float x : o.xs) {
         m.at = {s.x + x * s.cos, s.y + o.y, s.z + x * s.sin};
@@ -276,20 +294,24 @@ void Highway::draw(Graphics& g, bool wet, double distance) {
 
   // The road repeats: use the copy of each sign that is closest to the bike.
   const auto near = [&](double at) { return at + lapLength() * std::round((distance - at) / lapLength()); };
-  std::vector<Copy> posts, boards[2];
+  std::vector<Copy> boards[2];
   Move m;
-  for (const ArrowBoard& b : signs.boards) {
-    if (!place(m, near(b.at), -b.side * BEHIND_RAIL, 1.75)) continue;
-    boards[b.side > 0].push_back(m * turnY(float(b.side * b.turn)));  // towards the riders who arrive
-    if (place(m, near(b.at), -b.side * (BEHIND_RAIL + 0.05), 0.7)) posts.push_back(m);
-  }
-  for (int i = 0; i < 2; i++) g.draw(Layer::World, Blend::Solid, arrowShape, arrows[i], boards[i]);
-  // One on each side of the road, so a truck cannot hide it.
+  for (const ArrowBoard& b : signs.boards)
+    if (place(m, near(b.at), -b.side * BEHIND_RAIL))
+      boards[b.side > 0].push_back(m * turnY(float(b.side * b.turn)));  // towards the riders who arrive
+  for (int i = 0; i < 2; i++) places.put(g, Places::CHEVRON_SIGN, boards[i], arrows[i]);
+  // One on each side of the road, so a truck cannot hide it. The triangle above it says why.
   for (const Plate& p : plates)
-    for (const double side : {-1.0, 1.0}) {
-      if (!place(m, near(p.at), side * BEHIND_RAIL, 2.9)) continue;
-      g.draw(Layer::World, Blend::Solid, plateShape, p.look, m);
-      if (place(m, near(p.at), side * BEHIND_RAIL, 1)) posts.push_back(m);
+    for (const double x : {-10.4, 9.5}) {
+      if (!place(m, near(p.at), x)) continue;
+      places.put(g, Places::ROUND_SIGN, {Copy(m)}, p.limit);
+      places.put(g, Places::TRIANGLE_SIGN, {Copy(m * moveTo({0, 1.05f, 0}))}, p.triangle);
     }
-  g.draw(Layer::World, Blend::Solid, post, metal, posts);
+  if (!day) return;
+  for (const Slice& s : slices) {
+    if (!land.nearBridge(s.number, 0)) continue;
+    m = turnY(-s.angle);
+    m.at = {s.x, s.y, s.z};
+    places.put(g, Places::BRIDGE, {Copy(m)});
+  }
 }

@@ -5,3 +5,5 @@
 *.jpg binary
 *.ico binary
 *.wasm binary
+*.blend binary
+*.mesh binary

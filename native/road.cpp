@@ -9,32 +9,36 @@ static const double PI = 3.141592653589793;
 // Two rules keep the road from crossing itself: the turns add up to 0, and the running
 // total always stays between -85 and 85 degrees.
 static const double CORNERS[][3] = {
-    {400, 25, 700},                                                      // fast highway bends
-    {150, -45, 400}, {200, 35, 250},  {120, -70, 160}, {250, 90, 90},    // left-right-left: quick changes of direction
-    {50, -85, 90},   {150, 70, 60},   {100, 55, 130},  {250, -150, 22},  // hairpin, about 50 km/h
-    {120, 75, 45},   {150, -60, 110}, {30, 55, 110},   {200, 40, 300},  {150, -35, 500},
+    {500, 25, 900},  {250, -40, 700},                                    // out of the city
+    {150, 30, 1100},                                                     // the viaduct over the lake
+    {250, -50, 420}, {200, 60, 330},  {180, -65, 280}, {200, 70, 240},   // fast bends through the forest
+    {740, -65, 190}, {130, 80, 140},  {130, -85, 115}, {130, 60, 180},   // up the mountain
+    {700, -40, 600},                                                     // through the tunnel
+    {250, 75, 85},   {90, -85, 75},                                      // the ramps of the interchange
+    {200, 60, 420},  {200, -35, 700}, {200, 40, 650},  {200, -35, 700},  // down through the fields, into the city
 };
-static const double LAST_STRAIGHT = 900;
+static const double LAST_STRAIGHT = 800;
 static const int CORNER_COUNT = std::size(CORNERS);
 
 // Hills: {where it starts (m), how long it is (m), how much it climbs (m, minus = down)}.
-// The climbs add up to 0, so the lap joins up. Short hills at high speed are the wild ones:
-// the crest near the end of the lap throws the bike into the air.
+// The climbs add up to 0, so the lap joins up. An Autobahn climbs 7 m in 100 m at most. The short crest before the
+// mountain is the wild one: at high speed it throws the bike into the air.
 static const double HILLS[][3] = {
-    {430, 360, 9},    {830, 140, -2.5},  {1000, 340, -7},  {1380, 180, 6},  {1800, 110, -3.5},
-    {2160, 240, 10},  {2420, 380, -12},  {2830, 130, 4},   {3080, 90, -2},  {3345, 250, 9},
-    {3680, 110, -4},  {3880, 150, -5},   {4200, 160, 3},   {4380, 180, 7},  {4580, 400, -12},
-    {5560, 110, 3.5}, {5670, 110, -3.5}, {5800, 90, -1.6}, {5890, 90, 1.6},
+    {500, 400, 2},   {1200, 300, -5},   {1600, 350, 3},   {2100, 350, -3},   {2500, 450, 10},  {3050, 400, -7},
+    {3550, 450, 12}, {4100, 350, -6},   {4500, 600, 16},  {5200, 300, 8},    {5560, 110, 3.5}, {5670, 110, -3.5},
+    {5900, 750, 26}, {6750, 400, 8},    {7300, 700, -14}, {8050, 400, -8},   {8500, 300, 3},   {8900, 500, -16},
+    {9500, 450, 6},  {10000, 500, -15}, {10600, 400, 5},  {11050, 750, -25},
 };
+
+const double TUNNEL_START = 7360, TUNNEL_END = 7860;
 
 // Single bumps, like the joints of a bridge: {where (m), height (m), length (m)}.
 static const double BUMPS[][3] = {
-    {600, 0.02, 3.5}, {1120, 0.012, 3},   {1450, 0.025, 4}, {2300, 0.02, 3.5}, {3500, 0.02, 3.5},
-    {4100, 0.012, 3}, {4720, 0.015, 3.5}, {5480, 0.025, 4}, {6050, 0.02, 3.5},
+    {1640, 0.01, 4}, {2380, 0.01, 4}, {3120, 0.008, 4}, {4560, 0.01, 4.5}, {7600, 0.01, 4.5}, {8700, 0.008, 4},
 };
 
 // No road is perfectly flat: long waves and short ripples. {length (m), height (m)}
-static const double WAVES[][2] = {{37, 0.008}, {23, 0.005}, {11, 0.003}, {6.3, 0.0015}, {2.9, 0.001}};
+static const double WAVES[][2] = {{37, 0.006}, {23, 0.0035}, {11, 0.0015}, {6.3, 0.0008}, {2.9, 0.0005}};
 
 // Puddles, only used when it rains: {distance (m), x (m), length (m), width (m)}. The picture
 // of the wet road is painted from this same list, so what looks slippery really is.
@@ -144,7 +148,13 @@ double roadHeight(double distance) {
   return height;
 }
 
+bool inTunnel(double distance) {
+  const double d = onLap(distance, lapLength());
+  return d > TUNNEL_START && d < TUNNEL_END;
+}
+
 double gustAt(double distance, double speed) {
+  if (inTunnel(distance)) return 0;
   const double d = onLap(distance, lapLength());
   const auto wave = [&](double length, double size, double shift) {
     return size * sin(2 * PI * round(lapLength() / length) / lapLength() * d + shift);

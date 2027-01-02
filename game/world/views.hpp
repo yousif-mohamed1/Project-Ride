@@ -11,6 +11,8 @@ class Views {
 
  private:
   float turn = 0, pull = 0, lean = 0, look = 0, time = 0;
+  float leanRate = 0, hillRate = 0, sitRate = 0;
+  float eye = 0;       // m above the road: the height a calm head would have
   float sit = 0;       // helmet view: 1 = head up under braking, -1 = tucked in
   float sideways = 1;  // 1 = right of the bike, -1 = left
   float hill = 0;      // slope of the road ahead, followed a little late

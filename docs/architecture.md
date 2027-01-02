@@ -8,8 +8,9 @@ The game is one C++20 program for Windows. Parts only use what stands to their l
 |---|---|---|
 | `native/` | The bike, tyres, road, traffic and falls. Always 240 steps a second | Windows, pictures, sound, the player's choices |
 | `game/play/` | The numbers of each bike, the controls, the corners, and the ride with its falls, times and hints | Windows, pictures, sound |
+| `models/` | The Blender files (`.blend`), the scripts that made them (`make/`), and `export.py`, which writes the `.mesh` files that are built into the game. After changing a `.blend`, export it again: `blender --background models/cars.blend --python models/export.py` | |
 | `game/render/` | DirectX 12, the shaders, and tools to make shapes and pictures | The ride |
-| `game/world/` | Everything you see: bikes, highway, cars, garage, rain, cameras | The menu |
+| `game/world/` | Everything you see: bikes, highway, the land and the places beside it, cars, garage, rain, cameras | The menu |
 | `game/ui/` | The menu, dashboard, loading screen and saved options | DirectX |
 | `game/sound/` | The calculated engine, wind and tyres | Pictures |
 | `game/tools/` | Programs for the build and the tests. They are not in the game | |

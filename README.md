@@ -1,10 +1,10 @@
 # Project Ride
 
-A night highway superbike game for Windows, built around real motorcycle physics. You lean to turn, you countersteer, you shift by hand, and if you ask too much of the tyres, you fall off.
+A highway superbike game for Windows, on a grey rainy day or at night, built around real motorcycle physics. You lean to turn, you countersteer, you shift by hand, and if you ask too much of the tyres, you fall off.
 
 ![The start menu: a Ninja H2R in a ray traced garage](images/start-menu.jpg)
 
-The whole game is one C++ program with DirectX 12 and ray tracing. The bikes, the road and the garage are built in code: there are no 3D model files.
+The whole game is one C++ program with DirectX 12 and ray tracing. The Autobahn, the BMW, the traffic and the rider are modelled in Blender (see `models/`). The Ninja H2R, the land and the garage are built in code.
 
 ## Download
 
@@ -54,10 +54,12 @@ You need 64-bit Windows 10 or 11 and a DirectX 12 graphics card. If it is slow, 
 - **Traffic.** Cars, vans and trucks that keep their distance, brake, signal and change lanes.
 - **A wet road** with rain, puddles, reflections and less grip.
 - **A calculated engine sound**, with a supercharger. The game comes without recordings, but it can play your own (see [Engine sound](#engine-sound)).
+- **A lap of 13 km on a German Autobahn:** the city, a bridge over the lake, the forest, the mountain, a tunnel, and fields with villages and wind turbines. Traffic also comes towards you on the other side.
+- **Day or night.** By day: heavy clouds, grassy hills, woods, bridges and German road signs. You choose it in **Settings > Time of day**.
 - **Corner signs** with a safe speed, and arrow boards that show the bend at night.
-- **Three cameras:** chase, low and helmet. They look into the bend.
-
-The rider is still a simple figure, and the road is always at night.
+- **Three cameras:** chase, low and helmet. They look into the bend. The helmet camera goes where his head goes, and his neck keeps it calm over bumps. It is a small wide lens: it tips with the bike, the handlebars are out of focus, and in the rain water drops land on it.
+- **A rider with weight.** His legs soak up the bumps, the brakes tip him forwards, the wind pushes him back when he sits up, and his chest stays behind when the bike flips over. He looks into the bend, and his foot moves for the gear lever. When he falls, his body is loose: it tumbles, slides and comes to rest by itself.
+- **Mirrors that work.** With ray tracing they show the road behind you. With Fast graphics they only show the sky and the ground.
 
 ## Controls
 

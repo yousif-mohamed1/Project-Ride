@@ -1,5 +1,6 @@
 #include "world/motorcycle.hpp"
 
+#include "render/models.hpp"
 #include "render/pictures.hpp"
 
 static const float PI = 3.14159265f;
@@ -45,29 +46,31 @@ void Motorcycle::build(Graphics& g) {
   bright.plain = 1;
   bright.color = light(0xeaf2ff) * 8;
   looks[LAMP] = g.addLook(bright);
+  looks[SILVER] = look(0xa4a9b0, 0.5f, 0.15f);
+  looks[RED] = look(0xd8141a, 0.45f);
+  looks[MIRROR] = look(0xe2e6ea, 0.03f, 1);
   // The rider.
-  suit = look(0x2b303b, 0.55f);
-  red = look(0xa8161b, 0.5f);
-  black = look(0x101216, 0.5f);
-  white = look(0xe9ecf1, 0.25f, 0, 1);
-  torso = limb(g, suit, 0.155f, 0.175f, 0.8f);
-  humpShape = g.addShape(ball(0.11f, 16, 12).moved(stretch({0.8f, 1.7f, 0.7f})));
-  const Move helmet = stretch({0.92f, 1, 1.12f});
-  shell = g.addShape(ball(0.14f, 24, 18).moved(helmet));
-  visor = g.addShape(ball(0.142f, 24, 12, PI * 1.12f, PI * 0.76f, 1.15f, 0.65f).moved(helmet));
-  bootShape = g.addShape(box({0.09f, 0.09f, 0.27f}));
-  for (Half& s : sides) {
-    s.upperArm = limb(g, suit, 0.07f, 0.05f);
-    s.foreArm = limb(g, red, 0.05f, 0.042f);
-    s.glove = limb(g, black, 0.045f, 0.045f);
-    s.thigh = limb(g, suit, 0.095f, 0.07f);
-    s.shin = limb(g, red, 0.068f, 0.05f);
-  }
+  static const char* const NAMES[] = {"torso",         "helmet",         "upper arm left", "upper arm right",
+                                      "forearm left",  "forearm right",  "hand left",      "hand right",
+                                      "thigh left",    "thigh right",    "shin left",      "shin right",
+                                      "boot leg left", "boot leg right", "boot left",      "boot right"};
+  const ::Model rider = loadModel("rider");
+  std::vector<int> cloth;
+  for (const auto& m : rider.materials) cloth.push_back(g.addLook(lookOf(m)));
+  for (const auto& p : rider.pieces)
+    for (int i = 0; i < RIDER_PARTS; i++)
+      if (p.thing == NAMES[i]) worn[i].push_back({g.addShape(p.shape), cloth[size_t(p.material)]});
 }
 
 void Motorcycle::addModel(Graphics& g, const Body& body) {
   Model m;
-  for (const auto& piece : body.pieces) m.pieces.push_back({piece.part, piece.finish, g.addShape(piece.shape)});
+  std::vector<int> own;
+  for (const Look& l : body.looks) own.push_back(g.addLook(l));
+  for (const auto& p : body.pieces) {
+    const bool known = p.finish < FINISHES;
+    m.pieces.push_back({p.part, known ? looks[p.finish] : own[size_t(p.finish - FINISHES)], g.addShape(p.shape),
+                        known ? Finish(p.finish) : FINISHES});
+  }
   m.wheels[0] = body.wheels[0];
   m.wheels[1] = body.wheels[1];
   m.dash = body.dash;
@@ -94,16 +97,6 @@ Move Motorcycle::contact(int i) const {
   const float air = (root * frame)({0, 0, i ? HALF_WHEELBASE : -HALF_WHEELBASE}).y - at.at.y;
   const float size = 1 + 3 * std::max(0.0f, air);
   return moveTo(at.at + Vec{0, 0.012f, 0}) * turnY(yaw) * stretch({size, 1, size});
-}
-
-Motorcycle::Limb Motorcycle::limb(Graphics& g, int look, float startSize, float endSize, float flat) {
-  return {g.addShape(cylinder(endSize, startSize, 1, 16)),
-          g.addShape(ball(startSize, 16, 12)),
-          g.addShape(ball(endSize, 16, 12)),
-          look,
-          flat,
-          {},
-          {0, 1, 0}};
 }
 
 void Motorcycle::update(const View& view, float dt) {
@@ -185,39 +178,61 @@ static Vec findJoint(Vec from, Vec to, float upper, float lower, Vec pole) {
   return from + line * along + normalize(pole - line * dot(pole, line)) * out;
 }
 
-void Motorcycle::fallenRider(Move at, const Falling& rider, float time, float loose) {
-  thrown = true;
-  const float pitch = std::asin(std::clamp(-at.z.y, -1.0f, 1.0f));
-  // Lying along the road, turning around the length of the body.
-  person = facing(pitch - PI / 2, std::atan2(at.z.x, at.z.z) - float(rider.yaw), 0) * turnY(float(rider.roll));
-  person.at = at.at;
-  const auto swing = [&](float speed, float shift) { return loose * std::sin(time * speed + shift); };
-  // The hips are the centre and the spine points up; "person" lays everything down.
-  const Vec chest = {0.05f * swing(5, 0), 0.46f, 0.06f * swing(4, 1)};
-  torso.from = {};
-  torso.to = chest;
-  hump = moveTo(chest + Vec{0, 0.05f, 0.13f});
-  head = chest + Vec{0, 0.26f, -0.03f};
-  headMove = moveTo(head) * turnX(0.25f * swing(6, 2)) * turnY(0.3f * swing(5, 3));
+// A piece of the rider: it starts at "from", its y points to "to" and its z as much as possible to "back".
+static Move along(Vec from, Vec to, Vec back) {
+  const Vec y = normalize(to - from), z = normalize(back - y * dot(back, y));
+  return {cross(y, z), y, z, from};
+}
+
+void Motorcycle::fallenRider(Move at, const Falling& rider, double kind, float rail, float dt) {
+  const auto joint = [&](int which, int side) -> Vec& { return loose.joints[which + side]; };
+  if (!thrown) {  // he leaves the bike exactly as he sat on it
+    thrown = true;
+    const auto place = [&](Vec p) { return seated(p) - road; };
+    for (int i = 0; i < 2; i++) {
+      const Half& s = sides[i];
+      const float side = i ? 1.0f : -1.0f;
+      joint(HIP, i) = place(s.hip);
+      joint(SHOULDER, i) = place(chest + Vec{side * 0.17f, 0, 0});
+      joint(ELBOW, i) = place(s.elbow);
+      joint(HAND, i) = place(s.wrist);
+      joint(KNEE, i) = place(s.knee);
+      joint(FOOT, i) = place(s.ankle);
+    }
+    loose.joints[HEAD] = place(head);
+    // Falling sideways, or head first over the front, or onto his back.
+    const float roll = float(rider.rollRate);
+    Vec turning = {0, 0, -roll};
+    if (kind == fall::HIGH_SIDE) turning.x = -2;
+    if (kind == fall::BACKWARDS) turning.x = 2;
+    if (kind == fall::OVER_THE_FRONT || kind == fall::HIT) turning = {-std::abs(roll), 0, -0.25f * roll};
+    loose.start(turning, float(rider.rise));
+  }
+  const Move lying = root * frame;
+  const auto seen = [&](Vec way) { return Vec{dot(at.x, way), dot(at.y, way), dot(at.z, way)}; };
+  const Move wreck = {seen(lying.x), seen(lying.y), seen(lying.z), seen(lying.at - at.at)};
+  loose.step({float(rider.across), 0, -float(rider.along)}, -rail - float(rider.x), rail - float(rider.x), dt, &wreck);
+
+  person = at;
+  hips = (joint(HIP, 0) + joint(HIP, 1)) * 0.5f;
+  chest = (joint(SHOULDER, 0) + joint(SHOULDER, 1)) * 0.5f;
+  const Vec spine = normalize(chest - hips);
+  across = joint(SHOULDER, 1) - joint(SHOULDER, 0);
+  across = normalize(across - spine * dot(across, spine));
+  head = loose.joints[HEAD];
+  const Vec neck = normalize(head - chest);
+  const Vec ears = normalize(across - neck * dot(across, neck));
+  headMove = Move{ears, neck, cross(ears, neck), head} * turnX(0.5f);
   for (int i = 0; i < 2; i++) {
     Half& s = sides[i];
     const float side = i ? 1.0f : -1.0f;
-    const Vec shoulder = chest + Vec{side * 0.17f, 0, 0};
-    const Vec hand = {side * (0.52f + 0.12f * swing(9, side)), chest.y + 0.12f + 0.3f * swing(7, 2 * side),
-                      0.05f + 0.2f * swing(8, side)};
-    const Vec elbow = findJoint(shoulder, hand, 0.31f, 0.3f, {side * 0.3f, -1, 0.2f});
-    const Vec hip = {side * 0.1f, -0.03f, 0},
-              foot = {side * (0.24f + 0.1f * swing(6, side)), -0.74f + 0.08f * swing(7, side),
-                      0.02f + 0.22f * swing(8, 3 * side)};
-    const Vec knee = findJoint(hip, foot, 0.42f, 0.42f, {side * 0.5f, 0.1f, -1});
-    s.upperArm.from = shoulder;
-    s.upperArm.to = s.foreArm.from = elbow;
-    s.foreArm.to = s.glove.from = hand;
-    s.glove.to = hand + Vec{side * 0.05f, 0, 0};
-    s.thigh.from = hip;
-    s.thigh.to = s.shin.from = knee;
-    s.shin.to = foot;
-    s.boot = moveTo(foot + Vec{0, -0.04f, -0.07f}) * turnX(0.5f);
+    s = {joint(SHOULDER, i), joint(ELBOW, i), joint(HAND, i), joint(HIP, i), joint(KNEE, i), joint(FOOT, i), {}, {}};
+    // The back of the hand is on the outside of the arm.
+    s.glove = along(s.wrist, s.wrist + (s.wrist - s.elbow), across * side + spine * 0.5f);
+    // The boot points away from the shin, towards the side the knee bends to.
+    const Vec shin = normalize(s.knee - s.ankle);
+    const Vec sideways = normalize(across - shin * dot(across, shin));
+    s.boot = Move{sideways, shin, cross(sideways, shin), s.ankle} * turnX(-0.5f);
   }
 }
 
@@ -225,7 +240,9 @@ void Motorcycle::sit(const View& view, float dt) {
   if (thrown) {
     thrown = false;
     legOut = footDown = 0;
+    sitting.settle();
   }  // back on the bike
+  sitting.update(view, dt);
   // Where the body is comes from the physics, because its weight changes how the bike rides.
   const auto ease = [&](float speed) { return 1 - std::exp(-speed * dt); };
   const float hang = limit(view.bodySide / 0.2, -1, 1);  // how far the body hangs off to the inside
@@ -237,53 +254,50 @@ void Motorcycle::sit(const View& view, float dt) {
   const bool stopped = view.speed < 1.5 && view.throttle < 0.05;
   footDown += ((stopped ? 1.0f : 0.0f) - footDown) * ease(6);
 
-  const float angle = crouch > 0 ? mix(0.93f, 1.2f, crouch) : mix(0.93f, 0.78f, -crouch);
-  const Vec hips = {0.15f * hang + 0.08f * footDown, 0.98f - 0.03f * std::abs(hang) - 0.05f * footDown,
-                    0.34f + float(view.bodyBack)};
+  const float angle = (crouch > 0 ? mix(0.93f, 1.2f, crouch) : mix(0.93f, 0.78f, -crouch)) + sitting.nod;
+  hips = {0.15f * hang + 0.08f * footDown, 0.98f - 0.03f * std::abs(hang) - 0.05f * footDown + sitting.up,
+          0.34f + float(view.bodyBack)};
   const Vec spine = normalize({0.24f * hang, std::cos(angle), -std::sin(angle)});
-  const Vec chest = hips + spine * 0.46f;
-  torso.from = hips;
-  torso.to = chest;
-  hump = moveTo(chest + spine * -0.06f + Vec{0, 0.12f, 0}) * turnX(-angle);
+  chest = hips + spine * 0.46f + Vec{sitting.sway, 0, 0};
+  const Move twist = turnY(-0.3f * sitting.gaze);  // the shoulders turn with the head
+  across = twist.x;
   // Eyes level with the horizon, looking through the corner.
-  head = chest + spine * 0.12f + Vec{0.06f * hang, 0.15f, 0};
-  headMove = moveTo(head) * facing(0.08f, -0.45f * hang, 0.6f * float(view.lean));
+  head = chest + spine * 0.12f + Vec{0.06f * hang + 0.4f * sitting.sway, 0.15f, -0.15f * sitting.neck};
+  headMove = moveTo(head) * facing(0.08f - sitting.neck, -sitting.gaze - 0.15f * hang, 0.6f * float(view.lean));
 
   for (int i = 0; i < 2; i++) {
     Half& s = sides[i];
     const float side = i ? 1.0f : -1.0f;
     const float inside = std::max(0.0f, side * hang);  // 1 on the inside of the corner
-    const Vec hand = steering({side * 0.3f, -0.085f, 0.07f});
-    const Vec shoulder = {chest.x + side * 0.17f, chest.y - side * 0.05f * hang, chest.z};
-    const Vec elbow = findJoint(shoulder, hand, 0.31f, 0.3f, {side * (0.9f + 0.5f * inside), -0.7f, 0.35f});
-    const Vec hip = hips + Vec{side * 0.1f, -0.03f, -0.02f};
-    Vec foot = {side * 0.2f, 0.475f, 0.36f};
-    foot = side < 0 ? foot + (Vec{-0.44f, 0.42f, 0.36f} - foot) * legOut
-                    : foot + (Vec{0.36f, 0.1f, 0.2f} - foot) * footDown;
-    const Vec knee =
-        findJoint(hip, foot, 0.42f, 0.42f, {side * (0.2f + 1.5f * inside), 0.15f, -1});  // the inside knee opens out
-    s.upperArm.from = shoulder;
-    s.upperArm.to = s.foreArm.from = elbow;
-    s.foreArm.to = s.glove.from = hand;
-    s.glove.to = hand - Vec{side * 0.07f, 0, 0};
-    s.thigh.from = hip;
-    s.thigh.to = s.shin.from = knee;
-    s.shin.to = foot;
-    s.boot = moveTo(foot + Vec{0, -0.05f, -0.07f}) * turnX(-0.35f * (side > 0 ? 1 - footDown : 1)) *
-             turnY(-side * 0.5f * inside);
-  }
-}
+    const float tucked = std::max(0.0f, crouch);
+    s.shoulder = chest + across * (side * 0.17f) - Vec{0, side * 0.05f * hang, 0};
+    // The fist holds the grip, and the wrist is behind it, in line with the forearm.
+    const Vec grip = steering({side * 0.278f, -0.108f, 0.059f}),
+              bar = steering.turn({0.946f, side * -0.074f, side * 0.315f});
+    const Vec pole = {side * (0.9f + 0.5f * inside - 0.3f * tucked), -0.7f, 0.35f};
+    s.wrist = grip;
+    for (int round = 0; round < 2; round++) {
+      s.elbow = findJoint(s.shoulder, s.wrist, 0.31f, 0.3f, pole);
+      Vec arm = normalize(grip - s.elbow) + Vec{0, 0, -0.5f};
+      arm = normalize(arm - bar * dot(arm, bar));
+      s.glove = {bar, arm, cross(bar, arm), {}};
+      s.wrist = grip - s.glove.turn({0, 0.075f, -0.010f});
+    }
+    s.glove.at = s.wrist;
 
-// The shortest turn that makes "up" point along this direction.
-static Move pointing(Vec to) {
-  const Vec axis = {to.z, 0, -to.x};  // up x to
-  const float c = to.y;
-  if (c < -0.9999f) return stretch({1, -1, -1});
-  const float k = 1 / (1 + c);
-  return {{axis.x * axis.x * k + c, axis.z, axis.x * axis.z * k},
-          to,
-          {axis.x * axis.z * k, -axis.x, axis.z * axis.z * k + c},
-          {}};
+    s.hip = hips + Vec{side * 0.1f, -0.03f, -0.02f};
+    // The ball of the foot is on the peg. To change gear the left toes go up.
+    const float onPeg = side > 0 ? 1 - footDown : 1 - legOut;
+    s.boot = turnY(-side * 0.5f * inside) * turnX(-0.35f * onPeg + (side < 0 ? 0.25f * sitting.toes : 0.0f));
+    s.ankle = Vec{side * 0.205f, 0.42f, 0.2975f} + s.boot.turn({0, 0.107f, 0.10f});
+    s.ankle = side < 0 ? s.ankle + (Vec{-0.44f, 0.42f, 0.36f} - s.ankle) * legOut
+                       : s.ankle + (Vec{0.36f, 0.1f, 0.2f} - s.ankle) * footDown;
+    s.knee = findJoint(s.hip, s.ankle, 0.42f, 0.42f,
+                       {side * (0.2f + 1.5f * inside), 0.15f, -1});  // the inside knee opens out
+    s.boot.at = s.ankle;
+  }
+  seated = body();
+  road = {float(view.x), 0, 0};
 }
 
 void Motorcycle::draw(Graphics& g, bool braking, bool fromHelmet, bool alone) const {
@@ -313,27 +327,37 @@ void Motorcycle::draw(Graphics& g, bool braking, bool fromHelmet, bool alone) co
       g.draw(layer, Blend::Glass, p.shape, ghost, copies);
       continue;
     }
-    put(p.shape, looks[p.finish], places[p.part], p.finish == GLASS ? Blend::Glass : Blend::Solid);
+    put(p.shape, p.look, places[p.part], p.finish == GLASS ? Blend::Glass : Blend::Solid);
   }
 
   if (alone) return;
-  const Move me = thrown ? person : onBody;
-  const auto between = [&](const Limb& l) {
-    const Vec way = l.to - l.from;
-    const float far = length(way);
-    const Move at = me * moveTo(l.from) * pointing(way * (1 / far)) * stretch({1, 1, l.flat});
-    put(l.tube, l.look, at * moveTo({0, far / 2, 0}) * stretch({1, far, 1}));
-    put(l.start, l.look, at);
-    put(l.end, l.look, at * moveTo({0, far, 0}));
+  drawRider(g, fromHelmet);
+}
+
+void Motorcycle::drawRider(Graphics& g, bool fromHelmet) const {
+  const Move me = thrown ? person : body();
+  const auto put = [&](int part, const Move& at) {
+    // We look out of the helmet from between the shoulders. What is there cannot be seen, but it has a shadow.
+    const Layer layer = fromHelmet && part < FOREARM ? Layer::Unseen : Layer::Bike;
+    for (const Worn& w : worn[part]) g.draw(layer, Blend::Solid, w.shape, w.look, Copy(me * at));
   };
-  if (fromHelmet) layer = Layer::Unseen;  // we look out of it, but it has a shadow
-  between(torso);
-  put(humpShape, red, me * hump);
-  put(shell, white, me * headMove);
-  put(visor, black, me * headMove);
-  layer = Layer::Bike;
-  for (const Half& s : sides) {
-    for (const Limb* l : {&s.upperArm, &s.foreArm, &s.glove, &s.thigh, &s.shin}) between(*l);
-    put(bootShape, black, me * s.boot);
+  const Vec spine = normalize(chest - hips), back = cross(across, spine);
+  put(TORSO, along(hips, chest, back));
+  put(HELMET, headMove);
+  for (int i = 0; i < 2; i++) {
+    const Half& s = sides[i];
+    const float side = i ? 1.0f : -1.0f;
+    // Limbs turn so that the elbow and the knee bend the right way.
+    const Vec arm = s.elbow - (s.shoulder + s.wrist) * 0.5f + back * 0.03f,
+              leg = (s.hip + s.ankle) * 0.5f - s.knee + back * 0.03f;
+    const Vec outside = across + spine * (0.6f * side);
+    put(UPPER_ARM + i, along(s.shoulder, s.elbow, cross(outside, s.elbow - s.shoulder)));
+    // These hang down, so their left is the other way round.
+    put(FOREARM + 1 - i, along(s.elbow, s.wrist, arm));
+    put(THIGH + 1 - i, along(s.hip, s.knee, leg));
+    put(SHIN + 1 - i, along(s.knee, s.ankle, leg));
+    put(GLOVE + i, s.glove);
+    put(BOOT_LEG + i, along(s.ankle, s.knee, s.boot.z));
+    put(BOOT + i, s.boot);
   }
 }

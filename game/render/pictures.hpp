@@ -9,8 +9,13 @@ struct Picture {
 };  // 4 bytes each: red, green, blue, 255
 
 void startPictures();
-Picture arrowPicture(int side);  // side: 1 = right, -1 = left
-Picture speedPicture(int side, int kmh);
+// Signs of the Autobahn.
+Picture arrowPicture(int side);     // red and white. side: 1 = right, -1 = left
+Picture limitPicture(int kmh);      // 0 = the end of all limits
+Picture trianglePicture(int kind);  // 0 = a jam, 1 = deer, 2 = side wind, 3 = a bend to the left, 4 = to the right
+Picture boardPicture(int kind, bool right);  // the two blue boards over the road, three kinds
+Picture exitPicture();
+Picture phonePicture();
 // White in the middle, fading to black at the edge. half: how bright it is at "at" (0..1) of the way.
 Picture softSpot(int size, float start, float at, float half);
 // Rubber, one block of the pattern: TREAD_WIDE m across. slick: a race tyre, without grooves, only the marks of the

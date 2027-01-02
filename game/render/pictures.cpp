@@ -43,48 +43,151 @@ static Picture paint(int width, int height, const std::function<void(Gdiplus::Gr
   return result;
 }
 
-static const Color YELLOW(255, 0xff, 0xc6, 0x1a), BLACK(255, 16, 16, 16);
+static const Color WHITE(255, 236, 238, 236), BLACK(255, 16, 16, 16), RED(255, 190, 12, 22), BLUE(255, 0, 66, 140);
 
-Picture arrowPicture(int side) {
-  return paint(128, 128, [&](Gdiplus::Graphics& g) {
-    g.Clear(YELLOW);
-    if (side < 0) {
-      g.TranslateTransform(128, 0);
-      g.ScaleTransform(-1, 1);
-    }
-    const PointF points[] = {{22, 10}, {62, 10}, {106, 64}, {62, 118}, {22, 118}, {66, 64}};
-    SolidBrush black(BLACK);
-    g.FillPolygon(&black, points, 6);
-  });
+// Letters in the middle of x, standing on the line y. Bahnschrift is the lettering of German road signs.
+static void write(Gdiplus::Graphics& g, const wchar_t* text, float size, float x, float y, const Color& color,
+                  StringAlignment align = StringAlignmentCenter) {
+  FontFamily road(L"Bahnschrift"), plain(L"Segoe UI");
+  const FontFamily& family = road.IsAvailable() ? road : plain;
+  StringFormat format(StringFormat::GenericTypographic());
+  format.SetAlignment(align);
+  const float up = size * float(family.GetCellAscent(FontStyleBold)) / float(family.GetEmHeight(FontStyleBold));
+  Gdiplus::Font font(&family, size, FontStyleBold, UnitPixel);
+  SolidBrush brush(color);
+  g.DrawString(text, -1, &font, PointF(x, y - up), &format, &brush);
 }
 
-Picture speedPicture(int side, int kmh) {
-  return paint(256, 346, [&](Gdiplus::Graphics& g) {
-    g.Clear(YELLOW);
-    Pen border(BLACK, 8), line(BLACK, 26);
-    g.DrawRectangle(&border, 10, 10, 236, 326);
-    SolidBrush black(BLACK);
-    FontFamily family(L"Segoe UI");
-    StringFormat middle(StringFormat::GenericTypographic());
-    middle.SetAlignment(StringAlignmentCenter);
-    // write: letters of this size, standing on the line y.
-    const auto write = [&](const std::wstring& text, float size, float y) {
-      const float up = size * float(family.GetCellAscent(FontStyleBold)) / float(family.GetEmHeight(FontStyleBold));
-      Gdiplus::Font font(&family, size, FontStyleBold, UnitPixel);
-      g.DrawString(text.c_str(), -1, &font, PointF(128, y - up), &middle, &black);
-    };
-    write(std::to_wstring(kmh), 112, 292);
-    write(L"km/h", 30, 325);
+Picture arrowPicture(int side) {
+  return paint(256, 134, [&](Gdiplus::Graphics& g) {
+    g.Clear(WHITE);
     if (side < 0) {
       g.TranslateTransform(256, 0);
       g.ScaleTransform(-1, 1);
     }
-    // An arrow that goes up and then bends to the right.
-    GraphicsPath path;
-    path.AddBezier(PointF(84, 190), PointF(84, 118), PointF(109.3f, 82), PointF(160, 82));
-    g.DrawPath(&line, &path);
-    const PointF head[] = {{152, 42}, {212, 82}, {152, 122}};
-    g.FillPolygon(&black, head, 3);
+    SolidBrush red(RED);
+    for (int i = 0; i < 3; i++) {
+      const float x = 8 + 86 * float(i);
+      const PointF points[] = {{x, 0}, {x + 38, 0}, {x + 72, 67}, {x + 38, 134}, {x, 134}, {x + 34, 67}};
+      g.FillPolygon(&red, points, 6);
+    }
+  });
+}
+
+Picture limitPicture(int kmh) {
+  return paint(256, 256, [&](Gdiplus::Graphics& g) {
+    g.Clear(WHITE);
+    if (kmh) {
+      Pen ring(RED, 34);
+      g.DrawEllipse(&ring, 20, 20, 216, 216);
+      const std::wstring text = std::to_wstring(kmh);
+      write(g, text.c_str(), text.size() > 2 ? 104.0f : 128.0f, 128, text.size() > 2 ? 164.0f : 172.0f, BLACK);
+    } else {  // the end of all limits
+      Pen edge(BLACK, 5), line(BLACK, 9);
+      g.DrawEllipse(&edge, 5, 5, 246, 246);
+      for (int i = 0; i < 5; i++) {
+        const float x = 19 * float(i - 2);
+        g.DrawLine(&line, 40 + x, 216 + x, 216 + x, 40 + x);
+      }
+    }
+  });
+}
+
+// kind: 0 = a traffic jam, 1 = deer, 2 = side wind, 3 = a bend to the left, 4 = to the right.
+Picture trianglePicture(int kind) {
+  return paint(256, 256, [&](Gdiplus::Graphics& g) {
+    g.Clear(RED);
+    g.TranslateTransform(128, 159);  // the middle of the triangle
+    SolidBrush white(WHITE), black(BLACK);
+    const PointF inside[] = {{0, -87}, {75, 43}, {-75, 43}};
+    g.FillPolygon(&white, inside, 3);
+    Pen line(BLACK, 13);
+    line.SetStartCap(LineCapRound);
+    line.SetEndCap(LineCapRound);
+    line.SetLineJoin(LineJoinRound);
+    if (kind == 0) {
+      for (int i = 0; i < 3; i++) {
+        const float y = 30 - 27 * float(i), size = 1 - 0.2f * float(i);
+        g.FillRectangle(&black, -18 * size, y - 16 * size, 36 * size, 18 * size);
+        g.FillRectangle(&black, -12 * size, y - 24 * size, 24 * size, 12 * size);
+      }
+    } else if (kind == 1) {
+      const PointF body[] = {{-34, 2}, {-28, -12}, {10, -14}, {22, -36}, {36, -34}, {30, -22}, {24, 2},
+                             {36, 18}, {26, 24},   {10, 4},   {-18, 4},  {-34, 30}, {-42, 26}};
+      g.FillPolygon(&black, body, 13);
+      Pen horn(BLACK, 4);
+      g.DrawLine(&horn, 24, -36, 14, -54);
+      g.DrawLine(&horn, 28, -36, 30, -56);
+    } else if (kind == 2) {
+      Pen pole(BLACK, 6);
+      g.DrawLine(&pole, -42, 36, -42, -16);
+      const PointF sock[] = {{-38, -18}, {34, -4}, {34, 10}, {-38, 14}};
+      g.FillPolygon(&black, sock, 4);
+      SolidBrush red(RED);
+      g.FillRectangle(&red, -14, -12, 14, 24);
+      g.FillRectangle(&red, 14, -6, 12, 17);
+    } else {
+      if (kind == 3) g.ScaleTransform(-1, 1);
+      g.DrawBezier(&line, -22, 32, -24, -4, -8, -14, 16, -20);
+      const PointF head[] = {{8, -40}, {42, -26}, {18, 2}};
+      g.FillPolygon(&black, head, 3);
+    }
+  });
+}
+
+// The blue boards over the road. The left one says where you go straight on, the right one where you can leave.
+Picture boardPicture(int kind, bool right) {
+  static const wchar_t* const FAR_TOWNS[][3] = {{L"Frankfurt", L"W\u00fcrzburg", L"Kassel"},
+                                                {L"Stuttgart", L"M\u00fcnchen", L"Ulm"},
+                                                {L"K\u00f6ln", L"Hannover", L"Berlin"}};
+  static const wchar_t* const NEAR_TOWNS[][2] = {
+      {L"Neustadt", L"Altheim"}, {L"Bergdorf", L"Seefeld"}, {L"Waldau", L"Kirchheim"}};
+  static const wchar_t* const ROADS[] = {L"A 3", L"A 8", L"A 7"};
+  return paint(1024, 442, [&](Gdiplus::Graphics& g) {
+    g.Clear(BLUE);
+    SolidBrush white(WHITE);
+    Pen border(WHITE, 9), line(WHITE, 24);
+    g.DrawRectangle(&border, 14, 14, 995, 413);
+    if (right) {
+      write(g, NEAR_TOWNS[kind][0], 104, 70, 150, WHITE, StringAlignmentNear);
+      write(g, NEAR_TOWNS[kind][1], 104, 70, 275, WHITE, StringAlignmentNear);
+      write(g, L"1000 m", 80, 70, 390, WHITE, StringAlignmentNear);
+      g.DrawLine(&line, 800, 360, 900, 150);
+      const PointF head[] = {{858, 140}, {940, 62}, {950, 178}};
+      g.FillPolygon(&white, head, 3);
+      return;
+    }
+    for (int i = 0; i < 3; i++) write(g, FAR_TOWNS[kind][i], 98, 70, 130 + 118 * float(i), WHITE, StringAlignmentNear);
+    // The number of the Autobahn, white on blue in a white frame with cut corners.
+    const PointF shield[] = {{742, 60}, {918, 60}, {950, 100}, {918, 140}, {742, 140}, {710, 100}};
+    Pen thin(WHITE, 8);
+    g.DrawPolygon(&thin, shield, 6);
+    write(g, ROADS[kind], 66, 830, 123, WHITE);
+    for (const float x : {760.0f, 900.0f}) {  // these lanes
+      g.DrawLine(&line, x, 200.0f, x, 320.0f);
+      const PointF head[] = {{x - 46, 310}, {x + 46, 310}, {x, 392}};
+      g.FillPolygon(&white, head, 3);
+    }
+  });
+}
+
+Picture exitPicture() {
+  return paint(512, 250, [&](Gdiplus::Graphics& g) {
+    g.Clear(BLUE);
+    Pen border(WHITE, 6), line(WHITE, 18);
+    g.DrawRectangle(&border, 8, 8, 495, 233);
+    write(g, L"Ausfahrt", 88, 200, 150, WHITE);
+    g.DrawLine(&line, 392, 190, 444, 100);
+    SolidBrush white(WHITE);
+    const PointF head[] = {{412, 92}, {472, 46}, {474, 124}};
+    g.FillPolygon(&white, head, 3);
+  });
+}
+
+Picture phonePicture() {
+  return paint(128, 128, [&](Gdiplus::Graphics& g) {
+    g.Clear(BLUE);
+    write(g, L"SOS", 52, 64, 82, WHITE);
   });
 }
 

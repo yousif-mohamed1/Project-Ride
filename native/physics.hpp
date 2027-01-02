@@ -17,19 +17,19 @@ struct Config {
          engineBrakeAtRedline = 0, overRevBrake = 0, ramAir = 0, revUp = 0, revDown = 0, limiterDrop = 0,
          clutchBite = 0, engineInertia = 0, primaryRatio = 0, finalRatio = 0, drivetrainEfficiency = 0, shiftTime = 0,
          maxBrakeForce = 0, springRate = 0, springDamping = 0, wheelDrop = 0, squatRatio = 0, springTravel = 0,
-         wheelWeight = 0, tyreSpring = 0, endDamping = 0, frontLift = 0, maxWheelie = 0, rearLift = 0, maxStoppie = 0,
-         liftSpeed = 0, pullHelp = 0, pitchSize = 0, pitchControl = 0, casterAngle = 0, trail = 0, steerInertia = 0,
-         standUp = 0, armHold = 0, steerDelay = 0, steeringDamper = 0, frontStiffness = 0, tyreGrip = 0, maxLean = 0,
-         maxLeanFast = 0, bodyRoll = 0, armDelay = 0, hangOff = 0, bodyLead = 0, riderMass = 0, riderHeight = 0,
-         bodyPace = 0, bodyStrength = 0, slideBack = 0, slideForward = 0, tuckDown = 0, sitUpDrag = 0, rollStart = 0,
-         rollIn = 0, rollStartUntil = 0, rollUp = 0, rollFlip = 0, riderStrength = 0, balance = 0, countersteer = 0,
-         anticipation = 0, tapSoftness = 0, tightestTurn = 0, corneringAssist = 0, straightenAssist = 0,
-         tyrePeakSlip = 0, tyreShape = 0, rearTyreRound = 0, camberGrip = 0, rollSize = 0, tractionSlip = 0,
-         leanSlip = 0, engineBrakeSlip = 0, wheelInertia = 0, frontWheelInertia = 0, tyreRound = 0, catchSlide = 0,
-         yawDamping = 0, yawDampingFast = 0, heatLoss = 0, tyreWarmth = 0, tyreCooling = 0, tyreHeatSize = 0,
-         loadSlip = 0, maxSlide = 0, waterCleared = 0, railDistance = 0, railFriction = 0, leanGripLoss = 0,
-         crashes = 0, abs = 0, absLeanError = 0, absLeanBite = 0, fallSlide = 0, highSideKick = 0, hitCrash = 0,
-         slideControl = 0;
+         wheelWeight = 0, tyreSpring = 0, endDamping = 0, calmUntil = 0, fastDamping = 0, frontLift = 0, maxWheelie = 0,
+         rearLift = 0, maxStoppie = 0, liftSpeed = 0, pullHelp = 0, pitchSize = 0, pitchControl = 0, casterAngle = 0,
+         trail = 0, steerInertia = 0, standUp = 0, armHold = 0, steerDelay = 0, steeringDamper = 0, frontStiffness = 0,
+         tyreGrip = 0, maxLean = 0, maxLeanFast = 0, bodyRoll = 0, armDelay = 0, hangOff = 0, bodyLead = 0,
+         riderMass = 0, riderHeight = 0, bodyPace = 0, bodyStrength = 0, slideBack = 0, slideForward = 0, tuckDown = 0,
+         sitUpDrag = 0, rollStart = 0, rollIn = 0, rollStartUntil = 0, rollUp = 0, rollFlip = 0, riderStrength = 0,
+         balance = 0, countersteer = 0, anticipation = 0, tapSoftness = 0, tightestTurn = 0, corneringAssist = 0,
+         straightenAssist = 0, tyrePeakSlip = 0, tyreShape = 0, rearTyreRound = 0, camberGrip = 0, rollSize = 0,
+         tractionSlip = 0, leanSlip = 0, engineBrakeSlip = 0, wheelInertia = 0, frontWheelInertia = 0, tyreRound = 0,
+         catchSlide = 0, yawDamping = 0, yawDampingFast = 0, heatLoss = 0, tyreWarmth = 0, tyreCooling = 0,
+         tyreHeatSize = 0, loadSlip = 0, maxSlide = 0, waterCleared = 0, railDistance = 0, railFriction = 0,
+         leanGripLoss = 0, crashes = 0, abs = 0, absLeanError = 0, absLeanBite = 0, fallSlide = 0, highSideKick = 0,
+         hitCrash = 0, slideControl = 0;
   Table torqueCurve, slowLean, slowRollRate, slowCountersteer, tyreBend, puddleGrip;
   double gearCount = 0;
   double gears[8] = {};
@@ -129,7 +129,7 @@ void stepBike(Bike& bike, const Input& input, const Config& cfg, double dt, doub
   X(liftArea) X(tyrePressure) X(windHeight) X(idleRpm) X(redlineRpm) X(launchRpm) X(engineBrakeAtRedline) \
   X(overRevBrake) X(ramAir) X(revUp) X(revDown) X(limiterDrop) X(clutchBite) X(engineInertia) \
   X(primaryRatio) X(finalRatio) X(drivetrainEfficiency) X(shiftTime) X(maxBrakeForce) \
-  X(springRate) X(springDamping) X(wheelDrop) X(squatRatio) X(springTravel) X(wheelWeight) X(tyreSpring) X(endDamping) X(frontLift) \
+  X(springRate) X(springDamping) X(wheelDrop) X(squatRatio) X(springTravel) X(wheelWeight) X(tyreSpring) X(endDamping) X(calmUntil) X(fastDamping) X(frontLift) \
   X(maxWheelie) X(rearLift) X(maxStoppie) X(liftSpeed) X(pullHelp) X(pitchSize) X(pitchControl) X(casterAngle) X(trail) X(steerInertia) X(standUp) X(armHold) X(steerDelay) X(steeringDamper) \
   X(frontStiffness) X(tyreGrip) X(maxLean) X(maxLeanFast) X(bodyRoll) X(armDelay) X(hangOff) X(bodyLead) X(riderMass) X(riderHeight) X(bodyPace) X(bodyStrength) \
   X(slideBack) X(slideForward) X(tuckDown) X(sitUpDrag) X(rollStart) \

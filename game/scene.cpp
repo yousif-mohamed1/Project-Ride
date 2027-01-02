@@ -6,6 +6,7 @@
 
 static const float DRY_FOG = 0.0042f;  // how much of the view the fog takes per metre
 static const float WET_FOG = 0.0062f;
+static const float DAY_FOG = 0.0030f, WET_DAY_FOG = 0.0038f;
 static const float SHUTTER = 1.0f / 60;  // seconds the imaginary shutter stays open
 
 // The menu and the curtain over it, and then everything goes to the screen.
@@ -67,8 +68,9 @@ void Game::picture(double blend, float dt, std::vector<unsigned char>* save) {
   const float speed = float(view.speed), heading = float(view.heading);
   const float vx = std::sin(heading) * speed, vz = -std::cos(heading) * speed;
   highway.layOut(view.distance);
-  highway.draw(g, options.wet, view.distance);
-  cars.draw(g, view, highway, dt);
+  const bool day = !options.night;
+  highway.draw(g, options.wet, day, view.distance, airTime);
+  cars.draw(g, view, highway, day, dt);
 
   if (view.down) {
     const Crash& c = view.crash;
@@ -83,10 +85,8 @@ void Game::picture(double blend, float dt, std::vector<unsigned char>* save) {
       if (c.bike.up < 0.05 && dt > 0)
         drops.spark(bike.root.at + Vec{0, -0.1f, 0}, float(c.bike.across), -float(c.bike.along), dt);
     }
-    if (highway.place(at, c.rider.distance, c.rider.x, c.rider.up + 0.17)) {
-      bike.fallenRider(at, c.rider, after,
-                       std::min(1.0f, float(std::hypot(c.rider.along, c.rider.across) / 12 + c.rider.up)));
-    }
+    if (highway.place(at, c.rider.distance, c.rider.x))
+      bike.fallenRider(at, c.rider, c.kind, float(ride.cfg.railDistance) + 0.3f, dt);
   } else {
     bike.update(view, dt);
     if (view.touchingRail != 0 && dt > 0)
@@ -103,7 +103,8 @@ void Game::picture(double blend, float dt, std::vector<unsigned char>* save) {
   }
   bike.draw(g, view.braking, options.camera == HELMET && !view.down, alone);
   shadows(view.down);
-  if (options.wet) drops.drawRain(g, views.camera.place.at, vx, vz, dt);
+  const bool tunnel = inTunnel(view.distance);
+  if (options.wet && !tunnel) drops.drawRain(g, views.camera.place.at, vx, vz, dt);
   drops.drawSparks(g, vx, vz, dt);
 
   Scenery s;
@@ -117,18 +118,33 @@ void Game::picture(double blend, float dt, std::vector<unsigned char>* save) {
     s.fog = light(0x2b2f3d);
     s.overhead = light(0x070b16);
   }
+  if (day) {  // all light comes from the clouds
+    s.fog = {0.60f, 0.655f, 0.715f};
+    s.fogDensity = options.wet ? WET_DAY_FOG : DAY_FOG;
+    s.sky = {1.62f, 1.80f, 2.02f};
+    s.ground = {0.40f, 0.45f, 0.42f};
+    s.day = 1;
+  }
+  // Little daylight gets into the tunnel, and no fog.
+  const double in = std::min(std::fmod(view.distance, lapLength()) - TUNNEL_START,
+                             TUNNEL_END - std::fmod(view.distance, lapLength()));
+  const float dark = smooth(-5, 30, float(in));
+  s.sky = s.sky * (1 - 0.8f * dark);
+  s.ground = s.ground * (1 - 0.8f * dark);
+  s.fogDensity *= 1 - 0.7f * dark;
   s.rain = options.wet ? 1.0f : 0.0f;
+  s.lens = options.camera == HELMET && !view.down && walkAround < 0 ? 1.0f : 0.0f;
   s.time = airTime;
   s.compass = float(std::remainder(roadHeading(view.distance), 6.283185307));
   s.glare = feel::glare;
   s.blur = normalize({std::sin(heading), float(roadSlope(view.distance)), -std::cos(heading)}) *
            (speed * SHUTTER * feel::motionBlur);
   // The mirrored lamps go over us from front to back as we ride, once for every real lamp.
-  s.mirrorTurn = 6.2831853f * float(std::fmod(view.distance / Highway::LAMP_GAP, 1.0));
-  s.night = night.sharp;
-  s.softNight = night.soft;
+  s.mirrorTurn = day ? 0 : 6.2831853f * float(std::fmod(view.distance / Highway::LAMP_GAP, 1.0));
+  s.night = day ? greyDay.sharp : night.sharp;
+  s.softNight = day ? greyDay.soft : night.soft;
   // With rays every lamp is a real light. Without them only the three nearest, and the headlight.
-  highway.lamps(s, g.rays ? 14 : 3);
+  highway.lamps(s, g.rays ? 14 : 3, day);
   Lamp headlight;
   headlight.at = bike.root({0, 1, -0.9f});
   headlight.along = normalize(bike.root.turn({0, -1, -29.1f}));
@@ -139,6 +155,7 @@ void Game::picture(double blend, float dt, std::vector<unsigned char>* save) {
   headlight.wide = std::cos(0.42f);
   headlight.narrow = std::cos(0.42f * (1 - 0.7f));
   headlight.size = 0.06f;
+  if (day) headlight.color = headlight.color * 0.1f;  // hardly seen in daylight
   s.add(headlight);
   if (g.rays) cars.lamps(s);
 

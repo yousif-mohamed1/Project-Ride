@@ -9,3 +9,4 @@ tools/
 books/
 release/
 build/
+__pycache__/

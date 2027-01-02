@@ -17,8 +17,9 @@ enum { CHASE, LOW, HELMET };
 // Each choice is a place in the list shown by the menu (menu.cpp).
 struct Options {
   int steering = KEYBOARD, assist = 1, sensitivity = 50;
-  int wet = 0, traffic = 1, crashes = CRASHES_ON, camera = CHASE, shakeOff = 0, recorded = 0, volume = 80;
-  int rays = 1;  // ray traced light, when the graphics card can do it
+  int wet = 0, traffic = 1, crashes = CRASHES_ON, camera = HELMET, shakeOff = 0, recorded = 0, volume = 80;
+  int night = 0;  // 0 = a grey day
+  int rays = 1;   // ray traced light, when the graphics card can do it
   int bike = 0, suspension = 1, gearing = 1, power = 1;
   KeyMap keys;
 };

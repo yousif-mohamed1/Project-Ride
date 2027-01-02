@@ -47,11 +47,18 @@ add_custom_command(OUTPUT "${CMAKE_BINARY_DIR}/shaders.stamp"
 add_custom_target(shaders DEPENDS "${CMAKE_BINARY_DIR}/shaders.stamp")
 
 # The icon and the version of the exe.
+# The models made in Blender are in the exe too.
+file(GLOB MESHES CONFIGURE_DEPENDS models/*.mesh)
+set(MODELS "")
+foreach(mesh ${MESHES})
+  cmake_path(GET mesh STEM name)
+  string(APPEND MODELS "${name} 10 \"${mesh}\"\n")
+endforeach()
 configure_file(game/app.rc.in app.rc @ONLY)
 configure_file(game/version.cpp.in version.cpp @ONLY)
 add_custom_command(OUTPUT "${CMAKE_BINARY_DIR}/app.res"
   COMMAND "${ZIG}" rc /:auto-includes none -- "${CMAKE_BINARY_DIR}/app.rc" "${CMAKE_BINARY_DIR}/app.res"
-  DEPENDS "${CMAKE_BINARY_DIR}/app.rc" game/icon.ico VERBATIM)
+  DEPENDS "${CMAKE_BINARY_DIR}/app.rc" game/icon.ico ${MESHES} VERBATIM)
 
 set_source_files_properties("${CMAKE_BINARY_DIR}/app.res" PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
 
@@ -85,6 +92,9 @@ foreach(test ${CPP_TESTS})
   target_link_libraries(${name} PRIVATE rules physics)
   add_test(NAME ${name} COMMAND ${name})
 endforeach()
+target_sources(body_test PRIVATE game/world/rider.cpp)
+target_sources(models_test PRIVATE game/render/models.cpp game/log.cpp)
+target_compile_definitions(models_test PRIVATE MODELS="${CMAKE_SOURCE_DIR}/models/")
 target_sources(sound_test PRIVATE game/sound/synth.cpp game/sound/recording.cpp)
 file(GLOB SOUND CONFIGURE_DEPENDS game/sound/*.cpp)
 target_sources(engine_test PRIVATE ${SOUND})

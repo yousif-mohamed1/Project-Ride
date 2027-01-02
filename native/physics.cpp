@@ -393,7 +393,11 @@ static void stepSuspension(Bike& bike, const Ground& ground, double push, double
       // The damper is softer when squeezed, and much harder just before the end of the stretch, so
       // the fork stops there without a knock.
       const double ending = clamp((-squeeze - 0.5 * cfg.wheelDrop) / (0.5 * cfg.wheelDrop), 0, 1);
-      spring += 2 * cfg.springDamping * (closing > 0 ? 0.6 : 1 + cfg.endDamping * ending) * cfg.springRate * closing;
+      // A sharp bump moves the wheel fast. Then the damper opens a valve, or it would be as stiff as a rod and
+      // throw the whole bike up.
+      const double fast = most(0, std::abs(closing) - cfg.calmUntil);
+      const double damped = closing - (closing > 0 ? 1 : -1) * (1 - cfg.fastDamping) * (1 - ending) * fast;
+      spring += 2 * cfg.springDamping * (closing > 0 ? 0.6 : 1 + cfg.endDamping * ending) * cfg.springRate * damped;
       // A tyre can push on the road but never pull. Rubber has a little damping of its own.
       tyre = most(0, (1 + share) * GRAVITY + square(cfg.tyreSpring) * (under - wheel) +
                          0.1 * cfg.tyreSpring * ((road - oldRoad) / dt - wheelRate));
